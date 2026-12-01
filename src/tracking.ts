@@ -4,7 +4,7 @@
 // ADS_ID must match the id in index.html's Google Ads snippet.
 export const ADS_ID = 'AW-18320947271';
 export const CONVERSION = {
-  booking: '', // the label after the slash in the Google Ads snippet's send_to; empty = not sent yet
+  booking: 'GzgNCKe51cIdEMfwjaBE', // "Submit lead form" conversion (send_to AW-18320947271/GzgNCKe51cIdEMfwjaBE)
   quickQuote: '', // owner: no Quick Quote label for now (2026-11-30)
 };
 
