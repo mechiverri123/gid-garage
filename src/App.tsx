@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { addDays, nextOpening } from '../shared/booking-slots.js';
+import { trackLead, CONVERSION } from './tracking';
 import { Stage, useStageProgress, ScrubLines, RatchetNumber, reducedMotion, useSparks, useInViewOnce, Shine, useTween, SentCheck } from './motion';
 import GameRedeem from './GameRedeem';
 import { pageForPath, caseStudyForPath, SERVICE_PAGES, WHY_US, HOW_IT_WORKS, AUTO_REPAIR } from '../shared/site-pages.js';
@@ -462,10 +463,12 @@ function QuickQuoteForm() {
   const [issue, setIssue] = useState('');
   const [hp, setHp] = useState(''); // honeypot — hidden from real users via CSS
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const sending = useRef(false); // instant double-submit guard (state updates too late for a fast double-click)
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !phone.trim()) return;
+    if (!name.trim() || !phone.trim() || sending.current) return;
+    sending.current = true;
     setStatus('sending');
     try {
       const res = await fetch('/api-customer', {
@@ -474,8 +477,11 @@ function QuickQuoteForm() {
         body: JSON.stringify({ action: 'quick-quote', name, phone, year, make, model, engine, issue, hp }),
       });
       if (!res.ok) throw new Error('Request failed');
+      const data = await res.json().catch(() => null);
+      if (data?.saved && data.id) trackLead(CONVERSION.quickQuote, data.id); // only when the lead row was really saved
       setStatus('sent');
     } catch {
+      sending.current = false; // let them try again
       setStatus('error');
     }
   }

@@ -774,6 +774,7 @@ export async function onRequestPost({ request, env }) {
         // Insert as a real job row (status confirmed / job_status BOOKED) so it
         // shows up in admin > Jobs alongside everything else — a quick-quote
         // lead should never depend on an email/SMS landing to be visible.
+        let saved = false; // reported back so the site counts a conversion only for a real, saved lead
         try {
           const customerId = await findOrCreateCustomerId({ fname, lname, phone, email: '', vehicle });
           const res = await fetch(`${base}/bookings`, {
@@ -798,6 +799,7 @@ export async function onRequestPost({ request, env }) {
             }),
           });
           if (!res.ok) console.error('quick-quote booking insert failed:', await res.text());
+          else saved = true;
         } catch (e) { console.error('quick-quote booking insert failed:', e.message); }
 
         // Command Center: log this as a lead too (source = website_form).
@@ -825,7 +827,7 @@ export async function onRequestPost({ request, env }) {
             htmlContent: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;background:#0f0f0f;color:#fff;padding:32px;border-top:4px solid #dc2626;"><h2 style="margin:0 0 20px;font-size:22px;font-weight:900;">⚡ Quick Quote Request</h2><table style="width:100%;border-collapse:collapse;font-size:13px;"><tr><td style="padding:8px 0;border-bottom:1px solid #1f2937;color:#9ca3af;width:35%;">Name</td><td style="padding:8px 0;border-bottom:1px solid #1f2937;font-weight:600;">${esc(name)}</td></tr><tr><td style="padding:8px 0;border-bottom:1px solid #1f2937;color:#9ca3af;">Phone</td><td style="padding:8px 0;border-bottom:1px solid #1f2937;">${esc(phone)}</td></tr><tr><td style="padding:8px 0;border-bottom:1px solid #1f2937;color:#9ca3af;">Vehicle</td><td style="padding:8px 0;border-bottom:1px solid #1f2937;">${esc(vehicle)}</td></tr></table><div style="margin-top:20px;background:#1a1a1a;border-left:3px solid #dc2626;padding:14px 16px;"><p style="color:#9ca3af;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;margin:0 0 8px;">What's going on</p><p style="margin:0;font-size:14px;line-height:1.6;color:#e5e7eb;">${esc(issue || '(nothing entered)')}</p></div><p style="margin-top:20px;font-size:12px;color:#6b7280;">Job ID: ${esc(bookingId)} · Submitted ${submittedStr}</p></div>`,
           });
         } catch (e) { console.error('quick-quote email failed:', e.message); }
-        return json({ ok: true });
+        return json({ ok: true, saved, ...(saved ? { id: bookingId } : {}) });
       }
 
       // ---- Insert a new booking (customer booking + inquiry forms) --------

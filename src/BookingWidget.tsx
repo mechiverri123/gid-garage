@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import { WEEKDAY_SLOTS, WEEKEND_SLOTS, slotsForDate } from '../shared/booking-slots.js';
 import { SentCheck } from './motion';
+import { trackLead, CONVERSION } from './tracking';
 
 const PHONE = '480-757-0476';
 
@@ -665,6 +666,9 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
   const [form, setForm] = useState<FormData>(INIT_FORM);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // Set synchronously: two fast clicks both see submitting=false before React
+  // re-renders, which made two bookings (and two ad conversions).
+  const submitLock = useRef(false);
   const [bookedTimes, setBookedTimes] = useState<string[]>([]);
   const [unavailableDates, setUnavailableDates] = useState<Set<string>>(new Set());
   const [blackoutDates, setBlackoutDates] = useState<Set<string>>(new Set());
@@ -750,7 +754,8 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
 
   // Validate step 4 and book
   async function handleAdvanceToCard() {
-    if (submitting) return; // prevent double-tap
+    if (submitting || submitLock.current) return; // prevent double-tap
+    submitLock.current = true;
     const errors: Record<string, string> = {};
     if (!form.fname) errors.fname = 'First name is required';
     if (!form.phone) errors.phone = 'Phone number is required';
@@ -761,10 +766,10 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
     // Engine size is optional (owner decision 2026-11-25): plenty of people don't know it.
     if (s.service === 'diag' && (!form.notes || form.notes.trim().length < 5)) errors.notes = 'Please describe what the vehicle is doing';
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = 'Enter a valid email address';
-    if (Object.keys(errors).length > 0) { setFieldErrors(errors); return; }
+    if (Object.keys(errors).length > 0) { setFieldErrors(errors); submitLock.current = false; return; }
     setFieldErrors({});
     setSubmitError(null);
-    if (!s.service || !s.date || !s.time || !svc) return;
+    if (!s.service || !s.date || !s.time || !svc) { submitLock.current = false; return; }
 
     // Generate ID and insert booking into Supabase NOW so the card worker can patch it
     const bookingId = s.bookingId ?? `GID-${Date.now()}`;
@@ -794,6 +799,7 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
     } catch (e: any) {
       deleteLocalBooking(bookingId);
       setSubmitting(false);
+      submitLock.current = false; // let them try again
       if (e?.message?.includes('unique') || e?.message?.includes('duplicate') || e?.message?.includes('23505')) {
         setSubmitError('Sorry, that time slot was just booked by someone else. Please go back and choose a different time.');
       } else if (e?.message?.includes('unavailable')) {
@@ -803,6 +809,8 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
       }
       return;
     }
+    // Saved: count it as a Google Ads conversion (once per booking id).
+    trackLead(CONVERSION.booking, bookingId);
 
     // No card on file needed (owner decision 2026-11-04; payment goes through
     // Bluevine). The booking is confirmed right away; confirm-booking sends the
@@ -882,7 +890,7 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
     setSubmitted(true);
   }
 
-  function reset() { setS(INIT_STATE); setForm(INIT_FORM); setSubmitted(false); setSubmitError(null); }
+  function reset() { setS(INIT_STATE); setForm(INIT_FORM); setSubmitted(false); setSubmitError(null); submitLock.current = false; }
   function closeModal() { setOpen(false); onClose?.(); }
 
   const firstDay = new Date(s.calYear, s.calMonth, 1).getDay();
