@@ -267,7 +267,7 @@ export function MoneyMode({ summary, onOpenView }: { summary: CommandCenterSumma
               <div className="text-[14px] max-w-[640px]">
                 {line('Net profit (everything uploaded)', all.net)}
                 {line('+ Sales tax collected, not yet paid to AZ', taxHeld)}
-                {line(`${all.ownerEquityNet >= 0 ? '+' : '−'} You put in more than you took out (equity ledger)`, Math.abs(all.ownerEquityNet))}
+                {line(all.ownerEquityNet >= 0 ? '+ You put in more than you took out (equity ledger)' : '− You took out more than you put in (equity ledger)', Math.abs(all.ownerEquityNet))}
                 {(all.ownerPay || 0) > 0 && line('− Your pay for your work (Team & Pay)', all.ownerPay)}
                 {line('= Money the business should have somewhere', shouldHave, true)}
                 {line(`Bluevine balance on ${src.bluevine.balanceDate}`, src.bluevine.balance)}

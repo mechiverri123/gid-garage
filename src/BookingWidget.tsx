@@ -550,9 +550,13 @@ interface State {
   brakeService: string | null; brakePosition: string | null; brakePadType: string | null; audioPackage: string | null;
   cardToken: string | null; cardLast4: string | null; cardSkipped: boolean; bookingId: string | null;
 }
+// Bookings start tomorrow (next-day only), so the calendar opens on
+// tomorrow's month: on the last day of a month that's next month, not a page
+// of greyed-out days.
+const FIRST_BOOKABLE = (() => { const d = getPhoenixNow(); d.setDate(d.getDate() + 1); return d; })();
 const INIT_STATE: State = {
   step: 1, service: null, date: null, time: null,
-  calYear: getPhoenixNow().getFullYear(), calMonth: getPhoenixNow().getMonth(),
+  calYear: FIRST_BOOKABLE.getFullYear(), calMonth: FIRST_BOOKABLE.getMonth(),
   suspensionPart: null, suspensionPosition: null,
   brakeService: null, brakePosition: null, brakePadType: null, audioPackage: null,
   cardToken: null, cardLast4: null, cardSkipped: false, bookingId: null,
@@ -669,6 +673,7 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
   // Set synchronously: two fast clicks both see submitting=false before React
   // re-renders, which made two bookings (and two ad conversions).
   const submitLock = useRef(false);
+  const autoMonths = useRef(3); // how many empty months the calendar may skip on its own
   const [bookedTimes, setBookedTimes] = useState<string[]>([]);
   const [unavailableDates, setUnavailableDates] = useState<Set<string>>(new Set());
   const [blackoutDates, setBlackoutDates] = useState<Set<string>>(new Set());
@@ -738,15 +743,23 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
       .catch(() => Promise.all(dayNums.map(async d =>
         isAvailableWith(year, month, d, await getBookedTimesForDate(dateKey(year, month, d))) ? null : d,
       )).then(r => r.filter((d): d is number => d !== null)))
-      .then(full => { if (alive) setUnavailableDates(new Set(full.map(d => dateKey(year, month, d)))); });
+      .then(full => {
+        if (!alive) return;
+        setUnavailableDates(new Set(full.map(d => dateKey(year, month, d))));
+        // No opening at all this month (full, past or blacked out)? Until the
+        // customer uses the arrows, move on to the first month that has one.
+        if (full.length === dayNums.length && autoMonths.current > 0) { autoMonths.current--; stepMonth(1); }
+        else autoMonths.current = 0;
+      });
     return () => { alive = false; };
   }, [s.calYear, s.calMonth, blackoutDates]);
 
   function selectService(id: string) { setS(p => ({ ...p, service: id, step: id === 'other' ? 1 : Math.max(p.step, 2) })); }
   function selectDate(k: string) { setS(p => ({ ...p, date: k, time: null, step: Math.max(p.step, 3) })); }
   function selectTime(t: string) { setS(p => ({ ...p, time: t, step: Math.max(p.step, 4) })); }
-  function prevMonth() { setS(p => p.calMonth === 0 ? { ...p, calMonth: 11, calYear: p.calYear - 1 } : { ...p, calMonth: p.calMonth - 1 }); }
-  function nextMonth() { setS(p => p.calMonth === 11 ? { ...p, calMonth: 0, calYear: p.calYear + 1 } : { ...p, calMonth: p.calMonth + 1 }); }
+  function stepMonth(by: 1 | -1) { setS(p => { const d = new Date(p.calYear, p.calMonth + by, 1); return { ...p, calYear: d.getFullYear(), calMonth: d.getMonth() }; }); }
+  function prevMonth() { autoMonths.current = 0; stepMonth(-1); }
+  function nextMonth() { autoMonths.current = 0; stepMonth(1); }
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [showCancelPolicy, setShowCancelPolicy] = useState(false);
@@ -890,7 +903,7 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
     setSubmitted(true);
   }
 
-  function reset() { setS(INIT_STATE); setForm(INIT_FORM); setSubmitted(false); setSubmitError(null); submitLock.current = false; }
+  function reset() { setS(INIT_STATE); setForm(INIT_FORM); setSubmitted(false); setSubmitError(null); submitLock.current = false; autoMonths.current = 3; }
   function closeModal() { setOpen(false); onClose?.(); }
 
   const firstDay = new Date(s.calYear, s.calMonth, 1).getDay();

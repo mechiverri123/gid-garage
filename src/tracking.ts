@@ -2,10 +2,10 @@
 // pages only (never /admin or /jarvis); everywhere else window.gtag doesn't
 // exist and trackLead does nothing.
 // ADS_ID must match the id in index.html's Google Ads snippet.
-export const ADS_ID = 'AW-XXXXXXXXXX';
+export const ADS_ID = 'AW-18320947271';
 export const CONVERSION = {
-  booking: 'XXXXXXXXXXX',
-  quickQuote: '', // second label, when the owner provides one; empty = not tracked
+  booking: '', // the label after the slash in the Google Ads snippet's send_to; empty = not sent yet
+  quickQuote: '', // owner: no Quick Quote label for now (2026-11-30)
 };
 
 // One conversion per saved lead: keyed by the saved booking id, so re-renders,
