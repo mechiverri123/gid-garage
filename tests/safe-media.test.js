@@ -62,12 +62,14 @@ test('media serving answers Range requests with 206 so iPhone Safari can play vi
   const bucket = { get: async (key, { range }) => {
     if (key !== 'customer/a/v.mp4') return null;
     const asked = range.get('range');
-    return { size: 1000, httpMetadata: { contentType: 'video/mp4' }, body: 'x', range: asked ? { offset: 0, length: 2 } : undefined };
+    return { size: 1000, httpMetadata: { contentType: 'video/mp4' }, body: 'x', range: asked ? { offset: 0, length: 2, suffix: undefined } : undefined };
   } };
   const part = await serveR2(bucket, 'customer/a/v.mp4', new Request('https://x', { headers: { Range: 'bytes=0-1' } }), 'c');
   assert.equal(part.status, 206);
   assert.equal(part.headers.get('content-range'), 'bytes 0-1/1000');
   assert.equal(part.headers.get('accept-ranges'), 'bytes');
+  const tail = await serveR2({ get: async () => ({ size: 1000, httpMetadata: { contentType: 'video/mp4' }, body: 'x', range: { suffix: 100 } }) }, 'k', new Request('https://x', { headers: { Range: 'bytes=-100' } }), 'c');
+  assert.equal(tail.headers.get('content-range'), 'bytes 900-999/1000');
   const whole = await serveR2(bucket, 'customer/a/v.mp4', new Request('https://x'), 'c');
   assert.equal(whole.status, 200);
   assert.equal(whole.headers.get('content-type'), 'video/mp4');

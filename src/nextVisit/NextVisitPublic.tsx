@@ -22,7 +22,7 @@ async function api<T>(action: string, args: Record<string, unknown>): Promise<T>
 }
 
 function Media({ item }: { item: NvItem }) {
-  const viewer = useDocViewer();
+  const viewer = useDocViewer({ history: false });
   if (!item.media?.length) return null;
   return (
     <div className="flex flex-wrap gap-2 mt-2">

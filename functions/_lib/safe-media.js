@@ -42,7 +42,8 @@ export async function serveR2(bucket, key, request, cacheControl) {
   const headers = { ...safeServeHeaders(object.httpMetadata?.contentType, { 'Cache-Control': cacheControl }), 'Accept-Ranges': 'bytes' };
   const r = object.range;
   if (!request.headers.get('range') || !r || !object.body) return new Response(object.body, { headers });
-  const start = 'suffix' in r ? Math.max(0, object.size - r.suffix) : (r.offset ?? 0);
-  const end = 'suffix' in r ? object.size - 1 : Math.min(object.size - 1, start + (r.length ?? object.size - start) - 1);
+  // R2 can return { offset, length } with suffix present but undefined, so test values, not keys.
+  const start = r.suffix != null ? Math.max(0, object.size - r.suffix) : (r.offset ?? 0);
+  const end = r.suffix != null ? object.size - 1 : Math.min(object.size - 1, start + (r.length ?? object.size - start) - 1);
   return new Response(object.body, { status: 206, headers: { ...headers, 'Content-Range': `bytes ${start}-${end}/${object.size}` } });
 }

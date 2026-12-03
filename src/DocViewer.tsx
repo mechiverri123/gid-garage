@@ -3,7 +3,10 @@
 // opens it in Reader. Back/swipe-back just closes the viewer.
 import { useEffect, useState } from 'react';
 
-export function useDocViewer() {
+// history:false for customer pages (invoice, estimate, inspection): adding a
+// history entry makes iPhone Safari re-check the page and open it in Reader.
+// The admin keeps it so swipe-back closes the photo instead of leaving the job.
+export function useDocViewer({ history = true }: { history?: boolean } = {}) {
   const [doc, setDocState] = useState<{ url: string; name: string } | null>(null);
 
   useEffect(() => {
@@ -13,7 +16,7 @@ export function useDocViewer() {
   }, []);
 
   function open(d: { url: string; name: string }) {
-    window.history.pushState({ gidDocViewer: true }, '');
+    if (history) window.history.pushState({ gidDocViewer: true }, '');
     setDocState(d);
   }
   function close() {

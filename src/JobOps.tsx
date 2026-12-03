@@ -7505,7 +7505,7 @@ export function InvoicePage() {
   const [job, setJob] = useState<Job | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const viewer = useDocViewer();
+  const viewer = useDocViewer({ history: false });
 
   useEffect(() => {
     if (!jobId) { setNotFound(true); setLoading(false); return; }
@@ -8772,7 +8772,7 @@ const SEED_NOTES: Record<string, string[]> = {
 // Read-only view of a completed (or in-progress) PPI. Same print pattern as
 // InvoicePage/EstimatePage — window.print() -> Save as PDF is the export.
 export function PPIPage() {
-  const viewer = useDocViewer();
+  const viewer = useDocViewer({ history: false });
   useGlobalErrorReporting({ page: 'public-ppi' });
   const params = new URLSearchParams(window.location.search);
   const ppiId = params.get('id');
