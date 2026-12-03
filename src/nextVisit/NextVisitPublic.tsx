@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { recommendations, NV_STATUS, type NextVisit, type NvItem, type NvStatus } from '../../shared/next-visit.js';
 import { slotsForDate, isBookableSlot, phoenixHour } from '../../shared/booking-slots.js';
 import { phoenixYmd, addDaysYmd } from '../../shared/business-metrics.js';
+import { useDocViewer, DocViewerModal } from '../DocViewer';
 
 const DOT: Record<NvStatus, string> = { good: '#10b981', soon: '#f59e0b', now: '#dc2626' };
 const fmtDay = (ymd: string) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }); };
@@ -21,12 +22,14 @@ async function api<T>(action: string, args: Record<string, unknown>): Promise<T>
 }
 
 function Media({ item }: { item: NvItem }) {
+  const viewer = useDocViewer();
   if (!item.media?.length) return null;
   return (
     <div className="flex flex-wrap gap-2 mt-2">
       {item.media.map(m => m.kind === 'video'
         ? <video key={m.id} src={m.url} controls playsInline className="w-full sm:w-48 max-h-40 bg-black no-print" />
-        : <a key={m.id} href={m.url} target="_blank" rel="noreferrer" className="block page-break-avoid"><img src={m.url} alt={item.label} className="w-28 h-28 sm:w-32 sm:h-32 object-cover border border-white/10 print:w-40 print:h-40" /></a>)}
+        : <button type="button" key={m.id} onClick={() => viewer.open({ url: m.url, name: item.label })} className="block page-break-avoid"><img src={m.url} alt={item.label} className="w-28 h-28 sm:w-32 sm:h-32 object-cover border border-white/10 print:w-40 print:h-40" /></button>)}
+      <DocViewerModal doc={viewer.doc} onClose={viewer.close} />
     </div>
   );
 }

@@ -56,3 +56,20 @@ test('public estimate/invoice lookup never sends the owner\'s internal fields', 
     for (const k of ['parts_cost', 'parts_receipts', 'admin_photos', 'stripe_customer_id', 'signed_ip', 'customer_id']) assert.ok(!(k in job), k);
   } finally { globalThis.fetch = saved; }
 });
+
+test('media serving answers Range requests with 206 so iPhone Safari can play videos', async () => {
+  const { serveR2 } = await import('../functions/_lib/safe-media.js');
+  const bucket = { get: async (key, { range }) => {
+    if (key !== 'customer/a/v.mp4') return null;
+    const asked = range.get('range');
+    return { size: 1000, httpMetadata: { contentType: 'video/mp4' }, body: 'x', range: asked ? { offset: 0, length: 2 } : undefined };
+  } };
+  const part = await serveR2(bucket, 'customer/a/v.mp4', new Request('https://x', { headers: { Range: 'bytes=0-1' } }), 'c');
+  assert.equal(part.status, 206);
+  assert.equal(part.headers.get('content-range'), 'bytes 0-1/1000');
+  assert.equal(part.headers.get('accept-ranges'), 'bytes');
+  const whole = await serveR2(bucket, 'customer/a/v.mp4', new Request('https://x'), 'c');
+  assert.equal(whole.status, 200);
+  assert.equal(whole.headers.get('content-type'), 'video/mp4');
+  assert.equal((await serveR2(bucket, 'nope', new Request('https://x'), 'c')).status, 404);
+});

@@ -31,3 +31,18 @@ export function safeServeHeaders(storedType, extra = {}) {
     ...extra,
   };
 }
+
+// Serves one R2 file with byte-range support. iPhone Safari won't play a
+// <video> unless the server answers Range requests with 206 Partial Content.
+export async function serveR2(bucket, key, request, cacheControl) {
+  let object;
+  try { object = await bucket.get(key, { range: request.headers }); }
+  catch { return new Response('Range not satisfiable', { status: 416 }); }
+  if (!object) return new Response('Not found', { status: 404 });
+  const headers = { ...safeServeHeaders(object.httpMetadata?.contentType, { 'Cache-Control': cacheControl }), 'Accept-Ranges': 'bytes' };
+  const r = object.range;
+  if (!request.headers.get('range') || !r || !object.body) return new Response(object.body, { headers });
+  const start = 'suffix' in r ? Math.max(0, object.size - r.suffix) : (r.offset ?? 0);
+  const end = 'suffix' in r ? object.size - 1 : Math.min(object.size - 1, start + (r.length ?? object.size - start) - 1);
+  return new Response(object.body, { status: 206, headers: { ...headers, 'Content-Range': `bytes ${start}-${end}/${object.size}` } });
+}

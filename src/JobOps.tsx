@@ -15,6 +15,7 @@ import { ratesForDate } from '../shared/mileage.js';
 import { ESTIMATE_TERMS_CORE, ESTIMATE_TERMS_EXTENDED, estimateTermsFor } from '../shared/estimate-terms.js';
 import { DIAGNOSTIC_SHORT, WARRANTY_SHORT } from '../shared/warranty-policy.js';
 import { NextVisitCheck } from './nextVisit/NextVisitCheck';
+import { useDocViewer, DocViewerModal } from './DocViewer';
 import { NextVisitInvoice, NextVisitReport } from './nextVisit/NextVisitPublic';
 import { ChecklistSettings } from './nextVisit/ChecklistSettings';
 import type { NextVisit } from '../shared/next-visit.js';
@@ -183,49 +184,6 @@ function RecallCheck({ jobId, vin }: { jobId: string; vin?: string }) {
             ))}
             <div className="text-gray-400 text-xs">Recall repairs are free at any dealer. Some may already be done on your vehicle: check yours by VIN at <a className="underline" href="https://www.nhtsa.gov/recalls" target="_blank" rel="noopener noreferrer">nhtsa.gov/recalls</a>.</div>
           </>}
-    </div>
-  );
-}
-
-function useDocViewer() {
-  const [doc, setDocState] = useState<{ url: string; name: string } | null>(null);
-
-  useEffect(() => {
-    function onPop() { setDocState(null); }
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
-
-  function open(d: { url: string; name: string }) {
-    window.history.pushState({ gidDocViewer: true }, '');
-    setDocState(d);
-  }
-  function close() {
-    // Pop only the entry open() pushed; a second call (× and backdrop both fire) is a no-op.
-    if (window.history.state?.gidDocViewer) window.history.back();
-    else setDocState(null);
-  }
-  return { doc, open, close };
-}
-
-function DocViewerModal({ doc, onClose }: { doc: { url: string; name: string } | null; onClose: () => void }) {
-  if (!doc) return null;
-  const isPdf = /\.pdf(\?|$)/i.test(doc.url);
-  return (
-    <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="absolute top-3 right-3 flex gap-2 z-10">
-        <a href={doc.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
-          className="text-gray-300 hover:text-white text-xs font-bold uppercase tracking-wider bg-black/70 px-3 py-2 transition-colors">
-          Open Original
-        </a>
-        <button onClick={e => { e.stopPropagation(); onClose(); }} aria-label="Close"
-          className="text-gray-300 hover:text-white text-xl leading-none bg-black/70 w-9 h-9 flex items-center justify-center transition-colors">×</button>
-      </div>
-      {isPdf ? (
-        <iframe src={doc.url} title={doc.name} className="w-full h-full max-w-4xl bg-white" onClick={e => e.stopPropagation()} />
-      ) : (
-        <img src={doc.url} alt={doc.name} className="max-w-full max-h-full object-contain" onClick={e => e.stopPropagation()} />
-      )}
     </div>
   );
 }
@@ -5841,6 +5799,7 @@ export function ExternalLeadModal({ onClose, onAdded, jobs, inspection = false }
 // (resume later) -> Complete -> copy link / send email, mirroring
 // ExternalLeadModal's step-3 pattern.
 function PrePIModal({ onClose, onNewEstimate }: { onClose: () => void; onNewEstimate: () => void }) {
+  const viewer = useDocViewer();
   const [mode, setMode] = useState<'loading' | 'picker' | 'form' | 'done'>('loading');
   const [allPPIs, setAllPPIs] = useState<PPIRecord[]>([]);
   const [search, setSearch] = useState('');
@@ -6182,9 +6141,9 @@ function PrePIModal({ onClose, onNewEstimate }: { onClose: () => void; onNewEsti
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {it.photos.map(p => (
                             <div key={p.key} className="relative group flex-shrink-0">
-                              <a href={p.url} target="_blank" rel="noopener noreferrer">
+                              <button type="button" onClick={() => viewer.open({ url: p.url, name: p.name })}>
                                 <img src={p.url} alt={p.name} className="w-10 h-10 object-cover border border-gray-700" />
-                              </a>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => removeItemPhoto(it.id, p.key)}
@@ -6295,6 +6254,7 @@ function PrePIModal({ onClose, onNewEstimate }: { onClose: () => void; onNewEsti
           </>
         )}
       </div>
+      <DocViewerModal doc={viewer.doc} onClose={viewer.close} />
     </div>
   );
 }
@@ -8812,6 +8772,7 @@ const SEED_NOTES: Record<string, string[]> = {
 // Read-only view of a completed (or in-progress) PPI. Same print pattern as
 // InvoicePage/EstimatePage — window.print() -> Save as PDF is the export.
 export function PPIPage() {
+  const viewer = useDocViewer();
   useGlobalErrorReporting({ page: 'public-ppi' });
   const params = new URLSearchParams(window.location.search);
   const ppiId = params.get('id');
@@ -8912,9 +8873,9 @@ export function PPIPage() {
                         {it.photos && it.photos.length > 0 && (
                           <div className="flex items-center gap-1.5 flex-wrap pl-3 pb-2">
                             {it.photos.map(p => (
-                              <a key={p.key} href={p.url} target="_blank" rel="noopener noreferrer">
+                              <button type="button" key={p.key} onClick={() => viewer.open({ url: p.url, name: p.name })}>
                                 <img src={p.url} alt={p.name} className="w-14 h-14 object-cover border border-gray-700" />
-                              </a>
+                              </button>
                             ))}
                           </div>
                         )}
@@ -8940,6 +8901,7 @@ export function PPIPage() {
           </div>
         </div>
       </div>
+      <DocViewerModal doc={viewer.doc} onClose={viewer.close} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { safeServeHeaders } from './_lib/safe-media.js';
+import { serveR2 } from './_lib/safe-media.js';
 /**
  * admin-photo-serve — Cloudflare Pages Function
  * Serves R2 photos through the Worker, requiring Cloudflare Access JWT.
@@ -34,12 +34,5 @@ export async function onRequestGet({ request, env }) {
     return new Response('Invalid key', { status: 400 });
   }
 
-  const object = await bucket.get(key);
-  if (!object) {
-    return new Response('Not found', { status: 404 });
-  }
-
-  return new Response(object.body, {
-    headers: safeServeHeaders(object.httpMetadata?.contentType, { 'Cache-Control': 'private, max-age=3600' }),
-  });
+  return serveR2(bucket, key, request, 'private, max-age=3600');
 }

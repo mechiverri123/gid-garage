@@ -68,7 +68,7 @@ export async function logPartsRun(env, { base, headers }, { jobId, key }, { fetc
   let receipts = row.parts_receipts;
   if (typeof receipts === 'string') { try { receipts = JSON.parse(receipts); } catch { receipts = []; } }
   const receipt = (Array.isArray(receipts) ? receipts : []).find(r => r?.key === key);
-  const plan = partsRunPlan({ receipt, job: { date: row.date, serviceAddress: row.service_address }, home, today: phoenixToday(now) });
+  const plan = partsRunPlan({ receipt, home, today: phoenixToday(now) });
   if (!plan) return { ok: true, skipped: 'no store address or date' };
   const er = await fetchImpl(`${base}/mileage_logs?select=date,notes&date=eq.${plan.date}&job_id=is.null`, { headers });
   if (!er.ok) return { ok: false, reason: 'could not read mileage' };
