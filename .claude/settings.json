@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "c:/users/twatmaster/.local/bin/graphify.EXE hook-guard search",
+            "command": "C:/Users/Miko/AppData/Roaming/Python/Python312/Scripts/graphify.exe hook-guard search",
             "timeout": 10
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "c:/users/twatmaster/.local/bin/graphify.EXE hook-guard read",
+            "command": "C:/Users/Miko/AppData/Roaming/Python/Python312/Scripts/graphify.exe hook-guard read",
             "timeout": 10
           }
         ]
