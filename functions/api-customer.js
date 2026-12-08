@@ -75,6 +75,21 @@ function safeEqual(a, b) {
   return diff === 0;
 }
 
+// Strip the owner's internal fields from a booking before a customer page gets it.
+// Part lines carry the owner's cost (price = cost × markup): margins stay private.
+export function publicJob(booking) {
+  if (!booking) return booking;
+  for (const k of PRIVATE_JOB_FIELDS) delete booking[k];
+  try {
+    const raw = booking.line_items;
+    const items = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (Array.isArray(items) && items.some(i => i && 'cost' in i)) {
+      const clean = items.map(({ cost, ...rest }) => rest); // eslint-disable-line no-unused-vars
+      booking.line_items = typeof raw === 'string' ? JSON.stringify(clean) : clean;
+    }
+  } catch { /* leave as is */ }
+  return booking;
+}
 export const PRIVATE_JOB_FIELDS = ['parts_cost', 'parts_receipts', 'admin_photos', 'stripe_customer_id', 'signed_ip', 'customer_id', 'fleet_id', 'fleet_vehicle_id', 'license_plate', 'plate_state'];
 
 export async function onRequestPost({ request, env }) {
@@ -252,7 +267,7 @@ export async function onRequestPost({ request, env }) {
         if (!res.ok) return json({ valid: false });
         const rows = await res.json();
         const booking = rows[0] ?? null;
-        if (booking) for (const k of PRIVATE_JOB_FIELDS) delete booking[k];
+        publicJob(booking);
         return json({ valid: true, booking });
       }
 
@@ -271,7 +286,7 @@ export async function onRequestPost({ request, env }) {
         );
         const rows = readRes.ok ? await readRes.json() : [];
         const booking = rows[0] ?? null;
-        if (booking) for (const k of PRIVATE_JOB_FIELDS) delete booking[k];
+        publicJob(booking);
         if (rowIsCancelled(booking)) return json({ ok: true, already: true, booking });
         if (rowWorkStarted(booking)) return json({ error: 'This job is already underway. Please call us at 480-757-0476.' }, 409);
 
@@ -305,7 +320,7 @@ export async function onRequestPost({ request, env }) {
         // Public estimate/invoice link: never send the owner's internal fields
         // (parts cost/receipts = margins, admin-only photos, Stripe customer id,
         // the signer's IP, internal links). No customer page uses them.
-        for (const k of PRIVATE_JOB_FIELDS) delete booking[k];
+        publicJob(booking);
         // Next-visit labor hours are the owner's own numbers: never sent to the customer.
         try {
           const insp = typeof booking.inspection_data === 'string' ? JSON.parse(booking.inspection_data) : booking.inspection_data;

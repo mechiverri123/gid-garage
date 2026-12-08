@@ -9,7 +9,7 @@ import { useState, useEffect, useRef, useMemo, Fragment } from 'react';
 import type { PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent } from 'react';
 import { decodeVin, cleanVin, cleanPlate, vinCheckDigitOk } from './vinDecode';
 import { resolvePeriodWindow, collectedRevenue, netProfit, laborPaid, cardRevenue, ownerTakeHome, jobContribution, moneyEntriesForJob, jobFromRow, phoenixDateParts, phoenixYmd } from '../shared/business-metrics.js';
-import { lineQty, lineRate, linePrice, withLine, lineText } from '../shared/line-items.js';
+import { lineQty, lineRate, linePrice, withLine, lineText, withCost, withType, isCostLine, PARTS_MARKUP } from '../shared/line-items.js';
 import { isAwaitingPayment, isCancelled, statusChangeFields } from '../shared/business-rules.js';
 import { ratesForDate } from '../shared/mileage.js';
 import { ESTIMATE_TERMS_CORE, ESTIMATE_TERMS_EXTENDED, estimateTermsFor } from '../shared/estimate-terms.js';
@@ -288,6 +288,28 @@ export interface LineItem {
   type: 'mobile' | 'labor' | 'parts' | 'fixed' | 'other' | 'discount';
   qty?: number;   // hours on a labor line, count on a parts line; absent = 1 (shared/line-items.js)
   rate?: number;  // unit price
+  cost?: number;  // parts only: owner's unit cost; rate = cost × PARTS_MARKUP (private, stripped from customer pages)
+}
+
+// A search box with an × that clears it and puts the cursor back for a new query.
+function ClearableSearch({ value, onChange, placeholder, className, wrapClassName = '' }: { value: string; onChange: (v: string) => void; placeholder: string; className: string; wrapClassName?: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <div className={`relative ${wrapClassName}`}>
+      <input ref={ref} type="text" value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className={`${className} w-full pr-9`} />
+      {value && (
+        <button type="button" aria-label="Clear search" onClick={() => { onChange(''); ref.current?.focus(); }}
+          className="absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center text-gray-500 hover:text-white text-lg leading-none">×</button>
+      )}
+    </div>
+  );
+}
+
+// The $ box on a line: a part priced from cost shows the cost (the price follows at
+// × PARTS_MARKUP, grey hint below); every other line shows its price.
+function CostHint({ item }: { item: LineItem }) {
+  if (!isCostLine(item)) return null;
+  return <span className="basis-full text-gray-500 text-xs font-mono">${(item.cost ?? 0).toFixed(2)} × {PARTS_MARKUP} = ${lineRate(item).toFixed(2)} each · taxable</span>;
 }
 
 export interface JobPhoto {
@@ -2337,7 +2359,8 @@ export function EstimatePanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) 
 
   function updateLineItemAmount(id: string, amountStr: string) {
     hasLocalEdits.current = true;
-    setLineItems(prev => prev.map(i => i.id === id ? withLine(i, { rate: parseFloat(amountStr) || 0 }) : i));
+    const n = parseFloat(amountStr) || 0;
+    setLineItems(prev => prev.map(i => i.id !== id ? i : isCostLine(i) ? withCost(i, n) : withLine(i, { rate: n })));
   }
   const [rawQty, setRawQty] = useState<Record<string, string>>({});
   function setLineQty(id: string, qty: number) {
@@ -2355,7 +2378,7 @@ export function EstimatePanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) 
       const newType = taxable
         ? (i.type === 'labor' || i.type === 'mobile' ? 'parts' : i.type)
         : (i.id === 'mobile' ? 'mobile' : 'labor');
-      return { ...i, type: newType };
+      return withType(i, newType);
     }));
   }
 
@@ -2367,6 +2390,10 @@ export function EstimatePanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) 
   function addLineItem() {
     hasLocalEdits.current = true;
     setLineItems(prev => [...prev, { id: crypto.randomUUID(), label: '', amount: 0, type: 'other' }]);
+  }
+  function addPart() {
+    hasLocalEdits.current = true;
+    setLineItems(prev => [...prev, withCost({ id: crypto.randomUUID(), label: '', amount: 0, type: 'parts' }, 0)]);
   }
 
   // A failed save used to leave the button stuck on "Saving…" with no message.
@@ -2442,7 +2469,10 @@ export function EstimatePanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) 
       <div>
         <div className="flex items-center justify-between mb-2">
           <label className="text-gray-500 text-xs font-bold uppercase tracking-widest">Line Items</label>
-          <button onClick={addLineItem} className="text-xs text-gray-500 hover:text-white transition-colors">+ Add Line</button>
+          <div className="flex gap-4">
+            <button onClick={addPart} className="text-xs text-gray-500 hover:text-white transition-colors">+ Add Part (cost)</button>
+            <button onClick={addLineItem} className="text-xs text-gray-500 hover:text-white transition-colors">+ Add Line</button>
+          </div>
         </div>
         <div className="space-y-1.5" data-line-list>
           {lineItems.map(item => {
@@ -2482,8 +2512,8 @@ export function EstimatePanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) 
                     <span className="text-gray-500 text-sm">$</span>
                     <input
                       type="number"
-                      aria-label={item.type === 'labor' ? 'Labor total' : 'Price each'}
-                      value={rawAmounts[item.id] ?? linePrice(item)}
+                      aria-label={item.type === 'labor' ? 'Labor total' : isCostLine(item) ? 'Your cost each' : 'Price each'}
+                      value={rawAmounts[item.id] ?? (isCostLine(item) ? item.cost : linePrice(item))}
                       onChange={e => {
                         setRawAmounts(prev => ({ ...prev, [item.id]: e.target.value }));
                         const n = parseFloat(e.target.value);
@@ -2500,7 +2530,7 @@ export function EstimatePanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) 
                       }}
                       className="w-24 bg-gray-800 border border-gray-700 text-white px-2 py-1.5 text-sm font-mono focus:border-red-600 outline-none disabled:opacity-50"
                     />
-                    <span className="text-gray-500 text-xs font-bold uppercase">{item.type === 'labor' ? 'total' : 'each'}</span>
+                    <span className="text-gray-500 text-xs font-bold uppercase">{item.type === 'labor' ? 'total' : isCostLine(item) ? 'cost each' : 'each'}</span>
                   </label>
                   <label className="flex items-center gap-1.5 cursor-pointer" title={isTaxable ? 'Taxable' : 'Tax exempt'}>
                     <input
@@ -2512,6 +2542,7 @@ export function EstimatePanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) 
                     <span className={`text-xs font-bold ${isTaxable ? 'text-yellow-600' : 'text-gray-600'}`}>Tax</span>
                   </label>
                   <span className="ml-auto text-white text-sm font-mono font-bold whitespace-nowrap">{item.amount < 0 ? "-" : ""}${Math.abs(item.amount).toFixed(2)}</span>
+                  <CostHint item={item} />
                 </div>
               </div>
             );
@@ -4958,12 +4989,12 @@ export function CustomersTab() {
 
       {/* Search + sort */}
       <div className="flex flex-col sm:flex-row gap-2 mb-5">
-        <input
-          type="text"
+        <ClearableSearch
           value={search}
-          onChange={e => setSearch(e.target.value)}
+          onChange={setSearch}
           placeholder="Search name, phone, email, vehicle…"
-          className="flex-1 bg-gray-900 border border-gray-800 focus:border-red-600 outline-none text-white text-sm px-3 py-2.5 transition-colors placeholder:text-gray-600"
+          wrapClassName="flex-1"
+          className="bg-gray-900 border border-gray-800 focus:border-red-600 outline-none text-white text-sm px-3 py-2.5 transition-colors placeholder:text-gray-600"
         />
         <div className="flex gap-1 bg-gray-900 border border-gray-800 p-1 flex-shrink-0">
           {(['recent', 'revenue', 'visits', 'az'] as const).map(s => (
@@ -5252,9 +5283,13 @@ export function ExternalLeadModal({ onClose, onAdded, jobs, inspection = false }
   }
   function updateLine(id: string, field: 'label' | 'amount' | 'type', value: string) {
     setLineItems(prev => prev.map(li => li.id !== id ? li
-      : field === 'amount' ? withLine(li, { rate: parseFloat(value) || 0 })
+      : field === 'amount' ? (isCostLine(li) ? withCost(li, parseFloat(value) || 0) : withLine(li, { rate: parseFloat(value) || 0 }))
+      : field === 'type' ? withType(li, value as LineItem['type'])
       : { ...li, [field]: value }
     ));
+  }
+  function addPart() {
+    setLineItems(prev => [...prev, withCost({ id: `li-${Date.now()}-${prev.length}`, label: '', amount: 0, type: 'parts' }, 0)]);
   }
   const [rawQty, setRawQty] = useState<Record<string, string>>({});
   function setLineQty(id: string, qty: number) {
@@ -5655,11 +5690,12 @@ export function ExternalLeadModal({ onClose, onAdded, jobs, inspection = false }
                       <input
                         type="text"
                         inputMode="decimal"
-                        aria-label={item.type === 'labor' ? 'Labor total' : 'Price each'}
-                        value={rawAmounts[item.id] ?? (linePrice(item) === 0 ? '' : String(linePrice(item)))}
+                        aria-label={item.type === 'labor' ? 'Labor total' : isCostLine(item) ? 'Your cost each' : 'Price each'}
+                        value={rawAmounts[item.id] ?? (isCostLine(item) ? (item.cost ? String(item.cost) : '') : linePrice(item) === 0 ? '' : String(linePrice(item)))}
                         onChange={e => {
                           if (/^-?[0-9]*\.?[0-9]*$/.test(e.target.value)) {
                             setRawAmounts(prev => ({ ...prev, [item.id]: e.target.value }));
+                            if (!isNaN(parseFloat(e.target.value))) updateLine(item.id, 'amount', e.target.value);
                           }
                         }}
                         onBlur={e => {
@@ -5674,7 +5710,7 @@ export function ExternalLeadModal({ onClose, onAdded, jobs, inspection = false }
                         placeholder="0.00"
                         className="w-24 bg-gray-900 border border-gray-700 text-white text-sm px-2 py-2 outline-none focus:border-red-600"
                       />
-                      <span className="text-gray-500 text-xs font-bold uppercase">{item.type === 'labor' ? 'total' : 'each'}</span>
+                      <span className="text-gray-500 text-xs font-bold uppercase">{item.type === 'labor' ? 'total' : isCostLine(item) ? 'cost each' : 'each'}</span>
                     </label>
                     <select
                       value={item.type}
@@ -5690,12 +5726,16 @@ export function ExternalLeadModal({ onClose, onAdded, jobs, inspection = false }
                       <option value="other">Other</option>
                     </select>
                     <span className="ml-auto text-white text-sm font-mono font-bold whitespace-nowrap">{item.amount < 0 ? "-" : ""}${Math.abs(item.amount).toFixed(2)}</span>
+                    <CostHint item={item} />
                   </div>
                 </div>
               ))}
             </div>
 
-            <button onClick={addLine} className="text-xs text-gray-500 hover:text-white transition-colors mb-4">+ Add Line</button>
+            <div className="flex gap-4 mb-4">
+              <button onClick={addPart} className="text-xs text-gray-500 hover:text-white transition-colors">+ Add Part (cost)</button>
+              <button onClick={addLine} className="text-xs text-gray-500 hover:text-white transition-colors">+ Add Line</button>
+            </div>
 
             <div className="border-t border-gray-800 pt-3 space-y-1 mb-5">
               <div className="flex justify-between text-xs text-gray-500">
@@ -7177,12 +7217,12 @@ export function JobsTab() {
 
       {/* Filters + Add Job */}
       <div className="flex flex-wrap gap-3 mb-6 items-center">
-        <input
-          type="text"
+        <ClearableSearch
           value={search}
-          onChange={e => setSearch(e.target.value)}
+          onChange={setSearch}
           placeholder="Search customer, vehicle, phone…"
-          className="bg-gray-900 border border-gray-700 text-white px-3 py-2 text-sm focus:border-red-600 outline-none flex-1 min-w-48"
+          wrapClassName="flex-1 min-w-48"
+          className="bg-gray-900 border border-gray-700 text-white px-3 py-2 text-sm focus:border-red-600 outline-none"
         />
         {refreshing && (
           <span className="text-gray-600 text-xs font-bold uppercase tracking-widest flex items-center gap-1.5 flex-shrink-0">

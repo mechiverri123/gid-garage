@@ -21,6 +21,22 @@ export function withLine(i, { qty, rate } = {}) {
   return { ...i, qty: q, rate: r, amount: round2(q * r) };
 }
 
+// Parts priced from the owner's cost: `cost` is his unit cost, the customer price
+// (rate) is cost × PARTS_MARKUP, and `amount` stays rate × qty, so tax and every
+// total use the marked-up price. `cost` is private: api-customer strips it.
+export const PARTS_MARKUP = 1.25;
+export const isCostLine = i => i?.type === 'parts' && i?.cost != null;
+export function withCost(i, cost) {
+  const c = round2(cost);
+  return withLine({ ...i, type: 'parts', cost: c }, { rate: round2(c * PARTS_MARKUP) });
+}
+// Leaving 'parts' drops the cost, so the line goes back to a plain price.
+export function withType(i, type) {
+  if (type === 'parts') return { ...i, type };
+  const { cost, ...rest } = i; // eslint-disable-line no-unused-vars
+  return { ...rest, type };
+}
+
 // What the customer reads: "Brake pads (×2 @ $45.00)". Labor hours are the owner's
 // own record (weekly hours, his pay), never shown: labor is quoted as one price.
 export function lineText(i) {

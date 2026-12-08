@@ -32,3 +32,31 @@ test('job hours = qty of labor lines that have one; flat labor and parts carry n
   assert.equal(jobLaborHours(items), 2.5);
   assert.equal(jobLaborHours(null), 0);
 });
+
+test('part from cost: price = cost × 1.25, taxable total uses the marked-up price', async () => {
+  const { withCost, withType, isCostLine, PARTS_MARKUP } = await import('../shared/line-items.js');
+  assert.equal(PARTS_MARKUP, 1.25);
+  const pad = withCost({ id: 'p', label: 'Brake pads', amount: 0, type: 'parts' }, 40);
+  assert.deepEqual([pad.cost, pad.rate, pad.amount, pad.type], [40, 50, 50, 'parts']);
+  assert.ok(isCostLine(pad));
+  const two = withLine(pad, { qty: 2 }); // qty keeps the marked-up unit price
+  assert.deepEqual([two.cost, two.rate, two.amount], [40, 50, 100]);
+  assert.equal(lineText(two), 'Brake pads (×2 @ $50.00)'); // customer never sees the cost
+  assert.equal(withCost(pad, 33.33).amount, 41.66); // 41.6625 → cents
+  assert.equal(withCost(two, 19.99).amount, 49.98); // rate 24.99 × 2
+  const exempt = withType(two, 'labor'); // leaving parts drops the cost
+  assert.ok(!('cost' in exempt) && !isCostLine(exempt));
+  assert.equal(exempt.amount, 100);
+  assert.ok(!isCostLine({ label: 'Old part', amount: 45, type: 'parts' })); // old lines unchanged
+});
+
+test('customer pages never get the part cost; price and tax are untouched', async () => {
+  const { publicJob } = await import('../functions/api-customer.js');
+  const { withCost } = await import('../shared/line-items.js');
+  const items = [withCost({ id: 'p', label: 'Pads', amount: 0, type: 'parts' }, 40), { id: 'l', label: 'Labor', amount: 135, type: 'labor' }];
+  const job = publicJob({ id: 'GID-1', parts_cost: 40, line_items: JSON.stringify(items) });
+  assert.equal(job.parts_cost, undefined);
+  const out = JSON.parse(job.line_items);
+  assert.ok(out.every(i => !('cost' in i)));
+  assert.deepEqual(out.map(i => i.amount), [50, 135]);
+});
