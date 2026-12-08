@@ -9,7 +9,7 @@ import { useState, useEffect, useRef, useMemo, Fragment } from 'react';
 import type { PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent } from 'react';
 import { decodeVin, cleanVin, cleanPlate, vinCheckDigitOk } from './vinDecode';
 import { resolvePeriodWindow, collectedRevenue, netProfit, laborPaid, cardRevenue, ownerTakeHome, jobContribution, moneyEntriesForJob, jobFromRow, phoenixDateParts, phoenixYmd } from '../shared/business-metrics.js';
-import { lineQty, lineRate, linePrice, withLine, lineText, withCost, withType, isCostLine, PARTS_MARKUP } from '../shared/line-items.js';
+import { lineQty, lineRate, linePrice, withLine, lineText, withCost, withType, isCostLine, lineCost, PARTS_MARKUP } from '../shared/line-items.js';
 import { isAwaitingPayment, isCancelled, statusChangeFields } from '../shared/business-rules.js';
 import { ratesForDate } from '../shared/mileage.js';
 import { ESTIMATE_TERMS_CORE, ESTIMATE_TERMS_EXTENDED, estimateTermsFor } from '../shared/estimate-terms.js';
@@ -288,7 +288,7 @@ export interface LineItem {
   type: 'mobile' | 'labor' | 'parts' | 'fixed' | 'other' | 'discount';
   qty?: number;   // hours on a labor line, count on a parts line; absent = 1 (shared/line-items.js)
   rate?: number;  // unit price
-  cost?: number;  // parts only: owner's unit cost; rate = cost × PARTS_MARKUP (private, stripped from customer pages)
+  cost?: number;  // taxable lines: owner's unit cost; rate = cost × PARTS_MARKUP (private, stripped from customer pages)
 }
 
 // A search box with an × that clears it and puts the cursor back for a new query.
@@ -305,11 +305,11 @@ function ClearableSearch({ value, onChange, placeholder, className, wrapClassNam
   );
 }
 
-// The $ box on a line: a part priced from cost shows the cost (the price follows at
-// × PARTS_MARKUP, grey hint below); every other line shows its price.
+// The $ box on a taxable line (parts / Tax ticked) is the owner's cost; the price
+// follows at × PARTS_MARKUP (grey hint). Labor, mobile and discount show their price.
 function CostHint({ item }: { item: LineItem }) {
   if (!isCostLine(item)) return null;
-  return <span className="basis-full text-gray-500 text-xs font-mono">${(item.cost ?? 0).toFixed(2)} × {PARTS_MARKUP} = ${lineRate(item).toFixed(2)} each · taxable</span>;
+  return <span className="basis-full text-gray-500 text-xs font-mono">${lineCost(item).toFixed(2)} × {PARTS_MARKUP} = ${lineRate(item).toFixed(2)} each · taxable</span>;
 }
 
 export interface JobPhoto {
@@ -2391,10 +2391,6 @@ export function EstimatePanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) 
     hasLocalEdits.current = true;
     setLineItems(prev => [...prev, { id: crypto.randomUUID(), label: '', amount: 0, type: 'other' }]);
   }
-  function addPart() {
-    hasLocalEdits.current = true;
-    setLineItems(prev => [...prev, withCost({ id: crypto.randomUUID(), label: '', amount: 0, type: 'parts' }, 0)]);
-  }
 
   // A failed save used to leave the button stuck on "Saving…" with no message.
   const [actionError, setActionError] = useState<string | null>(null);
@@ -2469,10 +2465,7 @@ export function EstimatePanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) 
       <div>
         <div className="flex items-center justify-between mb-2">
           <label className="text-gray-500 text-xs font-bold uppercase tracking-widest">Line Items</label>
-          <div className="flex gap-4">
-            <button onClick={addPart} className="text-xs text-gray-500 hover:text-white transition-colors">+ Add Part (cost)</button>
-            <button onClick={addLineItem} className="text-xs text-gray-500 hover:text-white transition-colors">+ Add Line</button>
-          </div>
+          <button onClick={addLineItem} className="text-xs text-gray-500 hover:text-white transition-colors">+ Add Line</button>
         </div>
         <div className="space-y-1.5" data-line-list>
           {lineItems.map(item => {
@@ -2513,13 +2506,15 @@ export function EstimatePanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) 
                     <input
                       type="number"
                       aria-label={item.type === 'labor' ? 'Labor total' : isCostLine(item) ? 'Your cost each' : 'Price each'}
-                      value={rawAmounts[item.id] ?? (isCostLine(item) ? item.cost : linePrice(item))}
+                      value={rawAmounts[item.id] ?? (isCostLine(item) ? lineCost(item) : linePrice(item))}
                       onChange={e => {
                         setRawAmounts(prev => ({ ...prev, [item.id]: e.target.value }));
                         const n = parseFloat(e.target.value);
                         if (!isNaN(n)) updateLineItemAmount(item.id, e.target.value);
                       }}
                       onBlur={e => {
+                        // Only what was typed re-prices: tabbing through an old line never shifts it.
+                        if (rawAmounts[item.id] === undefined) return;
                         if (e.target.value === '') {
                           setRawAmounts(prev => { const next = { ...prev }; delete next[item.id]; return next; });
                           return;
@@ -5288,9 +5283,6 @@ export function ExternalLeadModal({ onClose, onAdded, jobs, inspection = false }
       : { ...li, [field]: value }
     ));
   }
-  function addPart() {
-    setLineItems(prev => [...prev, withCost({ id: `li-${Date.now()}-${prev.length}`, label: '', amount: 0, type: 'parts' }, 0)]);
-  }
   const [rawQty, setRawQty] = useState<Record<string, string>>({});
   function setLineQty(id: string, qty: number) {
     setLineItems(prev => prev.map(li => li.id === id ? withLine(li, { qty }) : li));
@@ -5691,7 +5683,7 @@ export function ExternalLeadModal({ onClose, onAdded, jobs, inspection = false }
                         type="text"
                         inputMode="decimal"
                         aria-label={item.type === 'labor' ? 'Labor total' : isCostLine(item) ? 'Your cost each' : 'Price each'}
-                        value={rawAmounts[item.id] ?? (isCostLine(item) ? (item.cost ? String(item.cost) : '') : linePrice(item) === 0 ? '' : String(linePrice(item)))}
+                        value={rawAmounts[item.id] ?? (isCostLine(item) ? (lineCost(item) ? String(lineCost(item)) : '') : linePrice(item) === 0 ? '' : String(linePrice(item)))}
                         onChange={e => {
                           if (/^-?[0-9]*\.?[0-9]*$/.test(e.target.value)) {
                             setRawAmounts(prev => ({ ...prev, [item.id]: e.target.value }));
@@ -5699,6 +5691,7 @@ export function ExternalLeadModal({ onClose, onAdded, jobs, inspection = false }
                           }
                         }}
                         onBlur={e => {
+                          if (rawAmounts[item.id] === undefined) return;
                           if (e.target.value === '') {
                             setRawAmounts(prev => { const next = { ...prev }; delete next[item.id]; return next; });
                             return;
@@ -5732,10 +5725,7 @@ export function ExternalLeadModal({ onClose, onAdded, jobs, inspection = false }
               ))}
             </div>
 
-            <div className="flex gap-4 mb-4">
-              <button onClick={addPart} className="text-xs text-gray-500 hover:text-white transition-colors">+ Add Part (cost)</button>
-              <button onClick={addLine} className="text-xs text-gray-500 hover:text-white transition-colors">+ Add Line</button>
-            </div>
+            <button onClick={addLine} className="text-xs text-gray-500 hover:text-white transition-colors mb-4">+ Add Line</button>
 
             <div className="border-t border-gray-800 pt-3 space-y-1 mb-5">
               <div className="flex justify-between text-xs text-gray-500">

@@ -21,18 +21,22 @@ export function withLine(i, { qty, rate } = {}) {
   return { ...i, qty: q, rate: r, amount: round2(q * r) };
 }
 
-// Parts priced from the owner's cost: `cost` is his unit cost, the customer price
-// (rate) is cost × PARTS_MARKUP, and `amount` stays rate × qty, so tax and every
-// total use the marked-up price. `cost` is private: api-customer strips it.
+// Taxable lines (parts, or anything with Tax ticked) are priced from the owner's
+// cost: the $ box is his unit cost, the customer price (rate) is cost × PARTS_MARKUP,
+// and `amount` stays rate × qty, so tax and every total use the marked-up price.
+// Lines saved before this have no `cost`; it reads as price ÷ markup and their price
+// only changes when a new cost is typed. `cost` is private: api-customer strips it.
 export const PARTS_MARKUP = 1.25;
-export const isCostLine = i => i?.type === 'parts' && i?.cost != null;
+const MARKUP_TYPES = ['parts', 'fixed', 'other'];
+export const isCostLine = i => MARKUP_TYPES.includes(i?.type);
+export const lineCost = i => (i?.cost != null ? Number(i.cost) : round2(lineRate(i) / PARTS_MARKUP));
 export function withCost(i, cost) {
   const c = round2(cost);
-  return withLine({ ...i, type: 'parts', cost: c }, { rate: round2(c * PARTS_MARKUP) });
+  return withLine({ ...i, cost: c }, { rate: round2(c * PARTS_MARKUP) });
 }
-// Leaving 'parts' drops the cost, so the line goes back to a plain price.
+// Becoming exempt (labor, mobile, discount) drops the cost: the line keeps its price.
 export function withType(i, type) {
-  if (type === 'parts') return { ...i, type };
+  if (MARKUP_TYPES.includes(type)) return { ...i, type };
   const { cost, ...rest } = i; // eslint-disable-line no-unused-vars
   return { ...rest, type };
 }

@@ -33,8 +33,8 @@ test('job hours = qty of labor lines that have one; flat labor and parts carry n
   assert.equal(jobLaborHours(null), 0);
 });
 
-test('part from cost: price = cost × 1.25, taxable total uses the marked-up price', async () => {
-  const { withCost, withType, isCostLine, PARTS_MARKUP } = await import('../shared/line-items.js');
+test('taxable lines from cost: price = cost × 1.25, taxable total uses the marked-up price', async () => {
+  const { withCost, withType, isCostLine, lineCost, PARTS_MARKUP } = await import('../shared/line-items.js');
   assert.equal(PARTS_MARKUP, 1.25);
   const pad = withCost({ id: 'p', label: 'Brake pads', amount: 0, type: 'parts' }, 40);
   assert.deepEqual([pad.cost, pad.rate, pad.amount, pad.type], [40, 50, 50, 'parts']);
@@ -47,7 +47,16 @@ test('part from cost: price = cost × 1.25, taxable total uses the marked-up pri
   const exempt = withType(two, 'labor'); // leaving parts drops the cost
   assert.ok(!('cost' in exempt) && !isCostLine(exempt));
   assert.equal(exempt.amount, 100);
-  assert.ok(!isCostLine({ label: 'Old part', amount: 45, type: 'parts' })); // old lines unchanged
+  // Old taxable lines (no cost saved) keep their price; the box shows price ÷ 1.25.
+  const old = { label: 'Old part', amount: 45, type: 'parts' };
+  assert.ok(isCostLine(old) && isCostLine({ type: 'other' }) && isCostLine({ type: 'fixed' }));
+  assert.equal(lineCost(old), 36);
+  assert.equal(withLine(old, { qty: 2 }).amount, 90); // qty alone never re-prices
+  for (const t of ['labor', 'mobile', 'discount']) assert.ok(!isCostLine({ type: t }));
+  // Ticking Tax on a labor line: price unchanged until a cost is typed.
+  const ticked = withType({ label: 'x', amount: 80, type: 'labor' }, 'parts');
+  assert.equal(ticked.amount, 80);
+  assert.equal(withCost(ticked, 80).amount, 100);
 });
 
 test('customer pages never get the part cost; price and tax are untouched', async () => {
