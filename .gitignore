@@ -37,3 +37,5 @@ audit/
 
 # Graphify daily snapshots (graph.json is the live one)
 graphify-out/20*/
+
+claude-continue.bat
