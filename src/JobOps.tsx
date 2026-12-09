@@ -6810,6 +6810,18 @@ export function JobsTab() {
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Job | null>(null);
+  // The 30s list refresh only has signed_at, not the signature or other full-record
+  // fields, so a job signed while it's open showed "signed" with a blank signature
+  // until reopened. When the open job's signed time changes, reload its full record.
+  const lastSigned = useRef<{ id: string; at: string | null } | null>(null);
+  useEffect(() => {
+    if (!selected) return;
+    const at = selected.signedAt ?? null, last = lastSigned.current;
+    lastSigned.current = { id: selected.id, at };
+    if (!last || last.id !== selected.id || last.at === at) return; // opening a job already loads it in full
+    getJobById(selected.id).then(full => { if (full) setSelected(p => (p?.id === full.id ? full : p)); }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.id, selected?.signedAt]);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<JobStatus | 'ALL'>('ALL');
   const [showPrePI, setShowPrePI] = useState(false);

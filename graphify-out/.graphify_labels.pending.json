@@ -13,6 +13,7 @@
   "27": "Code Review and Quality",
   "28": "devDependencies",
   "29": "Test-Driven Development",
+  "30": "JobsTab",
   "34": "package.json",
   "44": "NextVisitPublic.tsx",
   "45": "Context Engineering",
@@ -74,5 +75,6 @@
   "205": "adminPost",
   "219": "engineData.ts",
   "223": "business-rules.d.ts",
-  "225": "trimData.ts"
+  "225": "trimData.ts",
+  "227": "buildInvoicesPdf"
 }

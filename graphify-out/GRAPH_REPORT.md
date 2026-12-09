@@ -1,17 +1,17 @@
-# Graph Report - gid-garage  (2026-12-07)
+# Graph Report - gid-garage  (2026-12-09)
 
 ## Corpus Check
-- 364 files · ~668,860 words
+- 364 files · ~668,981 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 9 file(s) not represented in the graph (top: (none) 5, .example 1, .toml 1)
 
 ## Summary
-- 4542 nodes · 10091 edges · 245 communities (169 shown, 76 thin omitted)
+- 4542 nodes · 10092 edges · 246 communities (170 shown, 76 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 214 edges (avg confidence: 0.87)
 - Token cost: 150,524 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6bd246e6`
+- Built from commit: `b396ed70`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -46,7 +46,7 @@
 - Code Review and Quality
 - devDependencies
 - Test-Driven Development
-- CustomersTab
+- JobsTab
 - jarvis-workspace.d.ts
 - compilerOptions
 - agent.py
@@ -234,6 +234,7 @@
 - next-visit.d.ts
 - trimData.ts
 - WORK_STARTED_STATUSES
+- buildInvoicesPdf
 - DIAGNOSTIC_SHORT
 - OLDER_VEHICLES
 - WEEKDAY_SLOTS
@@ -264,16 +265,16 @@
 10. `JobDetailPanel()` - 46 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Rules` --references--> `verifyAccess()`  [INFERRED]
-  FLEET_PLAN.md → functions/_lib/access-auth.js
 - `Other tables` --references--> `ownerPaySettings()`  [INFERRED]
   JARVIS_DATA_COVERAGE_AUDIT.md → shared/business-metrics.js
+- `Rules` --references--> `verifyAccess()`  [INFERRED]
+  FLEET_PLAN.md → functions/_lib/access-auth.js
 - `How it fits together` --references--> `isInsideServiceArea()`  [INFERRED]
   SEO_SETUP.md → shared/seo/service-area.js
-- `Outside-world monitors (search engine changes, competitors, AI assistants)` --references--> `sendOutreach()`  [INFERRED]
-  SEO_SETUP.md → functions/_lib/seo/outreach.js
-- `Third pass (2026-09-27): Telegram production bugs` --references--> `guardFinalText()`  [INFERRED]
-  JARVIS_CONSISTENCY_AUDIT.md → functions/_lib/jarvis-context.js
+- `Summary table` --references--> `collectedRevenue()`  [INFERRED]
+  JARVIS_CONSISTENCY_AUDIT.md → shared/business-metrics.js
+- `Summary table` --references--> `netProfit()`  [INFERRED]
+  JARVIS_CONSISTENCY_AUDIT.md → shared/business-metrics.js
 
 ## Import Cycles
 - 2-file cycle: `src/JobAISummary.tsx -> src/JobOps.tsx -> src/JobAISummary.tsx`
@@ -283,7 +284,7 @@
 - **Tool result card rendering** — codebase_admin_ai_chat, codebase_presentable_tools, codebase_resultrenderer_registry [EXTRACTED 1.00]
 - **GID Garage Logo Asset Set** — public_website_logo_image, public_apple_touch_icon_image, public_favicon_192_image, public_banner_image [INFERRED 0.95]
 
-## Communities (245 total, 76 thin omitted)
+## Communities (246 total, 76 thin omitted)
 
 ### Community 0 - "App.tsx"
 Cohesion: 0.07
@@ -291,7 +292,7 @@ Nodes (50): AdminSchedule, AnimatedWords(), App(), AreasPage, AutoRepair(), BEFO
 
 ### Community 1 - "JobOps.tsx"
 Cohesion: 0.03
-Nodes (62): ADD_JOB_SERVICES, AUDIO_LABELS, BRAKE_LABELS, buildInvoicesPdf(), csvCell(), CUSTOMER_ACCENTS, CustomerAgg, CustomerRow (+54 more)
+Nodes (70): accentFor(), ADD_JOB_SERVICES, aggregateCustomers(), AUDIO_LABELS, BRAKE_LABELS, ClearableSearch(), CUSTOMER_ACCENTS, CustomerAgg (+62 more)
 
 ### Community 2 - "Game2048.tsx"
 Cohesion: 0.25
@@ -397,9 +398,9 @@ Nodes (31): devDependencies, autoprefixer@^10.4.18, eslint@^9.9.1, @eslint/js@^9
 Cohesion: 0.07
 Nodes (29): Browser Testing with DevTools, Common Rationalizations, DAMP Over DRY in Tests, Decision Guide, Discover the Stack First, Name Tests Descriptively, One Assertion Per Concept, Overview (+21 more)
 
-### Community 30 - "CustomersTab"
-Cohesion: 0.08
-Nodes (26): FleetAdminTab(), open(), accentFor(), aggregateCustomers(), ClearableSearch(), CustomerFileModal(), CustomersTab(), DuplicateCustomersModal() (+18 more)
+### Community 30 - "JobsTab"
+Cohesion: 0.16
+Nodes (10): FleetAdminTab(), open(), getAllJobs(), getJobById(), JobsTab(), breakdownFor(), loadMileageJobIds(), openJob() (+2 more)
 
 ### Community 31 - "jarvis-workspace.d.ts"
 Cohesion: 0.29
@@ -957,29 +958,33 @@ Nodes (18): slotMinutes(), AdminSchedule(), bookingsForDay(), deleteBooking(), f
 Cohesion: 0.33
 Nodes (6): NextVisit, NvItem, NvMedia, NvResponse, NvStatus, NvTemplateItem
 
+### Community 227 - "buildInvoicesPdf"
+Cohesion: 0.20
+Nodes (8): buildInvoicesPdf(), csvCell(), shareInvoicePreview(), JobsCSVExport(), exportCsv(), shareCsv(), loadJsPDF(), shareOrDownloadFile()
+
 ### Community 242 - "link-notes.mjs"
 Cohesion: 0.29
 Nodes (4): apply, headers, linked, ops
 
 ## Knowledge Gaps
-- **68 isolated node(s):** `PARTS_MARKUP`, `BUSINESS_TZ`, `PPI_TERMS`, `NEC_THRESHOLD`, `AUTO_REPAIR` (+63 more)
+- **68 isolated node(s):** `BUSINESS_TZ`, `PPI_TERMS`, `NEC_THRESHOLD`, `AUTO_REPAIR`, `PARTS_DONE_STATUSES` (+63 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2011 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **76 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `react` connect `CommandCenterPage.tsx` to `App.tsx`, `TechApp.tsx`, `Game2048.tsx`, `JobOps.tsx`, `SeoPanels.tsx`, `BookingWidget.tsx`, `PaymentPanel`, `BusinessSections.tsx`, `next-visit.js`, `useDirectVoice.ts`, `SeoPanels.tsx`, `PromptGenerator.tsx`, `Blackjack`, `JarvisWorkspace.tsx`, `JobFocus.tsx`, `devDependencies`, `CustomersTab`, `package.json`, `motion.tsx`, `FleetApp.tsx`, `VocabularySettings.tsx`, `ServicePages.tsx`, `NextVisitPublic.tsx`, `maplibre-gl`, `NextVisitCheck.tsx`, `AdminSchedule.tsx`, `TodayRoute.tsx`, `theme.ts`, `patchJob`, `Trivia.tsx`, `GamesPage.tsx`, `phoenixYmd`, `AnalyticsView.tsx`, `SlotMachine.tsx`, `Snake.tsx`, `Memory.tsx`?**
-  _High betweenness centrality (0.083) - this node is a cross-community bridge._
+- **Why does `react` connect `CommandCenterPage.tsx` to `App.tsx`, `TechApp.tsx`, `Game2048.tsx`, `JobOps.tsx`, `SeoPanels.tsx`, `BookingWidget.tsx`, `PaymentPanel`, `BusinessSections.tsx`, `next-visit.js`, `useDirectVoice.ts`, `SeoPanels.tsx`, `PromptGenerator.tsx`, `Blackjack`, `JarvisWorkspace.tsx`, `JobFocus.tsx`, `devDependencies`, `JobsTab`, `package.json`, `motion.tsx`, `FleetApp.tsx`, `VocabularySettings.tsx`, `ServicePages.tsx`, `NextVisitPublic.tsx`, `maplibre-gl`, `NextVisitCheck.tsx`, `AdminSchedule.tsx`, `TodayRoute.tsx`, `theme.ts`, `patchJob`, `Trivia.tsx`, `GamesPage.tsx`, `phoenixYmd`, `AnalyticsView.tsx`, `SlotMachine.tsx`, `Snake.tsx`, `Memory.tsx`?**
+  _High betweenness centrality (0.076) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `onRequestPost()` (e.g. with `sbGet()` and `sbInsert()`) actually correct?**
   _`onRequestPost()` has 3 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `PARTS_MARKUP`, `BUSINESS_TZ`, `PPI_TERMS` to the rest of the system?**
+- **What connects `BUSINESS_TZ`, `PPI_TERMS`, `NEC_THRESHOLD` to the rest of the system?**
   _68 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `App.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.06957047791893527 - nodes in this community are weakly interconnected._
-- **Why does `phoenixYmd` connect `jarvis-feeds.js` to `JobOps.tsx`, `voice.js`, `admin-api-data.js`, `api-customer.js`, `business-metrics.js`, `CommandCenterPage.tsx`, `adminPost`, `NextVisitPublic.tsx`, `BusinessSections.tsx`, `jarvis/money.js`, `phoenixYmd`, `JobFocus.tsx`, `createBusinessOps`, `monitors.js`?**
-  _High betweenness centrality (0.029) - this node is a cross-community bridge._
+- **Why does `phoenixYmd` connect `jarvis-feeds.js` to `JobOps.tsx`, `buildInvoicesPdf`, `voice.js`, `admin-api-data.js`, `api-customer.js`, `business-metrics.js`, `CommandCenterPage.tsx`, `adminPost`, `NextVisitPublic.tsx`, `BusinessSections.tsx`, `jarvis/money.js`, `phoenixYmd`, `JobFocus.tsx`, `createBusinessOps`, `monitors.js`?**
+  _High betweenness centrality (0.034) - this node is a cross-community bridge._
 - **Are the 21 inferred relationships involving `createBusinessOps()` (e.g. with `actionCenter()` and `applyNoteLinks()`) actually correct?**
   _`createBusinessOps()` has 21 INFERRED edges - model-reasoned connections that need verification._
 - **Should `JobOps.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.034526854219948847 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.034859876965140126 - nodes in this community are weakly interconnected._
