@@ -1,7 +1,7 @@
 # Graph Report - gid-garage  (2026-12-09)
 
 ## Corpus Check
-- 364 files · ~668,981 words
+- 364 files · ~668,987 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 9 file(s) not represented in the graph (top: (none) 5, .example 1, .toml 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 150,524 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `b396ed70`
+- Built from commit: `080defd9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

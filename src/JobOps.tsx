@@ -6810,18 +6810,13 @@ export function JobsTab() {
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Job | null>(null);
-  // The 30s list refresh only has signed_at, not the signature or other full-record
-  // fields, so a job signed while it's open showed "signed" with a blank signature
-  // until reopened. When the open job's signed time changes, reload its full record.
-  const lastSigned = useRef<{ id: string; at: string | null } | null>(null);
-  useEffect(() => {
-    if (!selected) return;
-    const at = selected.signedAt ?? null, last = lastSigned.current;
-    lastSigned.current = { id: selected.id, at };
-    if (!last || last.id !== selected.id || last.at === at) return; // opening a job already loads it in full
-    getJobById(selected.id).then(full => { if (full) setSelected(p => (p?.id === full.id ? full : p)); }).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected?.id, selected?.signedAt]);
+  // The 30s list refresh is slim (no signature, photos, inspection data…), so
+  // the open job keeps those from its last full load. When anything in the open
+  // job's list row changes (signed, paid, edited on the phone…), reload it in full,
+  // otherwise e.g. a job signed while open showed SIGNED with a blank signature.
+  const selectedIdRef = useRef<string | null>(null);
+  selectedIdRef.current = selected?.id ?? null;
+  const lastRow = useRef<{ id: string; row: string } | null>(null);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<JobStatus | 'ALL'>('ALL');
   const [showPrePI, setShowPrePI] = useState(false);
@@ -6939,22 +6934,27 @@ export function JobsTab() {
         return;
       }
       setJobs(fresh);
+      const openId = selectedIdRef.current, openRow = fresh.find(j => j.id === openId);
+      if (openId && openRow) {
+        const row = JSON.stringify(openRow), last = lastRow.current;
+        lastRow.current = { id: openId, row };
+        if (last?.id === openId && last.row !== row) {
+          getJobById(openId).then(full => { if (full) setSelected(p => (p?.id === full.id ? full : p)); }).catch(() => {});
+        }
+      }
       setSelected(prev => {
         if (!prev) return null;
         const slimMatch = fresh.find(j => j.id === prev.id);
         if (!slimMatch) return prev; // e.g. filtered out by status change elsewhere — keep showing what we have
-        // list-bookings returns most list-view columns, including payments
-        // (small JSON, worth the cost — Revenue This Month needs it). The
-        // genuinely heavy fields still aren't in there, so carry those forward
-        // from the already-loaded full record instead of wiping them.
+        // list-bookings returns most columns, including payments, line items and
+        // scope notes (those come fresh). Only fields it leaves out are carried
+        // forward from the last full load; a changed row reloads it (above).
         return {
           ...slimMatch,
           jobPhotos: prev.jobPhotos,
           jobVideos: prev.jobVideos,
           adminPhotos: prev.adminPhotos,
-          lineItems: prev.lineItems,
           inspectionData: prev.inspectionData,
-          estimateNotes: prev.estimateNotes,
           preExistingDamage: prev.preExistingDamage,
           customerSignature: prev.customerSignature,
           adjustmentReason: prev.adjustmentReason,
