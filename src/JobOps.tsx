@@ -1123,6 +1123,41 @@ function LaborHint({ vin, vehicle, scope, onUse }: { vin?: string; vehicle?: str
 
 // ── PHOTO PANEL ───────────────────────────────────────────────────────────────
 
+// Photo / video notes save themselves 3s after typing (same useAutoSave as Scope
+// Notes). The save always goes to the job the notes were typed on (`key`), even if
+// another job is opened before it fires. Paused while an upload is running, since
+// the upload saves the list itself.
+function useNotesAutoSave<T>(key: string, items: T[], paused: boolean, save: (key: string, items: T[]) => Promise<void>) {
+  const [dirty, setDirty] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const value = JSON.stringify(items);
+  const latest = useRef(value); latest.current = value;
+  const keyRef = useRef(key); keyRef.current = key;
+  useEffect(() => { setDirty(false); setStatus('idle'); }, [key]);
+  async function run(k: string, v: string) {
+    if (k === keyRef.current) setStatus('saving');
+    try {
+      await save(k, JSON.parse(v));
+      if (k === keyRef.current && latest.current === v) { setDirty(false); setStatus('saved'); }
+    } catch (e) {
+      if (k === keyRef.current) setStatus('error');
+      throw e;
+    }
+  }
+  useAutoSave(key, value, dirty && !paused, run);
+  return {
+    status: dirty && status !== 'saving' && status !== 'error' ? 'pending' as const : status,
+    edited: () => { setDirty(true); setStatus('idle'); },
+    retry: () => { void run(key, value).catch(() => {}); },
+  };
+}
+
+function NotesSaveStatus({ notes }: { notes: ReturnType<typeof useNotesAutoSave> }) {
+  const { status, retry } = notes;
+  if (status === 'error') return <button type="button" onClick={retry} className="mt-3 w-full border border-red-800 text-red-400 hover:bg-red-900/20 text-xs font-bold uppercase tracking-wider py-2.5">Couldn't save notes · tap to retry</button>;
+  return <div className="mt-3 text-center text-gray-600 text-xs">{status === 'saving' || status === 'pending' ? 'Saving notes…' : status === 'saved' ? '✓ Notes saved' : 'Notes save automatically'}</div>;
+}
+
 function AdminPhotoPanel({ entityId, onSave, initialPhotos, onPhotosChange }: {
   entityId: string;
   onSave: (id: string, photos: { key: string; url: string; name: string; note: string }[]) => Promise<void>;
@@ -1133,9 +1168,6 @@ function AdminPhotoPanel({ entityId, onSave, initialPhotos, onPhotosChange }: {
   const viewer = useDocViewer();
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [savingNotes, setSavingNotes] = useState(false);
-  const [notesSaved, setNotesSaved] = useState(false);
-  const [hasNoteChanges, setHasNoteChanges] = useState(false);
   const [editingNote, setEditingNote] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const prevEntityId = useRef(entityId);
@@ -1238,17 +1270,13 @@ function AdminPhotoPanel({ entityId, onSave, initialPhotos, onPhotosChange }: {
 
   function updateNote(key: string, note: string) {
     setPhotos(prev => prev.map(p => p.key === key ? { ...p, note } : p));
-    setHasNoteChanges(true);
-    setNotesSaved(false);
+    notes.edited();
   }
-
-  async function saveAllNotes() {
-    setSavingNotes(true);
-    await savePhotosToDb(photos);
-    setSavingNotes(false);
-    setNotesSaved(true);
-    setHasNoteChanges(false);
-  }
+  const entityRef = useRef(entityId); entityRef.current = entityId;
+  const notes = useNotesAutoSave(entityId, photos, uploading, async (id, list) => {
+    await onSave(id, list);
+    if (entityRef.current === id) onPhotosChange?.(list);
+  });
 
   async function deletePhoto(key: string) {
     const updated = photos.filter(p => p.key !== key);
@@ -1312,17 +1340,7 @@ function AdminPhotoPanel({ entityId, onSave, initialPhotos, onPhotosChange }: {
         </div>
       )}
       {photos.length > 0 && (
-        <button
-          onClick={saveAllNotes}
-          disabled={savingNotes || !hasNoteChanges}
-          className={`mt-3 w-full border text-xs font-bold uppercase tracking-wider py-2.5 transition-colors ${
-            notesSaved ? 'border-emerald-800 text-emerald-600' :
-            hasNoteChanges ? 'border-yellow-700 text-yellow-600 hover:bg-yellow-900/20' :
-            'border-gray-800 text-gray-700 cursor-default'
-          }`}
-        >
-          {savingNotes ? 'Saving…' : notesSaved ? '✓ Notes Saved' : hasNoteChanges ? 'Save Notes' : '✓ Saved'}
-        </button>
+        <NotesSaveStatus notes={notes} />
       )}
       <DocViewerModal doc={viewer.doc} onClose={viewer.close} />
     </div>
@@ -1577,8 +1595,6 @@ export function PhotoPanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) => 
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [editingNote, setEditingNote] = useState<string | null>(null);
-  const [savingNotes, setSavingNotes] = useState(false);
-  const [notesSaved, setNotesSaved] = useState(false);
   const [migrating, setMigrating] = useState(false);
   const migratingRef = useRef(false);
   const prevJobId = useRef(job.id);
@@ -1711,23 +1727,19 @@ export function PhotoPanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) => 
 
   function updateNote(id: string, note: string) {
     setPhotos(prev => prev.map(p => p.id === id ? { ...p, note } : p));
-    setNotesSaved(false);
+    notes.edited();
   }
-
-  async function saveNotes() {
-    setSavingNotes(true);
-    await persist(photos);
-    setSavingNotes(false);
-    setNotesSaved(true);
-  }
+  const jobRef = useRef(job); jobRef.current = job;
+  const notes = useNotesAutoSave(job.id, photos, uploading || migrating, async (id, list) => {
+    await patchJob(id, { job_photos: JSON.stringify(list) });
+    if (jobRef.current.id === id) onUpdate({ ...jobRef.current, jobPhotos: list });
+  });
 
   async function deletePhoto(id: string) {
     const updated = photos.filter(p => p.id !== id);
     setPhotos(updated);
     await persist(updated);
   }
-
-  const hasNoteChanges = JSON.stringify(photos) !== JSON.stringify(job.jobPhotos || []);
 
   return (
     <div className="space-y-4">
@@ -1810,13 +1822,7 @@ export function PhotoPanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) => 
       </div>
 
       {photos.length > 0 && (
-        <button
-          onClick={saveNotes}
-          disabled={savingNotes || !hasNoteChanges}
-          className="w-full bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-white text-xs font-bold uppercase tracking-widest py-3 transition-colors"
-        >
-          {savingNotes ? 'Saving…' : notesSaved ? '✓ Notes Saved' : hasNoteChanges ? 'Save Notes' : '✓ Saved'}
-        </button>
+        <NotesSaveStatus notes={notes} />
       )}
     </div>
   );
@@ -1830,8 +1836,6 @@ export function VideoPanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) => 
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [editingNote, setEditingNote] = useState<string | null>(null);
-  const [savingNotes, setSavingNotes] = useState(false);
-  const [notesSaved, setNotesSaved] = useState(false);
   const prevJobId = useRef(job.id);
 
   // Same slim/full record sync fix used by PhotoPanel — job list is slim
@@ -1893,15 +1897,13 @@ export function VideoPanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) => 
 
   function updateNote(id: string, note: string) {
     setVideos(prev => prev.map(v => v.id === id ? { ...v, note } : v));
-    setNotesSaved(false);
+    notes.edited();
   }
-
-  async function saveNotes() {
-    setSavingNotes(true);
-    await persist(videos);
-    setSavingNotes(false);
-    setNotesSaved(true);
-  }
+  const jobRef = useRef(job); jobRef.current = job;
+  const notes = useNotesAutoSave(job.id, videos, uploading, async (id, list) => {
+    await patchJob(id, { job_videos: JSON.stringify(list) });
+    if (jobRef.current.id === id) onUpdate({ ...jobRef.current, jobVideos: list });
+  });
 
   async function deleteVideo(id: string) {
     const updated = videos.filter(v => v.id !== id);
@@ -1909,7 +1911,6 @@ export function VideoPanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) => 
     await persist(updated);
   }
 
-  const hasNoteChanges = JSON.stringify(videos) !== JSON.stringify(job.jobVideos || []);
   const clips = videos.filter(v => !isJobLink(v));
   const links = videos.filter(isJobLink);
   const [linkLabel, setLinkLabel] = useState('');
@@ -2004,13 +2005,7 @@ export function VideoPanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) => 
       </div>
 
       {clips.length > 0 && (
-        <button
-          onClick={saveNotes}
-          disabled={savingNotes || !hasNoteChanges}
-          className="w-full bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-white text-xs font-bold uppercase tracking-widest py-3 transition-colors"
-        >
-          {savingNotes ? 'Saving…' : notesSaved ? '✓ Notes Saved' : hasNoteChanges ? 'Save Notes' : '✓ Saved'}
-        </button>
+        <NotesSaveStatus notes={notes} />
       )}
 
       {/* Links — shown to the customer after the videos */}
@@ -2195,7 +2190,7 @@ export function useAutoSave(key: string, value: string, dirty: boolean, save: (k
   const pending = useRef<{ key: string; value: string } | null>(null);
   useEffect(() => {
     const p = pending.current;
-    if (p && p.key !== key) void saveRef.current(p.key, p.value);
+    if (p && p.key !== key) void saveRef.current(p.key, p.value).catch(e => console.warn('Autosave failed', e));
     pending.current = null;
     if (!dirty) return;
     pending.current = { key, value };

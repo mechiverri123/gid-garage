@@ -240,9 +240,9 @@
     "semantic_hash": ""
   },
   "src/JobOps.tsx": {
-    "mtime": 1796859724.8960097,
-    "seen": 1796859759.5965466,
-    "ast_hash": "3f7e9db5e48deb0a590b48f2aa645fe2",
+    "mtime": 1796861804.7206838,
+    "seen": 1796861832.4362485,
+    "ast_hash": "7fbaaa9f80c52e119472dd0d8c3b8112",
     "semantic_hash": ""
   },
   "src/PromptGenerator.tsx": {
@@ -510,9 +510,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1796689393.7685003,
-    "seen": 1796689397.331858,
-    "ast_hash": "692d122369569d004ad36fe23bc65ed7",
+    "mtime": 1796861828.6719756,
+    "seen": 1796861832.4563167,
+    "ast_hash": "6dbd488d5c8eb36c11ed07197de92d5c",
     "semantic_hash": ""
   },
   "CODEBASE.md": {
