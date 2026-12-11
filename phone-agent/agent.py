@@ -28,14 +28,17 @@ from livekit.agents import (
     RunContext,
     StopResponse,
     function_tool,
-    inference,
     llm,
     room_io,
+    stt,
+    tts,
 )
 from livekit.agents import cli
+from livekit.plugins import deepgram, google, openai, xai
 from google.protobuf.duration_pb2 import Duration
 
 load_dotenv()
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env.secrets"))
 
 ARIZONA = ZoneInfo("America/Phoenix")
 AGENT_NAME = os.getenv("LIVEKIT_AGENT_NAME", "gid-receptionist")
@@ -45,17 +48,17 @@ OWNER_NUMBER = os.getenv("OWNER_TRANSFER_NUMBER", "").strip()  # E.164, e.g. +14
 # Keep off: if the owner declines, his voicemail answers and the caller is stuck there (tested 2026-12-10).
 # Needs a "press 1 to accept" step first. LiveKit's own numbers can't transfer at all.
 TRANSFERS_ON = os.getenv("RECEPTIONIST_TRANSFERS", "") == "1" and bool(OWNER_NUMBER)
-LLM_MODEL = os.getenv("RECEPTIONIST_LLM_MODEL", "google/gemini-3.5-flash")  # Gemma said "I'll let the mechanic know" without doing it
-STT_MODEL = os.getenv("RECEPTIONIST_STT_MODEL", "deepgram/flux-general-multi")  # hears English and Spanish
-TTS_MODEL = os.getenv("RECEPTIONIST_TTS_MODEL", "xai/tts-1")
-# Second choices, used by themselves when the first one fails or stalls.
-LLM_BACKUP = os.getenv("RECEPTIONIST_LLM_BACKUP", "openai/gpt-4.1-mini")
-STT_BACKUP = os.getenv("RECEPTIONIST_STT_BACKUP", "deepgram/nova-3")
-TTS_BACKUP = {"model": "deepgram/aura-2", "voice": "neptune"}  # his second choice
-SPANISH_VOICE = os.getenv("RECEPTIONIST_SPANISH_VOICE", "javier")
+# The owner's own accounts (2026-12-11): DEEPGRAM_API_KEY, XAI_API_KEY, GOOGLE_API_KEY. LiveKit only carries the call;
+# its free credit ran out and left the line silent, so nothing here may use LiveKit Inference.
+# Each job has a backup from a different company, used by itself when the first fails or stalls.
+LLM_MODEL = os.getenv("RECEPTIONIST_LLM_MODEL", "gemini-3.5-flash")  # Gemma said "I'll let the mechanic know" without doing it
+LLM_BACKUP = "grok-4.20-0309-non-reasoning"
+STT_MODEL = "flux-general-multi"  # hears English and Spanish
+VOICE = os.getenv("RECEPTIONIST_VOICE", "atlas")  # xAI; the owner picked it (2026-12-10), Neptune was his second choice
+VOICE_BACKUP = {"en": "aura-2-neptune-en", "es": "aura-2-javier-es"}
+TURNS = {"turn_detection": "stt", "interruption": {"mode": "vad"}}
 QUIET_SECONDS = 12  # nobody talking, waiting on the caller
 WORKING_SECONDS = 6  # the caller is waiting on us
-TTS_VOICE = os.getenv("RECEPTIONIST_TTS_VOICE", "atlas")  # owner picked this one (2026-12-10)
 GREETING = "Hey, this is Josh with Get It Done Garage, I'm the virtual assistant here. How can I help you?"
 MAX_CALL_SECONDS = int(os.getenv("RECEPTIONIST_MAX_CALL_SECONDS", "600"))
 
@@ -167,7 +170,7 @@ If the day they want has no openings, say we don't have that day and give the ne
 
 CALL reach_mechanic WITH emergency false for these, then say what its result tells you. He only finds out if you call it, so never say you'll let him know or have him reach out about these without calling it in that same reply:
 - They ask for a human, the owner or the mechanic. Do it right away and don't ask them anything.
-- They have no idea what's wrong with the vehicle. First find out what it's doing and what they're driving, and tell them about the ninety-nine ninety-nine diagnostic fee. The moment they're okay with it, call it, without announcing it first. Don't book it.
+- They have no idea what's wrong with the vehicle. (A check engine light isn't this: once they're okay with the fee, book it yourself.) First find out what it's doing and what they're driving, and tell them about the ninety-nine ninety-nine diagnostic fee. The moment they're okay with it, call it, without announcing it first. Don't book it.
 - They want to move or cancel an appointment. Get their name and the new time they'd like, then call it. Say the mechanic will call or text to confirm the change. Never say whether the new time is open.
 - They're unhappy about a past job. Call it right away, before asking for their name. Don't discuss it, apologize for the work or promise anything. Say you'll have the mechanic reach out about their recent service.
 - They ask why they should choose us, or want to talk it over. Say one honest line from the facts, then have the mechanic reach out.
@@ -188,7 +191,23 @@ If an automated system is reading out a verification code, say nothing and do no
 
 def brain() -> llm.LLM:
     # retry_on_chunk_sent: if the first model freezes mid-sentence, the backup finishes the turn.
-    return llm.FallbackAdapter([inference.LLM(model=LLM_MODEL), inference.LLM(model=LLM_BACKUP)], attempt_timeout=4, retry_on_chunk_sent=True)
+    return llm.FallbackAdapter([
+        google.LLM(model=LLM_MODEL, thinking_config={"thinking_level": "minimal"}),
+        openai.LLM.with_x_ai(model=LLM_BACKUP, api_key=os.environ["XAI_API_KEY"]),
+    ], attempt_timeout=4, retry_on_chunk_sent=True)
+
+
+def ears() -> stt.STT:
+    return stt.FallbackAdapter([
+        deepgram.STTv2(model=STT_MODEL, language_hint=["en", "es"], keyterm=["Get It Done Garage", "Flagstaff", "Bellemont", "Williams", "Munds Park"]),
+        xai.STT(),
+    ])
+
+
+def mouth() -> tuple[tts.TTS, list[Any]]:
+    """The voice, and its parts so a Spanish caller can switch them."""
+    voices = [xai.TTS(voice=VOICE, language="en"), deepgram.TTS(model=VOICE_BACKUP["en"])]
+    return tts.FallbackAdapter(voices), voices
 
 
 def heard(session: AgentSession) -> str:
@@ -225,6 +244,7 @@ class Receptionist(Agent):
         self.relayed = 0
         self.told_busy = False
         self.broken = False
+        self.voices: list[Any] = []
 
     async def alert(self, reason: str, emergency: bool) -> bool:
         """Telegram the mechanic. Up to 3 different messages a call, plus one if it turns into an emergency."""
@@ -305,7 +325,9 @@ class Receptionist(Agent):
             self.spanish = True
             print("GID_PHONE Spanish caller")
             try:
-                self.session.tts.update_options(model="deepgram/aura-2", voice=SPANISH_VOICE, language="es")
+                if self.voices:
+                    self.voices[0].update_options(language="es-MX")
+                    self.voices[1].update_options(model=VOICE_BACKUP["es"])
             except Exception as exc:
                 print(f"GID_PHONE Spanish voice failed: {type(exc).__name__}")
 
@@ -595,14 +617,9 @@ async def receptionist(ctx: JobContext) -> None:
         openings = None
 
     agent = Receptionist(ctx, participant.identity, caller, info, openings)
-    tts_args = {"model": TTS_MODEL, "language": "en", "fallback": TTS_BACKUP}
-    if TTS_VOICE:
-        tts_args["voice"] = TTS_VOICE
-    session = AgentSession(
-        stt=inference.STT(model=STT_MODEL, language="multi", fallback=STT_BACKUP),
-        llm=brain(),
-        tts=inference.TTS(**tts_args),
-    )
+    voice, agent.voices = mouth()
+    # Flux decides when the caller is done talking; the defaults would use LiveKit's credit.
+    session = AgentSession(stt=ears(), llm=brain(), tts=voice, turn_handling=TURNS)
 
     async def report() -> None:
         said = heard(session)

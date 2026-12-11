@@ -1,4 +1,4 @@
-livekit-agents~=1.8
+livekit-agents[deepgram,google,openai,xai]~=1.9
 httpx>=0.27,<1
 python-dotenv>=1.0,<2
 tzdata
