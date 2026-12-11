@@ -255,3 +255,10 @@ test('Telegram buttons from any other chat are ignored', async () => {
   await button('rcpt:no:GID-1', 999);
   assert.equal(db.tables.bookings[0].job_status, 'BOOKED');
 });
+
+test('every leak starts with the $99.99 diagnostic (owner, 2026-12-11)', async () => {
+  const { receptionistInfo } = await import('../functions/_lib/receptionist.js');
+  const { leaks } = receptionistInfo().answers;
+  assert.match(leaks, /coolant.*\$99\.99 diagnostic/);
+  assert.match(leaks, /wrong part/);
+});
