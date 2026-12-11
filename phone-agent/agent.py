@@ -107,8 +107,18 @@ EMERGENCY: if the caller is stranded or it's an emergency, say "One moment, let 
 ENDING: when the caller is done, say a short goodbye, then call end_call with the outcome
 (booked, quote_requested, price_shopper, spam, other), the caller's name if known, and a two-sentence summary for the mechanic
 (who, vehicle, problem, what was agreed or what they want). Spam or sales calls: end politely and quickly with outcome spam.
-If an automated system reads out a verification code, say nothing back; call end_call with outcome other and put the exact code in the summary.
+If an automated system is reading out a verification code, say nothing and do not call end_call: it hangs up by itself, and the mechanic gets the code automatically.
 """
+
+
+def heard(session: AgentSession) -> str:
+    """Everything the caller said, word for word."""
+    return " / ".join(item.text_content or "" for item in session.history.items if getattr(item, "role", "") == "user")
+
+
+def is_code_call(said: str) -> bool:
+    """A robot reading a verification code, e.g. Google Voice linking this number."""
+    return "verification" in said.lower()
 
 
 class Receptionist(Agent):
@@ -184,6 +194,8 @@ class Receptionist(Agent):
     @function_tool
     async def end_call(self, context: RunContext, outcome: str, summary: str, caller_name: str = "") -> Any:
         """Hang up after saying goodbye, and leave the mechanic a summary."""
+        if is_code_call(heard(context.session)):
+            return {"ended": False, "next": "Say nothing. The robot is still reading the code and hangs up by itself."}
         self.report = {"outcome": "booked" if self.held else outcome, "summary": summary, "name": caller_name}
         await context.wait_for_playout()
         await self.ctx.api.room.delete_room(api.DeleteRoomRequest(room=self.ctx.room.name))
@@ -221,13 +233,12 @@ async def receptionist(ctx: JobContext) -> None:
     )
 
     async def report() -> None:
+        said = heard(session)
+        if is_code_call(said):
+            agent.report = {"outcome": "other", "summary": f"Verification call, word for word: {said[-1200:]}"}
         r = agent.report or {
             "outcome": "booked" if agent.held else "other",
-            # Also how the Google Voice linking code shows up: Google's robot reads it, this sends it to Telegram.
-            "summary": "Caller hung up before a summary. What they said: " + " / ".join(
-                item.text_content or "" for item in session.history.items
-                if getattr(item, "role", "") == "user"
-            )[-1200:],
+            "summary": f"Caller hung up before a summary. What they said: {said[-1200:]}",
         }
         try:
             await backend("call_summary", {
