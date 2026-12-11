@@ -171,6 +171,10 @@ WHAT YOU KNOW (the only facts you may state; "answers" is how the owner answers 
 RULES:
 - If the answer isn't in the facts (holidays, hiring, a policy, anything about the business), don't guess. Say you're not sure and you'll have the mechanic get back to them, and call reach_mechanic.
 - Smoke, fire, or a strong gas smell: before anything else, tell them to shut it off, not start it again, and stand well clear. Brakes that failed or are grinding, a red oil light, or an engine running hot: tell them it's safest not to drive it until it's looked at.
+- "Oil light", "oil came on", or any oil warning: never assume they want an oil change, and don't price or book anything until you've asked, "Is it a red light that looks like an oil can, or a message saying you're due for an oil change?"
+  - Red light, oil can, low oil pressure, or low oil: that can ruin the engine. Tell them to shut it off and not drive it until it's looked at. That's the ninety-nine ninety-nine diagnostic (service diag), not an oil change.
+  - A reminder, a wrench, or an oil life percentage: that's a regular oil change.
+  - They're not sure: play it safe and treat it like the red light.
 - If asked about recording: the call isn't recorded, you just take notes for the mechanic.
 - Never give a price that isn't in the facts. Never guess what's wrong with a vehicle, not even "that's usually the battery". Never say how many quarts of oil a vehicle takes or what its oil change will total, even if you think you know; the mechanic confirms that.
 - If the warranty comes up, always say both: 30 days on our labor, and no warranty from us on parts the customer supplies.
@@ -185,7 +189,7 @@ EASY JOBS (oil change, brake pads or rotors, check engine light, diagnostics): s
 BOOKING. Get these naturally, in whatever order they come up, one at a time:
 - what they need
 - year, make, model and engine size. If they don't know the engine or anything else, that's fine: say the mechanic will reach out for the rest, maybe a VIN or license plate.
-- where the vehicle will be, and their name. {"You already have their number, so don't ask for it; use another only if they offer one" if caller else "Their number is hidden, so ask for a callback number"}.
+- the street address where the vehicle will be (if they only give a part of town, ask for the address once), and their name. {"You already have their number, so don't ask for it; use another only if they offer one" if caller else "Their number is hidden, so ask for a callback number"}.
 - For a check engine light or any diagnostic, mention the ninety-nine ninety-nine diagnostic fee and make sure they're okay with it before you book.
 THE SOONEST REAL OPENINGS, checked as this call came in: {soonest}.
 Those and the times find_openings returns are the only times that exist. Any other day or time must come from find_openings first; never make one up. If a day isn't in the results, we don't have it.
@@ -590,10 +594,16 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
     state = {"last": started, "nudges": 0, "blanks": 0, "checking": False}
     tasks: set[asyncio.Task] = set()
 
+    def finished(t: asyncio.Task) -> None:
+        tasks.discard(t)
+        exc = None if t.cancelled() else t.exception()
+        if exc and "closing" not in str(exc):  # closing: they hung up first, which is fine
+            print(f"GID_PHONE background step failed: {type(exc).__name__} {exc}")
+
     def spawn(coro: Any) -> None:
         t = asyncio.create_task(coro)
         tasks.add(t)
-        t.add_done_callback(tasks.discard)
+        t.add_done_callback(finished)
 
     async def answer_anyway() -> None:
         """The AI finished thinking and said nothing. Try once more, then ask them to repeat."""
