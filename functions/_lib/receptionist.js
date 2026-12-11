@@ -9,7 +9,7 @@
 //   openings     { from? }                 -> [{ date, time, spoken }]
 //   hold         { name, phone, vehicle, address, problem, service, date, time }
 //                                          -> { held: true, id, spoken } | { held: false, reason }
-//   urgent       { phone, reason }         -> { alerted: true } (Telegram to the owner during the call)
+//   urgent       { phone, reason, emergency? } -> { alerted: true } (Telegram to the owner during the call)
 //   call_summary { phone, name?, outcome, summary, transferred?, seconds? } -> { logged: true }
 // Rules: shared/phone-receptionist.js. Tests: tests/phone-receptionist.test.js
 

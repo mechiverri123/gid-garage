@@ -164,8 +164,8 @@ export function customerText(decision, b) {
 export const CALL_OUTCOMES = ['booked', 'quote_requested', 'price_shopper', 'missed', 'spam', 'other'];
 
 // Sent while the caller is still on the line, so the owner can call them back at once.
-export const urgentCallText = ({ phone, reason }) => [
-  '🚨 URGENT: a caller needs you now',
+export const urgentCallText = ({ phone, reason, emergency = true }) => [
+  emergency ? '🚨 URGENT: a caller needs you now' : '🙋 A caller wants to talk to you',
   `Call back: ${fmtPhone(phone)}`,
   clean(reason, 600) || '(no details yet)',
   'They may still be on the phone with the AI. A summary follows when the call ends.',

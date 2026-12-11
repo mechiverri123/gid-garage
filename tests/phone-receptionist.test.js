@@ -118,6 +118,8 @@ test('endpoint: urgent alerts the owner mid-call, and says so if Telegram refuse
   assert.equal(r.body.result.alerted, true);
   assert.equal(sent[0].chat_id, '4242');
   assert.match(sent[0].text, /URGENT[\s\S]*928-555-0100[\s\S]*I-17/);
+  await call('urgent', { phone: '+19285550100', reason: 'Asked for a person.', emergency: false });
+  assert.match(sent[1].text, /^🙋 A caller wants to talk to you/);
   const inner = globalThis.fetch;
   globalThis.fetch = async (u, i) => (new URL(u).hostname === 'api.telegram.org' ? new Response('{}', { status: 500 }) : inner(u, i));
   assert.equal((await call('urgent', { phone: '+19285550100', reason: 'x' })).body.result.alerted, false);

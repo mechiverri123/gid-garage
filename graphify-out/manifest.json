@@ -510,9 +510,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1796958416.589748,
-    "seen": 1796958445.4017298,
-    "ast_hash": "8a81bbd0567198382fdf65045755b0ec",
+    "mtime": 1796958845.8720253,
+    "seen": 1796958865.871608,
+    "ast_hash": "60b8bbc34acab093e96bb22bff225755",
     "semantic_hash": ""
   },
   "CODEBASE.md": {
@@ -2652,9 +2652,9 @@
     "semantic_hash": ""
   },
   "functions/_lib/receptionist.js": {
-    "mtime": 1796958416.589748,
-    "seen": 1796958445.3737135,
-    "ast_hash": "fe91b62238e51e2ace19f6591006f3be",
+    "mtime": 1796958845.8720253,
+    "seen": 1796958865.8445976,
+    "ast_hash": "725aace53975220033287f0053248177",
     "semantic_hash": ""
   },
   "functions/hooks/receptionist.js": {
@@ -2664,21 +2664,21 @@
     "semantic_hash": ""
   },
   "phone-agent/agent.py": {
-    "mtime": 1796958416.5907474,
-    "seen": 1796958445.3777096,
-    "ast_hash": "2462a16f8d7f88d078f62d95e82a54f1",
+    "mtime": 1796958845.8720253,
+    "seen": 1796958865.8485975,
+    "ast_hash": "6ec2f0c4abe2304af4faf2b4631d6a0b",
     "semantic_hash": ""
   },
   "shared/phone-receptionist.js": {
-    "mtime": 1796958416.5887494,
-    "seen": 1796958445.3802185,
-    "ast_hash": "43491c3bda9ddfa2bbec953dc7059f77",
+    "mtime": 1796958845.8720253,
+    "seen": 1796958865.8515983,
+    "ast_hash": "e82cc23dba4f5bd6f89f618e22355840",
     "semantic_hash": ""
   },
   "tests/phone-receptionist.test.js": {
-    "mtime": 1796958416.589748,
-    "seen": 1796958445.3932214,
-    "ast_hash": "cb4c8e339efbd2d22c62c99039892707",
+    "mtime": 1796958845.8720253,
+    "seen": 1796958865.8641055,
+    "ast_hash": "5b7dba8971596e847eac6fc8f1191b71",
     "semantic_hash": ""
   },
   "phone-agent/README.md": {

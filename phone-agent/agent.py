@@ -47,6 +47,11 @@ TTS_VOICE = os.getenv("RECEPTIONIST_TTS_VOICE", "")  # Cartesia voice id; empty 
 MAX_CALL_SECONDS = int(os.getenv("RECEPTIONIST_MAX_CALL_SECONDS", "600"))
 
 
+def awake(now: datetime) -> bool:
+    """Hours when a caller can expect the mechanic to call back soon: 8 AM to 8 PM Arizona."""
+    return 8 <= now.hour < 20
+
+
 async def backend(action: str, args: dict[str, Any] | None = None) -> Any:
     if not SECRET:
         raise RuntimeError("RECEPTIONIST_SECRET is not set")
@@ -96,7 +101,8 @@ BOOKING (only when they want an appointment):
 5. If hold_appointment says slot_unavailable, offer other openings. If it says limit_reached or anything else fails, take a message instead.
 - Only one appointment per call.
 
-URGENT: if the caller is stranded, it's an emergency, or they insist on talking to the mechanic, say "One moment, let me reach the mechanic", then call reach_mechanic right away, before asking for details. Do what its result says. Never promise when the mechanic will call or come out. If anyone is hurt or in danger, such as stopped in traffic, tell them to call 911 first.
+A REAL PERSON: if they ask for a human, a real person, the owner or the mechanic, say "I'll see if the mechanic is available", call reach_mechanic with emergency false right away, and then say what its result tells you. Do not ask for their name, number, vehicle or anything else, and don't try to talk them out of it.
+EMERGENCY: if the caller is stranded or it's an emergency, say "One moment, let me reach the mechanic", then call reach_mechanic with emergency true right away, before asking for details. Do what its result says. Never promise an exact time the mechanic will call or come out. If anyone is hurt or in danger, such as stopped in traffic, tell them to call 911 first.
 
 ENDING: when the caller is done, say a short goodbye, then call end_call with the outcome
 (booked, quote_requested, price_shopper, spam, other), the caller's name if known, and a two-sentence summary for the mechanic
@@ -144,11 +150,11 @@ class Receptionist(Agent):
         return result
 
     @function_tool
-    async def reach_mechanic(self, context: RunContext, reason: str) -> Any:
-        """Alert the mechanic right now. Only for emergencies, stranded callers, or when they insist. reason: what the caller said, with the location if given."""
+    async def reach_mechanic(self, context: RunContext, reason: str, emergency: bool) -> Any:
+        """Alert the mechanic right now. reason: what the caller said, with the location if given. emergency: true only if stranded or in an emergency, false if they just want a person."""
         if not self.alerted:
             try:
-                self.alerted = bool((await backend("urgent", {"phone": self.caller, "reason": reason})).get("alerted"))
+                self.alerted = bool((await backend("urgent", {"phone": self.caller, "reason": reason, "emergency": emergency})).get("alerted"))
             except Exception as exc:
                 print(f"GID_PHONE urgent alert failed: {exc}")
         if TRANSFERS_ON:
@@ -165,8 +171,15 @@ class Receptionist(Agent):
             if self.transferred:
                 self.report = self.report or {"outcome": "other", "summary": f"Transferred to you: {reason}"}
                 return {"transferred": True}
-        told = "I've sent the mechanic an urgent message with your number" if self.alerted else "I can't reach the mechanic this second, but I'll pass this on as soon as we hang up"
-        return {"transferred": False, "next": f"You can't connect them live. Tell them: {told}. Then get their name, exact location, the vehicle and what happened, and confirm the number to call back."}
+        told = "I've sent the mechanic a message" if self.alerted else "I can't reach the mechanic this second, but I'll pass this on as soon as we hang up"
+        told += ". " + ("Expect a call or text soon" if awake(datetime.now(ARIZONA)) else "It's late, so they may not be available until morning")
+        if emergency:
+            then = "Then get their name, exact location, the vehicle and what happened, and confirm the number to call back."
+        elif self.caller:
+            then = "Ask for no details. Just ask if there's anything else, and say goodbye if not."
+        else:
+            then = "Their number is hidden, so ask only for a number to reach them at."
+        return {"transferred": False, "next": f"You can't connect them live. Tell them: {told}. {then}"}
 
     @function_tool
     async def end_call(self, context: RunContext, outcome: str, summary: str, caller_name: str = "") -> Any:
