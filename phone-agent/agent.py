@@ -11,6 +11,7 @@ with its own secret. It has no access to jobs, customers or money.
 import asyncio
 import json
 import os
+import re
 import time
 from datetime import datetime
 from typing import Any
@@ -27,6 +28,7 @@ from livekit.agents import (
     RunContext,
     function_tool,
     inference,
+    llm,
     room_io,
 )
 from livekit.agents import cli
@@ -44,8 +46,16 @@ TRANSFERS_ON = os.getenv("RECEPTIONIST_TRANSFERS", "") == "1" and bool(OWNER_NUM
 LLM_MODEL = os.getenv("RECEPTIONIST_LLM_MODEL", "google/gemma-4-31b-it")
 STT_MODEL = os.getenv("RECEPTIONIST_STT_MODEL", "deepgram/flux-general")
 TTS_MODEL = os.getenv("RECEPTIONIST_TTS_MODEL", "cartesia/sonic-3.6")
+# Second choices, used by themselves when the first one fails or stalls.
+LLM_BACKUP = os.getenv("RECEPTIONIST_LLM_BACKUP", "openai/gpt-4.1-mini")
+STT_BACKUP = os.getenv("RECEPTIONIST_STT_BACKUP", "deepgram/nova-3")
+TTS_BACKUP = {"model": "deepgram/aura-2", "voice": "thalia"}
+QUIET_SECONDS = 7  # dead air before the agent speaks up
 TTS_VOICE = os.getenv("RECEPTIONIST_TTS_VOICE", "")  # Cartesia voice id; empty = provider default
 MAX_CALL_SECONDS = int(os.getenv("RECEPTIONIST_MAX_CALL_SECONDS", "600"))
+
+
+EMERGENCY = re.compile(r"\bstranded\b|\bstuck (on|at|in)\b|\bside of the (road|highway|freeway|interstate)\b|\bbroke(n)? down (on|in|at)\b|\bemergency\b(?! brake)", re.I)
 
 
 def awake(now: datetime) -> bool:
@@ -112,6 +122,11 @@ If an automated system is reading out a verification code, say nothing and do no
 """
 
 
+def brain() -> llm.LLM:
+    # retry_on_chunk_sent: if the first model freezes mid-sentence, the backup finishes the turn.
+    return llm.FallbackAdapter([inference.LLM(model=LLM_MODEL), inference.LLM(model=LLM_BACKUP)], attempt_timeout=4, retry_on_chunk_sent=True)
+
+
 def heard(session: AgentSession) -> str:
     """Everything the caller said, word for word."""
     return " / ".join(item.text_content or "" for item in session.history.items if getattr(item, "role", "") == "user")
@@ -132,6 +147,21 @@ class Receptionist(Agent):
         self.report: dict[str, Any] | None = None
         self.transferred = False
         self.alerted = False
+        self.alerted_emergency = False
+        self.transferring = False
+        self.alert_lock = asyncio.Lock()
+
+    async def alert(self, reason: str, emergency: bool) -> bool:
+        """Telegram the mechanic, once per call (again if it turns into an emergency)."""
+        async with self.alert_lock:
+            if not self.alerted or (emergency and not self.alerted_emergency):
+                try:
+                    if (await backend("urgent", {"phone": self.caller, "reason": reason, "emergency": emergency})).get("alerted"):
+                        self.alerted = True
+                        self.alerted_emergency = self.alerted_emergency or emergency
+                except Exception as exc:
+                    print(f"GID_PHONE urgent alert failed: {exc}")
+            return self.alerted
 
     @function_tool
     async def find_openings(self, context: RunContext, from_date: str = "") -> Any:
@@ -163,14 +193,11 @@ class Receptionist(Agent):
     @function_tool
     async def reach_mechanic(self, context: RunContext, reason: str, emergency: bool) -> Any:
         """Alert the mechanic right now. reason: what the caller said, with the location if given. emergency: true only if stranded or in an emergency, false if they just want a person."""
-        if not self.alerted:
-            try:
-                self.alerted = bool((await backend("urgent", {"phone": self.caller, "reason": reason, "emergency": emergency})).get("alerted"))
-            except Exception as exc:
-                print(f"GID_PHONE urgent alert failed: {exc}")
+        await self.alert(reason, emergency)
         # Live transfer only for emergencies, in hours he'd pick up; asking for a person gets a message (owner, 2026-12-10).
         if TRANSFERS_ON and emergency and awake(datetime.now(ARIZONA)):
             await context.wait_for_playout()
+            self.transferring = True
             try:
                 res = await self.ctx.api.sip.transfer_sip_participant(api.TransferSIPParticipantRequest(
                     room_name=self.ctx.room.name, participant_identity=self.caller_identity,
@@ -181,6 +208,8 @@ class Receptionist(Agent):
                 self.transferred = res.status == api.SIPTransferStatus.STS_TRANSFER_SUCCESSFUL
             except Exception as exc:
                 print(f"GID_PHONE transfer failed: {type(exc).__name__}")
+            finally:
+                self.transferring = False
             if self.transferred:
                 self.report = self.report or {"outcome": "other", "summary": f"Transferred to you: {reason}"}
                 return {"transferred": True}
@@ -205,6 +234,57 @@ class Receptionist(Agent):
         return {"ended": True}
 
 
+def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
+    """Never leave a caller in silence, and never wait on the AI to send an emergency alert."""
+    started = time.monotonic()
+    state = {"last": started, "nudges": 0}
+    tasks: set[asyncio.Task] = set()
+
+    def touch(who: str, ev: Any) -> None:
+        state["last"] = time.monotonic()
+        print(f"GID_PHONE +{state['last'] - started:.1f}s {who} {ev.new_state}")
+
+    def on_text(ev: Any) -> None:
+        state["last"] = time.monotonic()
+        if ev.transcript.strip():
+            state["nudges"] = 0
+        if ev.is_final and EMERGENCY.search(ev.transcript):
+            t = asyncio.create_task(agent.alert(f'Caller said: "{ev.transcript}"', True))
+            tasks.add(t)
+            t.add_done_callback(tasks.discard)
+
+    session.on("agent_state_changed", lambda ev: touch("agent", ev))
+    session.on("user_state_changed", lambda ev: touch("caller", ev))
+    session.on("user_input_transcribed", on_text)
+
+    async def loop() -> None:
+        while True:
+            await asyncio.sleep(0.5)
+            if agent.transferring or session.agent_state == "speaking" or session.user_state == "speaking":
+                state["last"] = time.monotonic()
+                continue
+            if time.monotonic() - state["last"] < QUIET_SECONDS or is_code_call(heard(session)):
+                continue
+            state["last"] = time.monotonic()
+            working = session.agent_state == "thinking"
+            if not working:
+                state["nudges"] += 1
+            print(f"GID_PHONE quiet line, nudge {state['nudges']} working={working}")
+            try:
+                if working:
+                    session.say("Still working on that, one moment.")
+                    continue
+                if state["nudges"] > 3:
+                    await session.say("I can't hear you, so I'll let you go. Please call us back any time. Goodbye.", allow_interruptions=False)
+                    await agent.ctx.api.room.delete_room(api.DeleteRoomRequest(room=agent.ctx.room.name))
+                    return
+                session.say("I'm still here." if state["nudges"] == 1 else "I'm still here. Can you hear me okay?")
+            except Exception as exc:
+                print(f"GID_PHONE nudge failed: {type(exc).__name__}")
+
+    return asyncio.create_task(loop())
+
+
 server = AgentServer()
 
 
@@ -226,12 +306,12 @@ async def receptionist(ctx: JobContext) -> None:
         info = None
 
     agent = Receptionist(ctx, participant.identity, caller, info)
-    tts_args = {"model": TTS_MODEL, "language": "en"}
+    tts_args = {"model": TTS_MODEL, "language": "en", "fallback": TTS_BACKUP}
     if TTS_VOICE:
         tts_args["voice"] = TTS_VOICE
     session = AgentSession(
-        stt=inference.STT(model=STT_MODEL, language="en"),
-        llm=inference.LLM(model=LLM_MODEL),
+        stt=inference.STT(model=STT_MODEL, language="en", fallback=STT_BACKUP),
+        llm=brain(),
         tts=inference.TTS(**tts_args),
     )
 
@@ -260,7 +340,8 @@ async def receptionist(ctx: JobContext) -> None:
         await ctx.api.room.delete_room(api.DeleteRoomRequest(room=ctx.room.name))
 
     await session.start(room=ctx.room, agent=agent, room_options=room_io.RoomOptions(participant_identity=participant.identity))
-    asyncio.create_task(hard_limit())
+    timers = [asyncio.create_task(hard_limit()), watch(session, agent)]
+    session.on("close", lambda _ev: [t.cancel() for t in timers])
     await session.generate_reply(instructions="Greet the caller: 'Thanks for calling Get It Done Garage, this is the automated assistant. How can I help?'")
 
 
