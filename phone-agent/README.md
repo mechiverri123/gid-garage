@@ -7,7 +7,7 @@ On a call it:
 - answers questions using the website's own wording (services, prices, area, hours, warranty);
 - offers real open times, using the same rules as the website booking calendar;
 - holds one slot: it creates a BOOKED job and sends you a Telegram message with **Confirm / Decline**;
-- sends you an urgent Telegram during the call if the caller is stranded, it's an emergency, or they insist (live transfer only with `RECEPTIONIST_TRANSFERS=1` on a SIP trunk with REFER; LiveKit's own numbers can't transfer);
+- sends you an urgent Telegram during the call if the caller is stranded, it's an emergency, or they insist (text Jarvis "jump in" and your cell rings; press 1 to take the call);
 - sends you a Telegram summary of every call and saves it in the calls log.
 
 The agent can only reach `POST /hooks/receptionist`, using its own secret. It cannot see jobs, customers or money. Code: `agent.py`, `functions/_lib/receptionist.js`, `shared/phone-receptionist.js`. Tests: `tests/phone-receptionist.test.js`.
@@ -62,9 +62,10 @@ lk agent update-secrets --secrets-file .env.secrets
 Optional settings, all with working defaults:
 
 - `RECEPTIONIST_LLM_MODEL`
-- `RECEPTIONIST_STT_MODEL`
-- `RECEPTIONIST_TTS_MODEL`
-- `RECEPTIONIST_TTS_VOICE`
+- `RECEPTIONIST_VOICE` (an xAI voice, default `atlas`)
+- `RECEPTIONIST_OUTBOUND_TRUNK` (LiveKit outbound trunk that rings your cell when you text "jump in")
+
+Required keys, your own accounts: `DEEPGRAM_API_KEY`, `XAI_API_KEY`, `GOOGLE_API_KEY`.
 - `RECEPTIONIST_MAX_CALL_SECONDS` (default 600)
 
 ### 4. LiveKit: phone number
@@ -92,4 +93,4 @@ If Google refuses to link the number, it's because it's an internet number. The 
 
 ## Costs
 
-LiveKit charges for the phone number and per minute of calls. Speech-to-text, the AI model and the voice are also billed per minute, through LiveKit Inference. Each call is capped at `RECEPTIONIST_MAX_CALL_SECONDS`, and the per-caller limit is 2 held slots a day.
+LiveKit carries the call. Speech-to-text (Deepgram), the voice (xAI) and the AI model (Google) are billed per minute to your own accounts, never through LiveKit Inference. Each call is capped at `RECEPTIONIST_MAX_CALL_SECONDS`, and the per-caller limit is 2 held slots a day.

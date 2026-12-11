@@ -2,7 +2,7 @@
 // Telegram Confirm/Decline buttons. Supabase and Telegram are faked.
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { phoneOpenings, validateHold, parseBusy, parseEta, isPhoneBookable, parseReceptionistCallback, HOLD_NOTE, spokenSlot } from '../shared/phone-receptionist.js';
+import { phoneOpenings, validateHold, parseBusy, parseJoin, parseEta, isPhoneBookable, parseReceptionistCallback, HOLD_NOTE, spokenSlot } from '../shared/phone-receptionist.js';
 import { handleReceptionist } from '../functions/_lib/receptionist.js';
 import { onRequestPost as telegramHook } from '../functions/jarvis-telegram.js';
 import { fakeSupabase, fakeFetch } from './fake-supabase.js';
@@ -84,6 +84,20 @@ test('ETA replies: only a plain arrival time is ever read to a caller', () => {
   assert.equal(parseEta('half an hour'), 'about 30 minutes away');
   assert.equal(parseEta('outside'), 'just about there');
   for (const t of ['remind me in 20 minutes to call Jake', 'John owes me 300', "what's my revenue", '4805551234', '20 minutes late because Sam is annoying', '']) assert.equal(parseEta(t), null, t);
+});
+
+test('"jump in": only a plain request takes over the call', () => {
+  for (const t of ['jump in', 'Jump in!', "I'm jumping in", 'connect me', 'put me through']) assert.ok(parseJoin(t), t);
+  for (const t of ['yes', 'ok', 'take it', 'can I jump in later?', 'connect me with Jake', '']) assert.ok(!parseJoin(t), t);
+});
+
+test('endpoint: "jump in" is read from the owner only, and a call start is a silent message', async () => {
+  const since = new Date(Date.now() - 30000).toISOString(), created_at = new Date().toISOString();
+  wire(fakeSupabase({ jarvis_text_messages: [{ chat_id: '999', role: 'user', content: 'jump in', created_at }] }));
+  assert.equal((await call('eta', { since })).body.result.join, null);
+  wire(fakeSupabase({ jarvis_text_messages: [{ chat_id: '4242', role: 'user', content: 'jump in', created_at }] }));
+  assert.equal((await call('eta', { since })).body.result.join, created_at);
+  assert.equal((await call('call_started', { phone: '9285550142' })).status, 200);
 });
 
 test('"not available": only a plain reply counts', () => {

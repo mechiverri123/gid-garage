@@ -62,6 +62,12 @@ export function parseEta(text) {
 export const parseBusy = text => /^(sorry,? )?(i'?m |i am )?(not available|unavailable|busy|tied up|on a job|can'?t talk|not free)( right now| rn| at the moment)?[.!]?$/
   .test(String(text ?? '').trim().toLowerCase().replace(/[’]/g, "'"));
 
+// The owner asking for the live call: "jump in". Distinct wording, so it can't be mistaken for an answer to Jarvis.
+export const parseJoin = text => /^(jump in|jumping in|i'?m jumping in|let me jump in|put me (on|through)|connect me)( now)?[.!]?$/
+  .test(String(text ?? '').trim().toLowerCase().replace(/[’]/g, "'"));
+
+export const callStartedText = ({ phone }) => `📞 Josh just picked up a call from ${fmtPhone(phone)}. Reply "jump in" any time to take it: your phone rings, press 1.`;
+
 // The owner's own service list (2026-12-10). Turned down on the call:
 export const PHONE_NOT_OFFERED = [
   'Anything with engine timing: timing belts, timing chains, timing components',
@@ -215,7 +221,7 @@ export const urgentCallText = ({ phone, reason, emergency = true }) => [
   emergency ? '🚨 URGENT: a caller needs you now' : '🙋 A caller wants to talk to you',
   `Call back: ${fmtPhone(phone)}`,
   clean(reason, 600) || '(no details yet)',
-  'They may still be on the phone with the AI. Reply "not available" and it will tell them you\'ll get back to them. A summary follows when the call ends.',
+  'They may still be on the phone with the AI. Reply "jump in" to take the call now, or "not available" and it will tell them you\'ll get back to them. A summary follows when the call ends.',
 ].join('\n');
 
 // Each answer during an emergency, sent as it's said.

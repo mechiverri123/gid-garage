@@ -21,7 +21,7 @@ import { SERVICE_PAGES, AREAS, HOW_IT_WORKS, PHONE } from '../../shared/site-pag
 import { WARRANTY_SUMMARY } from '../../shared/warranty-policy.js';
 import {
   CALL_OUTCOMES, MAX_HOLDS_PER_PHONE_PER_DAY, callSummaryText, digits, holdAlert, holdBookingRow, holdLeadRow,
-  PHONE_ALSO_OFFERED, PHONE_ANSWERS, PHONE_ASK_OWNER, PHONE_NOT_OFFERED, isPhoneSlot, parseBusy, parseEta, phoneOpenings, spokenName, spokenSlot, urgentCallText, urgentFollowupText, validateHold,
+  PHONE_ALSO_OFFERED, PHONE_ANSWERS, PHONE_ASK_OWNER, PHONE_NOT_OFFERED, isPhoneSlot, callStartedText, parseBusy, parseEta, parseJoin, phoneOpenings, spokenName, spokenSlot, urgentCallText, urgentFollowupText, validateHold,
 } from '../../shared/phone-receptionist.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -119,9 +119,13 @@ export async function handleReceptionist({ request, env }) {
       case 'eta': {
         const since = new Date(a.since || NaN);
         if (Number.isNaN(since.getTime()) || Date.now() - since.getTime() > 5 * 60000) return json({ ok: true, result: { eta: null } });
-        const rows = await get(`jarvis_text_messages?select=content&role=eq.user&chat_id=eq.${encodeURIComponent(env.TELEGRAM_OWNER_CHAT_ID || '')}&created_at=gte.${since.toISOString()}&order=created_at.desc&limit=5`);
-        return json({ ok: true, result: { eta: rows.map(r => parseEta(r.content)).find(Boolean) || null, busy: rows.some(r => parseBusy(r.content)) } });
+        const rows = await get(`jarvis_text_messages?select=content,created_at&role=eq.user&chat_id=eq.${encodeURIComponent(env.TELEGRAM_OWNER_CHAT_ID || '')}&created_at=gte.${since.toISOString()}&order=created_at.desc&limit=5`);
+        return json({ ok: true, result: { eta: rows.map(r => parseEta(r.content)).find(Boolean) || null, busy: rows.some(r => parseBusy(r.content)), join: rows.find(r => parseJoin(r.content))?.created_at || null } });
       }
+
+      // Silent: it's there if he wants to jump in, and doesn't buzz him for every call.
+      case 'call_started':
+        return json({ ok: true, result: { sent: await telegram({ text: callStartedText(a), disable_notification: true }) } });
 
       case 'urgent':
         return json({ ok: true, result: { alerted: await telegram({ text: a.followup === true ? urgentFollowupText(a) : urgentCallText(a) }) } });

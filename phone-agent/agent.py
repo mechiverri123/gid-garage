@@ -13,7 +13,7 @@ import json
 import os
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -45,9 +45,9 @@ AGENT_NAME = os.getenv("LIVEKIT_AGENT_NAME", "gid-receptionist")
 BACKEND_URL = os.getenv("GID_BACKEND_URL", "https://gidgarage.com").rstrip("/")
 SECRET = os.getenv("RECEPTIONIST_SECRET", "")
 OWNER_NUMBER = os.getenv("OWNER_TRANSFER_NUMBER", "").strip()  # E.164, e.g. +14805551234. NOT the Google Voice number (it would loop back here).
-# Keep off: if the owner declines, his voicemail answers and the caller is stuck there (tested 2026-12-10).
-# Needs a "press 1 to accept" step first. LiveKit's own numbers can't transfer at all.
-TRANSFERS_ON = os.getenv("RECEPTIONIST_TRANSFERS", "") == "1" and bool(OWNER_NUMBER)
+# The owner can take over any call by texting "jump in". He's rung separately and has to press 1, so his voicemail
+# can never get a caller (a plain transfer did exactly that on 2026-12-10).
+OUTBOUND_TRUNK = os.getenv("RECEPTIONIST_OUTBOUND_TRUNK", "").strip()
 # The owner's own accounts (2026-12-11): DEEPGRAM_API_KEY, XAI_API_KEY, GOOGLE_API_KEY. LiveKit only carries the call;
 # its free credit ran out and left the line silent, so nothing here may use LiveKit Inference.
 # Each job has a backup from a different company, used by itself when the first fails or stalls.
@@ -56,7 +56,8 @@ LLM_BACKUP = "grok-4.20-0309-non-reasoning"
 STT_MODEL = "flux-general-multi"  # hears English and Spanish
 VOICE = os.getenv("RECEPTIONIST_VOICE", "atlas")  # xAI; the owner picked it (2026-12-10), Neptune was his second choice
 VOICE_BACKUP = {"en": "aura-2-neptune-en", "es": "aura-2-javier-es"}
-TURNS = {"turn_detection": "stt", "interruption": {"mode": "vad"}}
+# Two real words to interrupt him: on 2026-12-11 his own echo on the caller's phone kept pausing him, which sounded like the line breaking up.
+TURNS = {"turn_detection": "stt", "interruption": {"mode": "vad", "min_words": 2, "discard_audio_if_uninterruptible": False}}
 QUIET_SECONDS = 12  # nobody talking, waiting on the caller
 WORKING_SECONDS = 6  # the caller is waiting on us
 GREETING = "Hey, this is Josh with Get It Done Garage, I'm the virtual assistant here. How can I help you?"
@@ -77,8 +78,11 @@ After they answer number 5:
 In the end_call summary, say whether they accepted the $99.99 diagnostic fee."""
 GOODBYE = re.compile(r"\bgood ?bye\b|\badi[oó]s\b", re.I)
 # The AI sometimes says this and then never does it.
+# A lone "I" or "the" is line noise or his own echo, never an answer.
+NOISE = re.compile(r"\W*(i|a|the|and|so|it|uh+|um+|hm+|mm+|ah+|oh)?\W*", re.I)
 SPANISH = re.compile(r"\b(hola|necesito|ayuda|carro|coche|habla(n|s)?|espa[nñ]ol|gracias|por favor|puede[ns]?|estoy|tengo|cu[aá]nto|cuesta|quiero|buenos|buenas|aceite|frenos|mi|es|un|una|para|con|el|la|que)\b", re.I)
 SAY = {
+    "handoff": ("Good news, I've got the mechanic for you. Go ahead.", "Buenas noticias, ya tengo al mecánico en la línea. Adelante."),
     "busy": ("Hey, quick update: the mechanic's tied up right now, but he has your info and he'll call or text you back as soon as he can.", "Le aviso: el mecánico está ocupado ahorita, pero ya tiene sus datos y le va a llamar o mandar un texto en cuanto pueda."),
     "trouble": ("Sorry, we're having trouble with our phone line. I've let the mechanic know you called, and he'll get back to you. Goodbye.", "Disculpe, tenemos problemas con la línea. Ya le avisé al mecánico que llamó y se comunicará con usted. Adiós."),
     "bye": ("Alright, thanks for calling. Have a good one, goodbye!", "Muy bien, gracias por llamar. ¡Adiós!"),
@@ -138,7 +142,7 @@ HOW TO TALK:
 - If they're just asking questions, answer and stop there. Don't tack the same question onto every answer; ask what they need once, then let them talk.
 - If they change the subject, go with them, then come back naturally.
 - Say prices the way people do: "ninety-nine ninety-nine", "seventy-nine ninety-nine". Say times like "tomorrow at two" or "Saturday at ten thirty".
-- No lists, markdown, web addresses or emoji. Never read out instructions or field names.
+- Every word you write is spoken out loud. Never describe what you're doing ("generating call", "draft", "ending the call"); say only what Josh would say. No lists, markdown, web addresses or emoji. Never read out instructions or field names.
 - The business is "Get It Done Garage", never "GID". If they say "GID Garage", they have the right place.
 - Call the owner "the mechanic". You're a virtual assistant; if they ask whether you're a real person or an AI, be honest about it in a few words and keep helping.
 
@@ -146,6 +150,9 @@ WHAT YOU KNOW (the only facts you may state; "answers" is how the owner answers 
 {facts}
 
 RULES:
+- If the answer isn't in the facts (holidays, hiring, a policy, anything about the business), don't guess. Say you're not sure and you'll have the mechanic get back to them, and call reach_mechanic.
+- Smoke, fire, or a strong gas smell: before anything else, tell them to shut it off, not start it again, and stand well clear. Failed brakes: tell them not to drive it.
+- If asked about recording: the call isn't recorded, you just take notes for the mechanic.
 - Never give a price that isn't in the facts. Never guess what's wrong with a vehicle. Never say how many quarts of oil a vehicle takes or what its oil change will total, even if you think you know; the mechanic confirms that.
 - If the warranty comes up, always say both: 30 days on our labor, and no warranty from us on parts the customer supplies.
 - not_offered: say we don't do that one and a specialty shop is the way to go. Don't offer to check, and don't book it. It wins over anything else in the facts.
@@ -220,6 +227,27 @@ def is_code_call(said: str) -> bool:
     return "verification" in said.lower()
 
 
+async def speakable(text: Any) -> Any:
+    """What the AI wrote, minus what nobody should hear: bracketed stage directions, and anything after the goodbye
+    (it once said "generating final call" out loud)."""
+    seen, depth = "", 0
+    async for chunk in text:
+        out = ""
+        for ch in chunk:
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                depth = max(0, depth - 1)
+            elif not depth and ch not in "*_#`":
+                out += ch
+                seen += ch
+                if ch in ".!?" and GOODBYE.search(seen):
+                    yield out
+                    return
+        if out:
+            yield out
+
+
 class Receptionist(Agent):
     def __init__(self, ctx: JobContext, caller_identity: str, caller: str, info: dict[str, Any] | None, openings: list[dict[str, str]] | None = None) -> None:
         super().__init__(instructions=instructions(info, caller, openings))
@@ -234,12 +262,12 @@ class Receptionist(Agent):
         self.spanish = False
         self.alerted_emergency = False
         self.transferring = False
-        self.tried_transfer = False
+        self.joining = False
+        self.joined: set[str] = set()
         self.ended = False
         self.handled_emergency = False
         self.alert_lock = asyncio.Lock()
         self.alert_text = ""
-        self.listening: asyncio.Task | None = None
         self.last_said = ""
         self.relayed = 0
         self.told_busy = False
@@ -256,28 +284,90 @@ class Receptionist(Agent):
                         self.alerts += 1
                         self.alerted_emergency = self.alerted_emergency or emergency
                         self.alert_text = reason
-                        if not self.listening:
-                            self.listening = asyncio.create_task(self.listen_for_busy())
                 except Exception as exc:
                     print(f"GID_PHONE urgent alert failed: {exc}")
             return self.alerted
 
-    async def listen_for_busy(self) -> None:
-        """For 3 minutes after an alert: if the mechanic replies "not available", tell the caller."""
-        since, end = datetime.now(timezone.utc).isoformat(), time.monotonic() + 180
-        while time.monotonic() < end and not self.ended:
+    async def listen(self) -> None:
+        """All call long: the mechanic's "jump in" connects him, and "not available" after an alert is passed on."""
+        started = datetime.now(timezone.utc)
+        while not self.ended and not self.transferred:
             await asyncio.sleep(3)
             try:
-                if not (await backend("eta", {"since": since})).get("busy"):
-                    continue
-                while self.session.agent_state != "listening" or self.session.user_state == "speaking":
-                    await asyncio.sleep(0.5)
-                if not self.ended and not self.told_busy:
-                    self.told_busy = True
-                    self.session.say(self.line("busy"))
-                return
+                since = max(started, datetime.now(timezone.utc) - timedelta(minutes=4)).isoformat()
+                reply = await backend("eta", {"since": since})
+                if (asked := reply.get("join")) and asked not in self.joined and not self.joining:
+                    self.joined.add(asked)
+                    self.joining = True
+                    try:
+                        await self.bring_in_mechanic()
+                    finally:
+                        self.joining = False
+                elif reply.get("busy") and self.alerted and not self.told_busy and not self.transferring:
+                    while self.session.agent_state != "listening" or self.session.user_state == "speaking":
+                        await asyncio.sleep(0.5)
+                    if not self.ended and not self.told_busy:
+                        self.told_busy = True
+                        self.session.say(self.line("busy"))
             except Exception as exc:
-                print(f"GID_PHONE reply check failed: {type(exc).__name__}")
+                print(f"GID_PHONE reply check failed: {type(exc).__name__} {exc}")
+
+    async def bring_in_mechanic(self) -> None:
+        """Ring the mechanic in a side room. Only when he presses 1 is he moved into the call; Josh keeps talking until then."""
+        if not (OUTBOUND_TRUNK and OWNER_NUMBER):
+            print("GID_PHONE jump in asked for, but no outbound trunk is set")
+            return
+        side, pressed = rtc.Room(), asyncio.Event()
+        side_name = f"{self.ctx.room.name}-mechanic"
+        token = (api.AccessToken().with_identity("josh").with_grants(api.VideoGrants(room_join=True, room=side_name)).to_jwt())
+        side.on("sip_dtmf_received", lambda ev: pressed.set() if ev.digit == "1" else None)
+        try:
+            await side.connect(os.environ["LIVEKIT_URL"], token)
+            print("GID_PHONE ringing the mechanic")
+            await self.ctx.api.sip.create_sip_participant(api.CreateSIPParticipantRequest(
+                sip_trunk_id=OUTBOUND_TRUNK, sip_call_to=OWNER_NUMBER, room_name=side_name,
+                participant_identity="mechanic", wait_until_answered=True, ringing_timeout=Duration(seconds=30),
+            ))
+            source = rtc.AudioSource(24000, 1)
+            await side.local_participant.publish_track(rtc.LocalAudioTrack.create_audio_track("josh", source))
+            voice, _ = mouth()
+            frames = [ev.frame async for ev in voice.synthesize("It's Josh. I've got your caller on the line. Press 1 to take the call.")]
+
+            async def prompt() -> None:
+                for _ in range(3):
+                    for frame in frames:
+                        await source.capture_frame(frame)
+                    await asyncio.sleep(3)
+
+            asking = asyncio.create_task(prompt())
+            try:
+                await asyncio.wait_for(pressed.wait(), 25)
+            finally:
+                asking.cancel()
+            if self.ended:
+                return
+            self.transferring = self.transferred = True  # Josh goes quiet from here
+            await self.session.interrupt(force=True)
+            await asyncio.wait_for(self.session.say(self.line("handoff"), allow_interruptions=False).wait_for_playout(), 8)
+            await self.ctx.api.room.move_participant(api.MoveParticipantRequest(
+                room=side_name, identity="mechanic", destination_room=self.ctx.room.name))
+            self.session.input.set_audio_enabled(False)
+            self.report = {"outcome": "other", "summary": f"You took this call yourself. Before that they said: {heard(self.session)[-900:]}"}
+            print("GID_PHONE the mechanic is on the call")
+        except asyncio.TimeoutError:
+            print("GID_PHONE the mechanic didn't press 1; staying with the caller")
+        except Exception as exc:
+            print(f"GID_PHONE could not connect the mechanic: {type(exc).__name__} {exc}")
+            if self.transferred:  # the caller was already told he's coming
+                self.transferred = False
+                self.session.say(self.line("told_day"))
+        finally:
+            self.transferring = self.transferred
+            await side.disconnect()
+            try:
+                await self.ctx.api.room.delete_room(api.DeleteRoomRequest(room=side_name))  # drops his voicemail, if that's what answered
+            except Exception:
+                pass
 
     @function_tool
     async def find_openings(self, context: RunContext, service: str, from_date: str = "") -> Any:
@@ -314,7 +404,10 @@ class Receptionist(Agent):
         # Can't book it here (limit reached, or an error): the mechanic gets the request instead.
         told = await self.alert(f"Wants an appointment I couldn't put on the calendar: {name}, {date} {time}, {vehicle} {service}, {address}. {problem}", False)
         return {"held": False, "next": "Don't try another time, and never say the time is taken or blame the system. "
-                + (f"Say you've sent their request for that time to the mechanic, and he'll text them to confirm it." if told else "Say the mechanic will reach out to set the time.")}
+                + ("Say you've sent their request for that time to the mechanic, and he'll text them to confirm it." if told else "Say the mechanic will reach out to set the time.")}
+
+    def tts_node(self, text: Any, model_settings: Any) -> Any:
+        return Agent.default.tts_node(self, speakable(text), model_settings)
 
     def line(self, key: str) -> str:
         return SAY[key][1 if self.spanish else 0]
@@ -357,28 +450,9 @@ class Receptionist(Agent):
                 print(f"GID_PHONE relay failed: {exc}")
 
     async def notify(self, session: AgentSession, reason: str, emergency: bool) -> dict[str, Any]:
-        """Message the mechanic, ring him too for a daytime emergency, and return what to tell the caller."""
+        """Message the mechanic and return what to tell the caller. He can text "jump in" to take the call."""
         day = awake(datetime.now(ARIZONA))
         await self.alert(reason, emergency)
-        # Live transfer only for emergencies, in hours he'd pick up; asking for a person gets a message (owner, 2026-12-10).
-        if TRANSFERS_ON and emergency and day and not self.tried_transfer:
-            self.tried_transfer = self.transferring = True
-            try:
-                await asyncio.wait_for(session.say("Let me try to get the mechanic on the line. One moment.", allow_interruptions=False).wait_for_playout(), 10)
-                res = await self.ctx.api.sip.transfer_sip_participant(api.TransferSIPParticipantRequest(
-                    room_name=self.ctx.room.name, participant_identity=self.caller_identity,
-                    transfer_to=f"tel:{OWNER_NUMBER}", play_dialtone=True,
-                    ringing_timeout=Duration(seconds=18),  # give up before his voicemail answers, so the caller comes back to us
-                ))
-                # A failed transfer can come back without an exception.
-                self.transferred = res.status == api.SIPTransferStatus.STS_TRANSFER_SUCCESSFUL
-            except Exception as exc:
-                print(f"GID_PHONE transfer failed: {type(exc).__name__}")
-            finally:
-                self.transferring = False
-            if self.transferred:
-                self.report = self.report or {"outcome": "other", "summary": f"Transferred to you: {reason}"}
-                return {"transferred": True}
         if not self.alerted:
             told = "I can't reach the mechanic this second, but I'll pass this on as soon as we hang up."
         elif day:
@@ -391,11 +465,13 @@ class Receptionist(Agent):
             then = "Then just ask if there's anything else, and say goodbye if not. Don't ask for more details."
         else:
             then = "Their number is hidden, so ask only for a number to reach them at."
-        return {"transferred": False, "next": f'In your own words, in the language the caller is speaking: "{told}" {then}'}
+        return {"next": f'In your own words, in the language the caller is speaking: "{told}" {then}'}
 
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
         """An emergency is handled here, in code. The AI only says what comes next."""
         said = new_message.text_content or ""
+        if NOISE.fullmatch(said):
+            raise StopResponse()
         self.note_language(said)
         if self.handled_emergency:
             turn_ctx.add_message(role="system", content=EMERGENCY_STEPS)
@@ -404,8 +480,6 @@ class Receptionist(Agent):
             return
         self.handled_emergency = True
         result = await self.notify(self.session, f'Caller said: "{await self.english(said)}"', True)
-        if result["transferred"]:
-            raise StopResponse()
         turn_ctx.add_message(role="system", content=f"The mechanic has already been messaged; do not call reach_mechanic. {result['next']}")
 
     @function_tool
@@ -513,19 +587,36 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
             spawn(answer_anyway())
         print(f"GID_PHONE +{state['last'] - started:.1f}s {who} {ev.new_state}")
 
+    async def short_answer(said: str) -> None:
+        """A quick "yeah" over the end of his sentence is too short to interrupt him, so answer it once he's done."""
+        turns = sum(getattr(i, "role", "") == "user" for i in session.history.items)
+        while session.agent_state == "speaking":
+            await asyncio.sleep(0.1)
+        await asyncio.sleep(1.2)
+        if (agent.ended or agent.transferring or session.agent_state != "listening" or session.user_state == "speaking"
+                or turns != sum(getattr(i, "role", "") == "user" for i in session.history.items)):
+            return
+        if re.sub(r"\W", "", said).lower() in re.findall(r"\w+", agent.last_said.lower()):
+            return  # his own echo
+        print(f"GID_PHONE answering a short reply: {said}")
+        session.generate_reply(user_input=said)
+
     def on_text(ev: Any) -> None:
         state["last"] = time.monotonic()
-        if ev.transcript.strip():
+        said = ev.transcript.strip()
+        if said:
             state["nudges"] = 0
+        if not NOISE.fullmatch(said) and ev.is_final and len(said.split()) == 1 and session.agent_state == "speaking":
+            spawn(short_answer(said))
 
     async def keep_promise(said: str) -> None:
         await asyncio.sleep(1.5)  # a real tool call lands well inside this
         if agent.alerted or agent.transferring or session.agent_state != "listening":
             return
         print("GID_PHONE promised the mechanic without calling the tool; doing it now")
-        result = await agent.notify(session, f"Asked for the mechanic. They said: {heard(session)[-300:]}", False)
-        if not result["transferred"]:  # fixed words: asking the AI for them once came back empty
-            session.say(agent.line("told_day" if awake(datetime.now(ARIZONA)) else "told_night"))
+        await agent.notify(session, f"Asked for the mechanic. They said: {heard(session)[-300:]}", False)
+        # Fixed words: asking the AI for them once came back empty.
+        session.say(agent.line("told_day" if awake(datetime.now(ARIZONA)) else "told_night"))
 
     async def pass_on() -> None:
         before = agent.alerts
@@ -639,16 +730,27 @@ async def receptionist(ctx: JobContext) -> None:
 
     ctx.add_shutdown_callback(report)
 
+    async def tell_owner() -> None:
+        try:
+            await backend("call_started", {"phone": caller})
+        except Exception as exc:
+            print(f"GID_PHONE call_started failed: {exc}")
+
     async def hard_limit() -> None:
         # ponytail: fixed cap per call; raise RECEPTIONIST_MAX_CALL_SECONDS if real calls hit it.
         await asyncio.sleep(MAX_CALL_SECONDS)
+        if agent.transferred:
+            return
         await session.say(agent.line("limit"), allow_interruptions=False)
         await ctx.api.room.delete_room(api.DeleteRoomRequest(room=ctx.room.name))
 
-    await session.start(room=ctx.room, agent=agent, room_options=room_io.RoomOptions(participant_identity=participant.identity))
-    timers = [asyncio.create_task(hard_limit()), watch(session, agent)]
+    await session.start(room=ctx.room, agent=agent, record=False, room_options=room_io.RoomOptions(participant_identity=participant.identity))
+    timers = [asyncio.create_task(hard_limit()), watch(session, agent), asyncio.create_task(agent.listen()),
+              asyncio.create_task(tell_owner())]
+    # Once the mechanic is on, either of them hanging up ends the call for both.
+    ctx.room.on("participant_disconnected", lambda p: agent.transferred and asyncio.ensure_future(agent.hang_up()))
     session.on("close", lambda _ev: [t.cancel() for t in timers])
-    await session.say(GREETING)
+    await session.say(GREETING, allow_interruptions=False)  # line noise at pickup used to chop this up
 
 
 if __name__ == "__main__":
