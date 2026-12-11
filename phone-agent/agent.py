@@ -558,7 +558,7 @@ class Receptionist(Agent):
 def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
     """Keeps a call from going quiet, relays emergency details live, and catches promises the AI didn't keep."""
     started = time.monotonic()
-    state = {"last": started, "nudges": 0, "blanks": 0}
+    state = {"last": started, "nudges": 0, "blanks": 0, "checking": False}
     tasks: set[asyncio.Task] = set()
 
     def spawn(coro: Any) -> None:
@@ -568,8 +568,17 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
 
     async def answer_anyway() -> None:
         """The AI finished thinking and said nothing. Try once more, then ask them to repeat."""
-        await asyncio.sleep(1)
-        if agent.ended or agent.transferring or session.agent_state != "listening" or session.user_state == "speaking" or is_code_call(heard(session)):
+        if state["checking"]:
+            return
+        state["checking"], said = True, agent.last_said
+        try:
+            # Wait for the line to settle: a caller who keeps talking replaces the reply, which looks the same as a blank.
+            while time.monotonic() - state["last"] < 1.5:
+                await asyncio.sleep(0.2)
+        finally:
+            state["checking"] = False
+        if (agent.ended or agent.transferring or agent.last_said != said or session.agent_state != "listening"
+                or session.user_state == "speaking" or is_code_call(heard(session))):
             return
         state["blanks"] += 1
         print(f"GID_PHONE empty reply {state['blanks']}")
