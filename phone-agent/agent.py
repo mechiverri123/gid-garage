@@ -58,6 +58,19 @@ TTS_VOICE = os.getenv("RECEPTIONIST_TTS_VOICE", "")  # Cartesia voice id; empty 
 MAX_CALL_SECONDS = int(os.getenv("RECEPTIONIST_MAX_CALL_SECONDS", "600"))
 
 
+# Repeated to the AI on every turn of an emergency call, so it can't stop halfway (owner's script, 2026-12-10).
+# The fee is the public diagnostics price in shared/site-pages.js.
+EMERGENCY_STEPS = """This is an emergency call and the mechanic already has the message. Do not call reach_mechanic or offer appointment times.
+Work through this list in order. Skip anything they already told you, and ask ONE short question per reply:
+1. Their exact location.  2. The vehicle's year, make and model.  3. What happened.  4. Their name.
+5. Then say: "Okay, thanks for the information. We charge a $99.99 diagnostic fee. Is that something you're okay with?"
+Every reply must end with the next question until number 5 is answered. Never end a reply with just "I sent that to the mechanic".
+If they ask something, answer it briefly, then ask the next question.
+After they answer number 5:
+- Yes: say "Great, the mechanic will take it from here. Goodbye." and call end_call.
+- No: say "No problem, thanks for calling. Goodbye." and call end_call.
+In the end_call summary, say whether they accepted the $99.99 diagnostic fee."""
+GOODBYE = re.compile(r"\bgood ?bye\b", re.I)
 # The AI sometimes says this and then never does it.
 PROMISE = re.compile(r"\b(reach|get|contact|message|check with) the mechanic\b|\bif the mechanic is available\b", re.I)
 EMERGENCY = re.compile(r"\bstranded\b|\bstuck (on|at|in)\b|\bside of the (road|highway|freeway|interstate)\b|\bbroke(n)? down (on|in|at)\b|\bemergency\b(?! brake)", re.I)
@@ -155,6 +168,7 @@ class Receptionist(Agent):
         self.alerted_emergency = False
         self.transferring = False
         self.tried_transfer = False
+        self.ended = False
         self.handled_emergency = False
         self.alert_lock = asyncio.Lock()
         self.alert_text = ""
@@ -243,7 +257,7 @@ class Receptionist(Agent):
         else:
             told = "I've messaged the mechanic. It's late, so they may not be available until morning."
         if emergency:
-            then = "If they could be in danger, tell them to call 911 first. Then ask for their exact location. After that ask, one at a time: the vehicle, what happened, their name, and whether this is the best number to call."
+            then = "If they could be in danger, tell them to call 911 first. Then ask for their exact location.\n" + EMERGENCY_STEPS
         elif self.caller:
             then = "Ask for no details. Just ask if there's anything else, and say goodbye if not."
         else:
@@ -253,7 +267,10 @@ class Receptionist(Agent):
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
         """An emergency is handled here, in code. The AI only says what comes next."""
         said = new_message.text_content or ""
-        if self.alerted_emergency or self.handled_emergency or not EMERGENCY.search(said):
+        if self.handled_emergency:
+            turn_ctx.add_message(role="system", content=EMERGENCY_STEPS)
+            return
+        if not EMERGENCY.search(said):
             return
         self.handled_emergency = True
         result = await self.notify(self.session, f'Caller said: "{said}"', True)
@@ -272,10 +289,22 @@ class Receptionist(Agent):
         """Hang up after saying goodbye, and leave the mechanic a summary."""
         if is_code_call(heard(context.session)):
             return {"ended": False, "next": "Say nothing. The robot is still reading the code and hangs up by itself."}
-        self.report = {"outcome": "booked" if self.held else outcome, "summary": summary, "name": caller_name}
+        if self.held:
+            outcome = "booked"
+        elif outcome == "booked":  # nothing was held, so it isn't a booking
+            outcome = "other"
+        self.report = {"outcome": outcome, "summary": summary, "name": caller_name}
         await context.wait_for_playout()
-        await self.ctx.api.room.delete_room(api.DeleteRoomRequest(room=self.ctx.room.name))
+        await self.hang_up()
         return {"ended": True}
+
+    async def hang_up(self) -> None:
+        if self.ended:
+            return
+        self.ended = True
+        async with self.alert_lock:  # let the last live detail reach the mechanic first
+            pass
+        await self.ctx.api.room.delete_room(api.DeleteRoomRequest(room=self.ctx.room.name))
 
 
 def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
@@ -307,6 +336,12 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
         if not result["transferred"]:
             session.generate_reply(instructions=result["next"], tool_choice="none")
 
+    async def finish() -> None:
+        await asyncio.sleep(3)  # end_call normally gets there first, with a summary
+        if not agent.ended and session.agent_state == "listening" and session.user_state != "speaking":
+            print("GID_PHONE said goodbye without hanging up; hanging up now")
+            await agent.hang_up()
+
     def on_item(ev: Any) -> None:
         text = getattr(ev.item, "text_content", None) or ""
         if getattr(ev.item, "role", "") == "user":
@@ -315,6 +350,8 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
             agent.last_said = text
             if PROMISE.search(text) and not agent.alerted:
                 spawn(keep_promise(text))
+            if GOODBYE.search(text):
+                spawn(finish())
 
     session.on("agent_state_changed", lambda ev: touch("agent", ev))
     session.on("user_state_changed", lambda ev: touch("caller", ev))
@@ -337,11 +374,11 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
             try:
                 if working:
                     session.say("Still working on that, one moment.")
-                elif state["nudges"] < 3:
+                elif state["nudges"] < 2:
                     session.say("Are you still there?")
                 else:
                     await session.say("I can't hear you, so I'll let you go. Please call us back any time. Goodbye.", allow_interruptions=False)
-                    await agent.ctx.api.room.delete_room(api.DeleteRoomRequest(room=agent.ctx.room.name))
+                    await agent.hang_up()
                     return
             except Exception as exc:
                 print(f"GID_PHONE nudge failed: {type(exc).__name__}")
