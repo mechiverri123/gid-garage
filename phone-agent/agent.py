@@ -42,7 +42,8 @@ AGENT_NAME = os.getenv("LIVEKIT_AGENT_NAME", "gid-receptionist")
 BACKEND_URL = os.getenv("GID_BACKEND_URL", "https://gidgarage.com").rstrip("/")
 SECRET = os.getenv("RECEPTIONIST_SECRET", "")
 OWNER_NUMBER = os.getenv("OWNER_TRANSFER_NUMBER", "").strip()  # E.164, e.g. +14805551234. NOT the Google Voice number (it would loop back here).
-# LiveKit's own phone numbers can't transfer calls (the caller just hears silence). Set to 1 only on a SIP trunk with REFER enabled.
+# Keep off: if the owner declines, his voicemail answers and the caller is stuck there (tested 2026-12-10).
+# Needs a "press 1 to accept" step first. LiveKit's own numbers can't transfer at all.
 TRANSFERS_ON = os.getenv("RECEPTIONIST_TRANSFERS", "") == "1" and bool(OWNER_NUMBER)
 LLM_MODEL = os.getenv("RECEPTIONIST_LLM_MODEL", "google/gemma-4-31b-it")
 STT_MODEL = os.getenv("RECEPTIONIST_STT_MODEL", "deepgram/flux-general")
