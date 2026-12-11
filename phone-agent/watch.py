@@ -19,6 +19,7 @@ import httpx
 
 E = os.environ
 SITE = "https://gidgarage.com"
+JOSH = "http://127.0.0.1:8081/"
 LOW_BALANCE = 5.0
 AZ = ZoneInfo("America/Phoenix")
 http = httpx.Client(timeout=15)
@@ -55,18 +56,12 @@ def probe(name, method, url, **kw):
 
 
 def quick():
-    active = subprocess.run(["systemctl", "is-active", "josh"], capture_output=True, text=True).stdout.strip()
-    checks = [probe("site", "GET", SITE)]
-    if active == "deactivating":  # an update waiting for a call to finish
-        return checks + [{"name": "josh-line", "ok": True}]
-    if active != "active":
-        # Restarts take a few seconds; only report it if he isn't back.
-        time.sleep(30)
-        active = subprocess.run(["systemctl", "is-active", "josh"], capture_output=True, text=True).stdout.strip()
-    if active != "active":
-        return checks + [bad("josh-line", active.upper() or "STOPPED", "Josh isn't running on his server")]
-    # His own health page: an error here means he lost the connection to the phone service.
-    return checks + [probe("josh-line", "GET", "http://127.0.0.1:8081/")]
+    # Josh's own health page: no answer means he isn't running, an error means he lost the phone service.
+    line = probe("josh-line", "GET", JOSH)
+    if not line["ok"]:
+        time.sleep(40)  # a restart takes about 20 seconds
+        line = probe("josh-line", "GET", JOSH)
+    return [probe("site", "GET", SITE), line]
 
 
 def hourly():
@@ -164,7 +159,8 @@ def main():
             if r.status_code != 200:
                 raise RuntimeError(f"Error {r.status_code}")
             events, failed_since = events[5:], None
-            print("ok", *(f"{c['name']}:{c['code']}" for c in checks + hourly_checks if not c["ok"]), flush=True)
+            site = r.json()["result"]
+            print("ok", *(f"{c['name']}:{c['code']}" for c in checks + hourly_checks if not c["ok"]), "| website says broken:", site.get("broken"), "checked:", site.get("checked"), flush=True)
         except Exception as exc:
             failed_since = failed_since or now
             reason = str(exc) if isinstance(exc, RuntimeError) else "No answer"

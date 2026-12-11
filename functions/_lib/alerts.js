@@ -24,7 +24,7 @@ const MAX_PER_HOUR = 12;
 // What it means for him, by check name or function path.
 const MEANS = {
   josh: 'Josh may not be answering calls. If his server is down, Twilio should ring your cell instead.',
-  'josh-line': 'Josh is running but not connected to the phone line. Calls may not be answered.',
+  'josh-line': 'Josh isn\'t connected to the phone line. Calls may not be answered.',
   site: 'Customers may not be able to open the website.',
   brain: "Josh's main AI isn't answering. His backup should be handling calls.",
   'brain-backup': "Josh's backup AI and his voice run on this account (xAI).",
@@ -204,5 +204,5 @@ export async function joshHeartbeat(env, a) {
   const health = await readJson(env.GID_PHOTOS, HEALTH_KEY);
   const quiet = health?.at ? Math.round((now - health.at) / MIN) : 0;
   if (quiet > 15) await alertFailure(env, { where: 'scheduled', code: 'STOPPED', detail: 'The every-minute job (Supabase cron) has not run for over 15 minutes' });
-  return { ok: true, worker_quiet_minutes: quiet };
+  return { ok: true, worker_quiet_minutes: quiet, broken: Object.keys(health?.broken || {}), checked: health?.checked || [] };
 }
