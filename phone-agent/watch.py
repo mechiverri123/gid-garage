@@ -87,8 +87,12 @@ def hourly():
     return checks + [t]
 
 
-# Said by the LiveKit library at the end of every normal call.
-HARMLESS = ("data channel",)
+# Normal: the first is logged at the end of every call.
+HARMLESS = (
+    "data channel",
+    # Google sent back an empty answer once; the backup said the line. A real outage has another error, and the hourly check.
+    "no response generated",
+)
 # One of his AI services failed and a backup took over, or none is left.
 SWITCHED = ("switching to", "are unavailable")
 

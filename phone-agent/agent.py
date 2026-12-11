@@ -694,7 +694,9 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
     return asyncio.create_task(loop())
 
 
-server = AgentServer()
+# Always take the call. By default a busy moment (a call starting, a restart) marks him unavailable
+# for a few seconds, and there's no second server to take that caller.
+server = AgentServer(load_fnc=lambda: 0.0)
 
 
 @server.rtc_session(agent_name=AGENT_NAME)
