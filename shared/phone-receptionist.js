@@ -17,8 +17,38 @@ export const MAX_HOLDS_PER_PHONE_PER_DAY = 2;
 // It offered a 5 AM Saturday: calls only get slots from 9 AM on.
 export const PHONE_EARLIEST_HOUR = 9;
 export const isPhoneSlot = t => slotHour(t) >= PHONE_EARLIEST_HOUR;
-// Turned down on the call instead of "I'll ask the mechanic".
-export const PHONE_NOT_OFFERED = ['Engine replacement, engine swap or engine rebuild'];
+// The owner's own service list (2026-12-10). Turned down on the call:
+export const PHONE_NOT_OFFERED = [
+  'Anything with engine timing: timing belts, timing chains, timing components',
+  'Brake caliper replacement (brakes are pads and rotors only)',
+  'Body work, dents, paint or collision repair',
+  'Windshields and auto glass',
+  'Engine replacement, engine swap, engine rebuild, head gaskets or any internal engine repair',
+  'Transmission repair, swap or rebuild, and clutches (anything that opens the transmission)',
+  'Air conditioning',
+  'Wheel alignment',
+  'Tire mounting and balancing',
+  'Immobilizer, key and theft-lock programming',
+  'Heavy-duty commercial trucks and RVs, for any service',
+  'Pre-purchase inspections on exotic or classic cars, or on vehicles sold by a dealership',
+  'Welding',
+  'Heavy, shop-bound jobs: anything needing a hydraulic lift, heavy shop machinery or sterile engine-building conditions',
+];
+// Depends on the vehicle: take details, the mechanic decides. Never a yes or a no.
+export const PHONE_ASK_OWNER = [
+  'Water pump (depends on the vehicle)',
+  'Fuel pump or fuel tank removal (some fuel pumps can be reached from the top without dropping the tank)',
+  'Transmission problems that may not need the transmission opened',
+  'Towing',
+  'Other repairs not listed under services or not_offered',
+];
+// A plain yes, with the limits that go with it.
+export const PHONE_ALSO_OFFERED = [
+  'Brake pads and rotors',
+  'Batteries and no-starts',
+  'Stuck shifter',
+  'Pre-purchase inspections on ordinary cars and light trucks bought from a private seller, not a dealership',
+];
 // Said out loud, the business is "Get It Done Garage".
 export const spokenName = s => String(s).replace(/\bGID\b( Garage)?/g, 'Get It Done Garage');
 

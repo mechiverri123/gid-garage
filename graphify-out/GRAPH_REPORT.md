@@ -1,17 +1,17 @@
 # Graph Report - gid-garage  (2026-12-10)
 
 ## Corpus Check
-- 370 files · ~674,689 words
+- 370 files · ~675,055 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 11 file(s) not represented in the graph (top: (none) 7, .example 1, .toml 1)
 
 ## Summary
-- 4613 nodes · 10303 edges · 253 communities (172 shown, 81 thin omitted)
+- 4615 nodes · 10305 edges · 246 communities (165 shown, 81 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 217 edges (avg confidence: 0.87)
 - Token cost: 150,524 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1c567ce4`
+- Built from commit: `6a44410f`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -30,11 +30,11 @@
 - api-game.js
 - jarvis-workspace.js
 - BusinessSections.tsx
-- JobDetailPanel
+- PhotoPanel
 - _lib/receptionist.js
 - SeoPanels.tsx
 - GIDJarvis
-- JobDetailPanel
+- seo-evidence.test.js
 - shared/fleet.js
 - Blackjack
 - JarvisWorkspace.tsx
@@ -54,7 +54,7 @@
 - voice.js
 - providers.js
 - jarvis-context.js
-- kpis.js
+- seo-sync.test.js
 - Hardening Controls
 - Code Review and Quality
 - admin-ai-chat.js
@@ -84,7 +84,7 @@
 - Company
 - NextVisitCheck.tsx
 - save-card.js
-- admin-api-data.js
+- jobFromRow
 - api-customer.js
 - Suspension / Shocks & Struts Service
 - TodayRoute.tsx
@@ -94,7 +94,7 @@
 - local-intent.js
 - plate-lookup.test.js
 - BookingWidget
-- primitives.tsx
+- JarvisPage.tsx
 - job-context.js
 - patchJob
 - Browser Testing with DevTools
@@ -123,7 +123,6 @@
 - Refinement & Evaluation Criteria
 - Trivia.tsx
 - GamesPage.tsx
-- .list_jobs
 - phoenixYmd
 - AnalyticsView.tsx
 - Ideation Frameworks Reference
@@ -146,7 +145,7 @@
 - jarvis-livekit-token.js
 - fleet.d.ts
 - ExternalLeadModal
-- ErrorBoundary.tsx
+- PaymentPanel
 - NEC_THRESHOLD
 - createAgentOps
 - next-visit.js
@@ -165,15 +164,13 @@
 - CI/CD and Automation
 - Constraint-Driven Development
 - Deprecation and Migration
-- types.ts
 - Incremental Implementation
 - Code Simplification
 - Debugging and Error Recovery
 - Documentation and ADRs
-- HubCategoryPanel
+- VocabularySettings.tsx
 - PAYOUT_METHODS
 - FleetApp.tsx
-- CalendarView.tsx
 - decodeVin
 - Interview Me
 - Planning and Task Breakdown
@@ -204,8 +201,6 @@
 - .agents/skills/idea-refine/scripts/idea-refine.sh
 - PARTS_MARKUP
 - jarvis-fastpath.js
-- verifyAccess
-- shared/stripe-sync.js
 - gid_jarvis
 - next-visit.test.js
 - parseLocalCommand
@@ -225,11 +220,9 @@
 - STATUS_LABEL
 - ESTIMATE_TERMS_CORE
 - VEHICLE_STATUSES
-- OwnerPayPanel
 - ROLES
 - ESTIMATE_TERMS_EXTENDED
 - line-items.d.ts
-- business-rules.d.ts
 - next-visit.d.ts
 - trimData.ts
 - WORK_STARTED_STATUSES
@@ -272,9 +265,9 @@
   FLEET_PLAN.md → functions/_lib/access-auth.js
 - `Summary table` --references--> `jobRevenue()`  [INFERRED]
   JARVIS_CONSISTENCY_AUDIT.md → functions/admin-api-data.js
+- `How it fits together` --references--> `isInsideServiceArea()`  [INFERRED]
+  SEO_SETUP.md → shared/seo/service-area.js
 - `Summary table` --references--> `collectedRevenue()`  [INFERRED]
-  JARVIS_CONSISTENCY_AUDIT.md → shared/business-metrics.js
-- `Summary table` --references--> `netProfit()`  [INFERRED]
   JARVIS_CONSISTENCY_AUDIT.md → shared/business-metrics.js
 
 ## Import Cycles
@@ -285,15 +278,15 @@
 - **Tool result card rendering** — codebase_admin_ai_chat, codebase_presentable_tools, codebase_resultrenderer_registry [EXTRACTED 1.00]
 - **GID Garage Logo Asset Set** — public_website_logo_image, public_apple_touch_icon_image, public_favicon_192_image, public_banner_image [INFERRED 0.95]
 
-## Communities (253 total, 81 thin omitted)
+## Communities (246 total, 81 thin omitted)
 
 ### Community 0 - "App.tsx"
-Cohesion: 0.08
-Nodes (42): caseStudyForPath(), pageForPath(), AdminSchedule, App(), AreasPage, AutoRepair(), BEFORE_AFTER, BookingSection() (+34 more)
+Cohesion: 0.06
+Nodes (55): caseStudyForPath(), pageForPath(), AdminSchedule, AnimatedWords(), apiPost(), App(), AreasPage, AutoRepair() (+47 more)
 
 ### Community 1 - "JobOps.tsx"
 Cohesion: 0.03
-Nodes (68): ADD_JOB_SERVICES, AUDIO_LABELS, BRAKE_LABELS, buildInvoicesPdf(), calcTax(), csvCell(), CUSTOMER_ACCENTS, CustomerAgg (+60 more)
+Nodes (89): DocViewerModal(), useDocViewer(), ADD_JOB_SERVICES, apiPost(), apptTimeLabel(), AUDIO_LABELS, BRAKE_LABELS, buildInvoicesPdf() (+81 more)
 
 ### Community 2 - "Game2048.tsx"
 Cohesion: 0.25
@@ -304,16 +297,16 @@ Cohesion: 0.08
 Nodes (26): admin-ai-chat.js Ask GID Claude agent (NDJSON streaming), admin-api-data.js action-router CRUD API, api-customer.js public booking/quote API, App.tsx pathname router, Command Center build phases 1-6, Cf-Access-Jwt-Assertion auth gate, command-center/ Command Center module, GID Garage mobile mechanic business (production) (+18 more)
 
 ### Community 4 - "CommandCenterPage.tsx"
-Cohesion: 0.05
-Nodes (54): react, describeScreen(), isScreenFollowUp(), top(), workspaceTop, afterWakeWord(), ackFor(), CommandCenterPage() (+46 more)
+Cohesion: 0.04
+Nodes (81): describeScreen(), isScreenFollowUp(), top(), afterWakeWord(), ackFor(), CommandCenterPage(), applyLocal(), onGo() (+73 more)
 
 ### Community 5 - "adminPost"
-Cohesion: 0.07
-Nodes (53): adminPost(), BackupBookingInspector(), run(), EmailQuickEdit(), save(), EquityTracker(), addEntry(), load() (+45 more)
+Cohesion: 0.06
+Nodes (47): adminPost(), BackupBookingInspector(), run(), BusinessHub(), resetAllNotes(), EquityTracker(), addEntry(), load() (+39 more)
 
 ### Community 6 - "SeoPanels.tsx"
 Cohesion: 0.07
-Nodes (53): ActionCard(), ActionQueueTop(), ActionsView(), AgentStatus(), AI_QUESTIONS, AiAnswers(), aiLinks(), Any (+45 more)
+Nodes (47): ActionCard(), ActionsView(), AgentStatus(), AI_QUESTIONS, AiAnswers(), aiLinks(), Any, BlueprintView() (+39 more)
 
 ### Community 7 - "jarvis-proactive.js"
 Cohesion: 0.15
@@ -336,24 +329,24 @@ Cohesion: 0.08
 Nodes (26): BROWSERS, cardinal(), COUNT_WORDS, FLEET_PATTERNS, GLOBAL_OPENS, LIST_STATUS, MONTHS, NUM (+18 more)
 
 ### Community 13 - "BusinessSections.tsx"
-Cohesion: 0.06
-Nodes (68): FEED, LeadsBySource(), prettySource(), QUICK_COMMANDS, QuickActionHero(), QuickCommandTiles(), RecentActivity(), RevenueTrend() (+60 more)
+Cohesion: 0.07
+Nodes (72): LeadPipeline(), MarketingPanel(), Row, FEED, LeadsBySource(), prettySource(), QUICK_COMMANDS, QuickActionHero() (+64 more)
 
-### Community 14 - "JobDetailPanel"
-Cohesion: 0.20
-Nodes (18): fillVehicleFromVin(), onVinInput(), runVinDecode(), plateAuto(), PlateLookup(), lookUp(), setField(), VehicleId() (+10 more)
+### Community 14 - "PhotoPanel"
+Cohesion: 0.12
+Nodes (20): AdminPhotoPanel(), compressPhoto(), deletePhoto(), handleUploadMany(), savePhotosToDb(), cleanLinkUrl(), NotesSaveStatus(), PhotoPanel() (+12 more)
 
 ### Community 15 - "_lib/receptionist.js"
-Cohesion: 0.16
-Nodes (28): handleReceptionist(), json(), receptionistInfo(), addDays(), CALL_OUTCOMES, callSummaryText(), clean(), DAY (+20 more)
+Cohesion: 0.15
+Nodes (29): handleReceptionist(), json(), receptionistInfo(), addDays(), CALL_OUTCOMES, callSummaryText(), clean(), DAY (+21 more)
 
 ### Community 16 - "SeoPanels.tsx"
 Cohesion: 0.06
-Nodes (45): niceDate(), SeoMode(), AuthorityOpp, AuthorityPanel(), CHECK_ICON, Citation, Cluster, Comp (+37 more)
+Nodes (51): react, ActionQueueTop(), niceDate(), SeoMode(), AuthorityOpp, AuthorityPanel(), CHECK_ICON, Citation (+43 more)
 
-### Community 18 - "JobDetailPanel"
-Cohesion: 0.13
-Nodes (27): estimateTermsFor(), apiPost(), apptTimeLabel(), CancelledJobNotice(), CopyableField(), EstimatePage(), EstimateSummary(), handleSign() (+19 more)
+### Community 18 - "seo-evidence.test.js"
+Cohesion: 0.24
+Nodes (10): cents(), serviceEvidence(), clamp01(), conversionFactor(), INTENT_RELEVANCE, LOCALITY_WEIGHT, localOpportunityScore(), visibilityHeadroom() (+2 more)
 
 ### Community 19 - "shared/fleet.js"
 Cohesion: 0.11
@@ -364,16 +357,16 @@ Cohesion: 0.24
 Nodes (19): apiGame(), BET_OPTIONS, Blackjack(), applyMidHand(), applyResolution(), deal(), digitsOf(), double() (+11 more)
 
 ### Community 21 - "JarvisWorkspace.tsx"
-Cohesion: 0.17
-Nodes (25): ErrorState(), num(), Any, box, BriefView(), ConnectMeta(), ConnectZoho(), Delta() (+17 more)
+Cohesion: 0.11
+Nodes (40): ErrorState(), Skeleton(), num(), Any, box, BriefView(), ConnectMeta(), ConnectZoho() (+32 more)
 
 ### Community 22 - "resultRenderer.tsx"
 Cohesion: 0.20
 Nodes (15): BusinessSummaryCard(), CallCard(), CustomerCard(), GenericCard(), JobCard(), STATUS_COLOR, LeadCard(), MarketingCard() (+7 more)
 
 ### Community 23 - "JobFocus.tsx"
-Cohesion: 0.07
-Nodes (57): JarvisWorkspace, CustomersView(), Dispatch, haystack(), JobListView(), allNoParts(), noParts(), Person (+49 more)
+Cohesion: 0.05
+Nodes (77): workspaceTop, screenMeta(), JarvisWorkspace, ActionButton(), CustomersView(), Dispatch, haystack(), JobListView() (+69 more)
 
 ### Community 24 - "compilerOptions"
 Cohesion: 0.11
@@ -381,11 +374,11 @@ Nodes (17): compilerOptions, allowImportingTsExtensions, isolatedModules, jsx, l
 
 ### Community 25 - "SEO / Growth Mode — Setup"
 Cohesion: 0.08
-Nodes (24): 0. One-time: auth, database + cron, apple — Apple Business Connect (research / manual), Auth (done: env vars set), bing — Bing Webmaster Tools (optional), business-profile — Google Business Profile Performance, competitors — website monitoring, Database + cron, Environment variables (+16 more)
+Nodes (25): 0. One-time: auth, database + cron, apple — Apple Business Connect (research / manual), Auth (done: env vars set), bing — Bing Webmaster Tools (optional), business-profile — Google Business Profile Performance, competitors — website monitoring, Database + cron, Environment variables (+17 more)
 
 ### Community 26 - "safe-media.js"
-Cohesion: 0.22
-Nodes (14): onRequestPost(), onRequestGet(), onRequestPost(), onRequestPost(), base(), BY_EXT, IMAGE, INLINE (+6 more)
+Cohesion: 0.11
+Nodes (26): onRequestPost(), onRequestGet(), onRequestPost(), onRequestPost(), onRequestPost(), onRequestGet(), onRequestPost(), onRequestPost() (+18 more)
 
 ### Community 27 - "Code Review and Quality"
 Cohesion: 0.07
@@ -416,24 +409,24 @@ Cohesion: 0.09
 Nodes (23): dependencies, lenis@^1.3.26, livekit-client@^2.22.3, @livekit/protocol@^1.52.1, livekit-server-sdk@^2.19.1, lucide-react@^0.344.0, motion@^13.4.4, react@^18.3.1 (+15 more)
 
 ### Community 35 - "motion.tsx"
-Cohesion: 0.10
-Nodes (31): gsap@^3.15.0, gsap, AnimatedWords(), BeforeAfterSlider(), choosePair(), GoogleReviewsSection(), Hero(), MissionStatement() (+23 more)
+Cohesion: 0.13
+Nodes (20): gsap@^3.15.0, gsap, BeforeAfterSlider(), choosePair(), ServiceCard(), ServiceMap(), services, Services() (+12 more)
 
 ### Community 36 - "voice.js"
-Cohesion: 0.09
-Nodes (43): recordAnthropicUsage(), cartesiaToken(), deepgramToken(), detail(), handleVoice(), json(), keytermNames(), onRequest() (+35 more)
+Cohesion: 0.13
+Nodes (29): recordAnthropicUsage(), addUsage(), anthropicUsd(), budgetMonth(), budgetState(), pricing(), PROVIDERS, readBudget() (+21 more)
 
 ### Community 37 - "providers.js"
-Cohesion: 0.07
-Nodes (39): b64url(), b64urlJson(), googleApiError(), parseServiceAccount(), pemToDer(), ProviderError, refreshTokenAccess(), serviceAccountToken() (+31 more)
+Cohesion: 0.08
+Nodes (35): b64url(), b64urlJson(), googleApiError(), parseServiceAccount(), pemToDer(), ProviderError, refreshTokenAccess(), serviceAccountToken() (+27 more)
 
 ### Community 38 - "jarvis-context.js"
 Cohesion: 0.08
-Nodes (43): finish(), say(), send(), cap(), CLAIM_PATTERNS, claimsWriteSuccess(), detectFacet(), extractExplicitSubjects() (+35 more)
+Nodes (40): cap(), CLAIM_PATTERNS, detectFacet(), extractExplicitSubjects(), extractJobId(), FACET_JOB_FIELDS, FACET_VEHICLE_FIELDS, facetInstruction() (+32 more)
 
-### Community 39 - "kpis.js"
-Cohesion: 0.10
-Nodes (26): queries(), windows(), serviceClusters(), computeOverview(), DISCOVERY_SOURCES, discoveryFunnel(), GBP_ACTIONS, GBP_VISIBILITY (+18 more)
+### Community 39 - "seo-sync.test.js"
+Cohesion: 0.23
+Nodes (8): NOW, applyFilters(), cond(), fakeSeoStore(), syncToEnd(), gscRow(), NOW, seededStore()
 
 ### Community 40 - "Hardening Controls"
 Cohesion: 0.05
@@ -444,16 +437,16 @@ Cohesion: 0.07
 Nodes (29): 1. Correctness, 2. Readability & Simplicity, 3. Architecture, 4. Security, 5. Performance, Change Descriptions, Change Sizing, Code Review and Quality (+21 more)
 
 ### Community 42 - "admin-ai-chat.js"
-Cohesion: 0.09
-Nodes (40): analyzeLeadFields(), classifyLeadService(), flattenLeadPayload(), isPastedLeadForm(), issueQuality(), json(), looksLikeVehicle(), ndjsonFinal() (+32 more)
+Cohesion: 0.10
+Nodes (46): analyzeLeadFields(), classifyLeadService(), flattenLeadPayload(), isPastedLeadForm(), issueQuality(), json(), looksLikeVehicle(), ndjsonFinal() (+38 more)
 
 ### Community 43 - "jarvis-feeds.js"
-Cohesion: 0.11
-Nodes (52): handleFeeds(), json(), onRequest(), addDays(), adsFeed(), briefLine(), buildBrief(), cached() (+44 more)
+Cohesion: 0.14
+Nodes (44): handleFeeds(), json(), onRequest(), addDays(), adsFeed(), buildBrief(), cached(), connectMeta() (+36 more)
 
 ### Community 44 - "useDirectVoice.ts"
-Cohesion: 0.11
-Nodes (19): clock(), EMPTY_DIAGNOSTICS, readPause(), RealtimeVoiceState, useLiveKitJarvis(), VoiceDiagnostics, writePause(), clockOf() (+11 more)
+Cohesion: 0.08
+Nodes (29): lucide-react, speakable(), clock(), EMPTY_DIAGNOSTICS, readPause(), RealtimeVoiceState, useLiveKitJarvis(), VoiceDiagnostics (+21 more)
 
 ### Community 45 - "Context Engineering"
 Cohesion: 0.07
@@ -488,36 +481,36 @@ Cohesion: 0.08
 Nodes (25): Accessibility, Code Quality, Common Rationalizations, Documentation, Error Budget Release Gate, Error Reporting, Feature Flag Strategy, Infrastructure (+17 more)
 
 ### Community 56 - "voice.js"
-Cohesion: 0.26
-Nodes (11): clean(), cleanEntry(), DEFAULT_VOCABULARY, loadVocabulary(), MAX_ENTRIES, removeEntry(), saveVocabulary(), upsertEntry() (+3 more)
+Cohesion: 0.17
+Nodes (23): cartesiaToken(), deepgramToken(), detail(), handleVoice(), json(), keytermNames(), onRequest(), providerError() (+15 more)
 
 ### Community 57 - "createBusinessOps"
-Cohesion: 0.19
-Nodes (25): cleanSearchText(), createBusinessOps(), actionCenter(), attachPhotos(), cancelJob(), comparePeriods(), dataHealth(), findPeople() (+17 more)
+Cohesion: 0.11
+Nodes (43): cleanSearchText(), CONTEXT_COLUMNS, createBusinessOps(), attachPhotos(), cancelJob(), comparePeriods(), customerContext(), findPeople() (+35 more)
 
 ### Community 59 - "API and Interface Design"
 Cohesion: 0.08
 Nodes (24): 1. Contract First, 2. Consistent Error Semantics, 3. Validate at Boundaries, 4. Prefer Addition Over Modification, 5. Predictable Naming, 6. Honouring an Idempotency Key, API and Interface Design, Common Rationalizations (+16 more)
 
 ### Community 60 - "prerender.mjs"
-Cohesion: 0.15
-Nodes (23): buildPages(), DIST, esc(), faqSchema(), h1(), h2(), llmsTxt(), prerender() (+15 more)
+Cohesion: 0.11
+Nodes (31): buildPages(), DIST, esc(), faqSchema(), h1(), h2(), llmsTxt(), prerender() (+23 more)
 
 ### Community 61 - "jarvis-telegram.js"
-Cohesion: 0.26
-Nodes (17): clearHistory(), contextKey(), extractFinalText(), handleReceptionistButton(), json(), loadContext(), loadHistory(), normalizeId() (+9 more)
+Cohesion: 0.21
+Nodes (20): clearHistory(), contextKey(), extractFinalText(), handleReceptionistButton(), json(), loadContext(), loadHistory(), normalizeId() (+12 more)
 
 ### Community 62 - "monitors.js"
 Cohesion: 0.13
-Nodes (23): AI_KEY, AI_QUESTIONS, aiVisibility, decode(), indexNow, INDEXNOW_KEY, isGid(), mapsRank (+15 more)
+Nodes (22): AI_KEY, AI_QUESTIONS, aiVisibility, decode(), indexNow, INDEXNOW_KEY, isGid(), mapsRank (+14 more)
 
 ### Community 64 - "business-rules.js"
-Cohesion: 0.12
-Nodes (41): CONTEXT_COLUMNS, businessSummary(), Canonical definitions, Jarvis Consistency Audit, Mismatches fixed, Still open, Summary table, addDays() (+33 more)
+Cohesion: 0.10
+Nodes (44): dataHealth(), syncStripePayments(), Canonical definitions, Jarvis Consistency Audit, Mismatches fixed, Still open, Summary table, parsePayments() (+36 more)
 
 ### Community 65 - "sync.js"
 Cohesion: 0.08
-Nodes (36): _clearAccessCertCache(), safeEqual(), boundFetch(), subrequestBudget(), SubrequestBudgetExceeded, addDays(), eachDay(), PROVIDERS (+28 more)
+Nodes (36): safeEqual(), boundFetch(), subrequestBudget(), SubrequestBudgetExceeded, workerFetch(), addDays(), eachDay(), PROVIDERS (+28 more)
 
 ### Community 66 - "Company"
 Cohesion: 0.15
@@ -527,12 +520,12 @@ Nodes (19): fleetSummary(), fmtYmd(), isDone(), isOpen(), vehicleState(), Badge(
 Cohesion: 0.18
 Nodes (23): clearPending(), compressImage(), db(), isNetworkError(), MAX_VIDEO_BYTES, PKEY(), queuedFor(), QueuedMedia (+15 more)
 
-### Community 69 - "admin-api-data.js"
-Cohesion: 0.14
-Nodes (27): escHtml(), json(), namesLikelyMatch(), onRequestPost(), jobRevenue(), serviceLabel(), CRITICAL_TABLES, inspectBackupBookings() (+19 more)
+### Community 69 - "jobFromRow"
+Cohesion: 0.17
+Nodes (27): actionCenter(), businessSummary(), ownerBriefing(), revenueRange(), activityFeed(), collectedTotals(), dayOf(), fullName() (+19 more)
 
 ### Community 70 - "api-customer.js"
-Cohesion: 0.15
+Cohesion: 0.14
 Nodes (15): escapeHtmlGlobal(), json(), makeToken(), namesLikelyMatch(), onRequestPost(), findOrCreateCustomerId(), PRIVATE_JOB_FIELDS, publicJob() (+7 more)
 
 ### Community 71 - "Suspension / Shocks & Struts Service"
@@ -544,28 +537,24 @@ Cohesion: 0.18
 Nodes (17): MAP_COLORS, MapFeature, mapFeatures(), MapStat, mapStats(), plural(), radiusBounds(), radiusRing() (+9 more)
 
 ### Community 76 - "local-intent.js"
-Cohesion: 0.08
-Nodes (39): SERVICE_AREA_PLACES, How it fits together, CHAINS, classifyCompetitor(), host(), SEARCH_RESULT_DOMAINS, TIER_WEIGHT, customerGeography() (+31 more)
+Cohesion: 0.06
+Nodes (56): SERVICE_AREA_PLACES, technical(), auditPage(), CHAINS, classifyCompetitor(), host(), parsePublicPage(), SEARCH_RESULT_DOMAINS (+48 more)
 
 ### Community 77 - "plate-lookup.test.js"
-Cohesion: 0.23
-Nodes (8): cleanPlate(), plateLookup(), token(), apiPost(), confirmCancel(), verify(), env, found
+Cohesion: 0.29
+Nodes (6): cleanPlate(), plateLookup(), token(), verify(), env, found
 
 ### Community 78 - "BookingWidget"
 Cohesion: 0.16
 Nodes (13): BookingWidget(), isAvailableSync(), isAvailableWith(), nextMonth(), parseSlotHour(), prevMonth(), stepMonth(), BrakePadSelector() (+5 more)
 
-### Community 79 - "primitives.tsx"
-Cohesion: 0.11
-Nodes (32): lucide-react, LeadDetailPanel(), Row(), Section(), LeadPipeline(), MarketingPanel(), Row, CommandCenterSummary (+24 more)
-
 ### Community 80 - "job-context.js"
-Cohesion: 0.14
-Nodes (31): customerContext(), jobDetail(), digits(), 3. How deep retrieval works, belongsToPerson(), BOOKING_NOTE_PREFIXES, bookingVin(), buildCustomerHistory() (+23 more)
+Cohesion: 0.10
+Nodes (36): jobDetail(), 1. Source-of-truth map (what actually exists), 2. Question → data → tool coverage, 3. How deep retrieval works, 4. How analysis stays tied to evidence, 5. Business threads / active context: decision, 6. Write-safety invariants (audited and tested), 7. Still not covered / known gaps (+28 more)
 
 ### Community 81 - "patchJob"
 Cohesion: 0.09
-Nodes (32): statusChangeFields(), save(), Pipeline(), go(), adminPostIdempotent(), aiError(), saveEstimate(), findOrCreateCustomerSafe() (+24 more)
+Nodes (32): statusChangeFields(), save(), Pipeline(), go(), adminPostIdempotent(), aiError(), CopyableField(), findOrCreateCustomerSafe() (+24 more)
 
 ### Community 83 - "Browser Testing with DevTools"
 Cohesion: 0.08
@@ -605,7 +594,7 @@ Nodes (21): ADR Lifecycle, ADR Template, API Documentation, Architecture Decisio
 
 ### Community 99 - "createSeoOps"
 Cohesion: 0.08
-Nodes (56): createSeoOps(), analysisContext(), analyze(), authority(), briefing(), businessInputs(), competitorsView(), connections() (+48 more)
+Nodes (60): createSeoOps(), analysisContext(), analyze(), authority(), briefing(), businessInputs(), competitorsView(), connections() (+52 more)
 
 ### Community 100 - "Interview Me"
 Cohesion: 0.11
@@ -659,17 +648,13 @@ Nodes (7): buildRound(), Difficulty, LEVELS, QUESTION_BANK, RawQ, shuffle(), Tri
 Cohesion: 0.24
 Nodes (10): Blackjack, Game2048, GameId, GameLoader(), GAMES, GamesPage(), Memory, SlotMachine (+2 more)
 
-### Community 113 - ".list_jobs"
-Cohesion: 0.20
-Nodes (9): 1. Source-of-truth map (what actually exists), 2. Question → data → tool coverage, 4. How analysis stays tied to evidence, 5. Business threads / active context: decision, 6. Write-safety invariants (audited and tested), 7. Still not covered / known gaps, `bookings` (one row per job), Jarvis Data Coverage Audit (+1 more)
-
 ### Community 114 - "phoenixYmd"
 Cohesion: 0.06
-Nodes (69): FUNDING, handleMoney(), isYmd(), json(), loadStripeFees(), MONEY_KEYS, onRequest(), revenueFor() (+61 more)
+Nodes (67): FUNDING, handleMoney(), isYmd(), json(), loadStripeFees(), MONEY_KEYS, onRequest(), revenueFor() (+59 more)
 
 ### Community 115 - "AnalyticsView.tsx"
-Cohesion: 0.14
-Nodes (18): adminPost(), NewLeadDialog(), save(), useBusinessSummary(), submitSpend(), updateLeadStatus(), AnalyticsView(), cache (+10 more)
+Cohesion: 0.10
+Nodes (22): adminPost(), NewLeadDialog(), save(), useBusinessSummary(), submitSpend(), updateLeadStatus(), AreaChart(), niceMax() (+14 more)
 
 ### Community 116 - "Ideation Frameworks Reference"
 Cohesion: 0.22
@@ -684,8 +669,8 @@ Cohesion: 0.33
 Nodes (3): Pt, randCell(), Snake()
 
 ### Community 119 - "warranty-policy.test.js"
-Cohesion: 0.08
-Nodes (27): CORE_BASE, ESTIMATE_TERMS_CORE, ESTIMATE_TERMS_EXTENDED, EXTENDED_V1_TO_V3, PPI_TERMS, termsByDate(), V2_FROM, V3_FROM (+19 more)
+Cohesion: 0.12
+Nodes (20): CORE_BASE, ESTIMATE_TERMS_CORE, ESTIMATE_TERMS_EXTENDED, estimateTermsFor(), EXTENDED_V1_TO_V3, PPI_TERMS, termsByDate(), V2_FROM (+12 more)
 
 ### Community 120 - "Memory.tsx"
 Cohesion: 0.47
@@ -700,16 +685,16 @@ Cohesion: 0.24
 Nodes (5): backend(), instructions(), Receptionist, receptionist(), report()
 
 ### Community 126 - "detectors.js"
-Cohesion: 0.09
-Nodes (51): localDemand(), AI_SOURCES, aiAssistant(), AUTHORITY_STARTERS, citationIssues(), contentGuard(), demandGaps(), digits() (+43 more)
+Cohesion: 0.12
+Nodes (39): AI_SOURCES, aiAssistant(), AUTHORITY_STARTERS, citationIssues(), contentGuard(), digits(), host(), KIND_VALUE (+31 more)
 
 ### Community 127 - "google-maps.js"
 Cohesion: 0.27
 Nodes (9): fetchFromGoogle(), onRequestGet(), call(), drivingMeters(), FIELD, GoogleMapsError, legacyPlace(), placeDetails() (+1 more)
 
 ### Community 128 - "TechApp.tsx"
-Cohesion: 0.06
-Nodes (44): errText(), factsKey(), JobAISummary(), make(), Result, AdminPhotoPanel(), compressPhoto(), deletePhoto() (+36 more)
+Cohesion: 0.10
+Nodes (28): errText(), factsKey(), JobAISummary(), make(), Result, getAllJobs(), resolveServiceName(), syncTaxRate() (+20 more)
 
 ### Community 129 - "lead-capture.js"
 Cohesion: 0.26
@@ -720,36 +705,36 @@ Cohesion: 0.07
 Nodes (26): 1. Commit Early, Commit Often, 2. Atomic Commits, 3. Descriptive Messages, 4. Keep Concerns Separate, 5. Size Your Changes, Branch Naming, Branching Strategy, Change Summaries (+18 more)
 
 ### Community 132 - "business-metrics.js"
-Cohesion: 0.13
-Nodes (33): revenueRange(), revenueSummary(), Third pass (2026-09-27): Telegram production bugs, BUSINESS_TZ, cardRevenue(), cents(), collectedRevenue(), compareRevenuePeriods() (+25 more)
+Cohesion: 0.15
+Nodes (19): BUSINESS_TZ, cardRevenue(), cents(), dayRangeWindow(), invoiceTotal(), moneyEntriesForJob(), MONTH_NAMES, monthRange() (+11 more)
 
 ### Community 133 - "business-threads.test.js"
 Cohesion: 0.06
-Nodes (49): applyUiEvent(), chat(), ENV, setup(), chat(), ENV, NEWER_DONE, NEWER_WAITING (+41 more)
+Nodes (49): readClaudeStream(), createSentenceBuffer(), wantsFullReadout(), applyUiEvent(), INITIAL_UI_MODE, chat(), ENV, setup() (+41 more)
 
 ### Community 134 - "jarvis-livekit-token.js"
-Cohesion: 0.23
-Nodes (11): apiHost(), handleGet(), handlePost(), json(), onRequestGet, onRequestPost, accessToken(), b64url() (+3 more)
+Cohesion: 0.21
+Nodes (12): apiHost(), handleGet(), handlePost(), json(), onRequestGet, onRequestPost, _clearAccessCertCache(), accessToken() (+4 more)
 
 ### Community 135 - "fleet.d.ts"
 Cohesion: 0.25
 Nodes (7): CalendarEntry, FleetAccount, FleetJob, FleetVehicle, NextService, VehicleState, VehicleStatus
 
 ### Community 136 - "ExternalLeadModal"
-Cohesion: 0.09
-Nodes (31): isCostLine(), lineCost(), linePrice(), lineQty(), lineRate(), lineText(), MARKUP_TYPES, PARTS_MARKUP (+23 more)
+Cohesion: 0.08
+Nodes (37): isCostLine(), jobLaborHours(), lineCost(), linePrice(), lineQty(), lineRate(), lineText(), MARKUP_TYPES (+29 more)
 
-### Community 137 - "ErrorBoundary.tsx"
-Cohesion: 0.22
-Nodes (3): ErrorBoundary, Props, State
+### Community 137 - "PaymentPanel"
+Cohesion: 0.10
+Nodes (30): ErrorBoundary, Props, State, calcTax(), EmailQuickEdit(), save(), loadStripe(), PaymentPanel() (+22 more)
 
 ### Community 140 - "createAgentOps"
 Cohesion: 0.06
 Nodes (77): safe(), addDays(), createAgentOps(), actions(), addRank(), addRanks(), blueprintView(), detections() (+69 more)
 
 ### Community 141 - "next-visit.js"
-Cohesion: 0.17
-Nodes (11): cleanTemplate(), declinedSentence(), DEFAULT_CHECKLIST, inspectionUrl(), nextVisitJobRow(), NV_STATUS, slug(), withTemplate() (+3 more)
+Cohesion: 0.18
+Nodes (10): cleanTemplate(), declinedSentence(), DEFAULT_CHECKLIST, inspectionUrl(), nextVisitJobRow(), slug(), withTemplate(), admin() (+2 more)
 
 ### Community 143 - "Shipping and Launch"
 Cohesion: 0.08
@@ -784,8 +769,8 @@ Cohesion: 0.15
 Nodes (19): fleetNumberLabel(), unitLabel(), vehicleTitle(), FleetAdminTab(), Buttons(), CompanyForm(), Dialog(), Field() (+11 more)
 
 ### Community 153 - "customer-charge.js"
-Cohesion: 0.13
-Nodes (17): onRequestPost(), handle(), onRequestGet(), onRequestPost(), escapeHtml(), handle(), onRequestGet(), onRequestPost() (+9 more)
+Cohesion: 0.09
+Nodes (30): escHtml(), json(), namesLikelyMatch(), onRequestPost(), jobRevenue(), serviceLabel(), onRequestPost(), handle() (+22 more)
 
 ### Community 154 - "CI/CD and Automation"
 Cohesion: 0.08
@@ -798,10 +783,6 @@ Nodes (22): Adapting it, Contract, Floor guard: reference implementation, Refere
 ### Community 156 - "Deprecation and Migration"
 Cohesion: 0.08
 Nodes (23): Adapter Pattern, Code Is a Liability, Common Rationalizations, Compulsory vs Advisory Deprecation, Core Principles, Database Schema Migrations (Expand/Contract), Deprecation and Migration, Deprecation Planning Starts at Design Time (+15 more)
-
-### Community 157 - "types.ts"
-Cohesion: 0.08
-Nodes (32): ActivityFeed(), CommandInput(), PaletteCommand, Workspace(), jarvisInsights(), JarvisPanel(), Message(), SUGGESTED (+24 more)
 
 ### Community 158 - "Incremental Implementation"
 Cohesion: 0.09
@@ -819,21 +800,17 @@ Nodes (21): Build Failure Triage, Common Rationalizations, Debugging and Error R
 Cohesion: 0.09
 Nodes (21): ADR Lifecycle, ADR Template, API Documentation, Architecture Decision Records (ADRs), Changelog Maintenance, Common Rationalizations, Document Known Gotchas, Documentation and ADRs (+13 more)
 
-### Community 162 - "HubCategoryPanel"
-Cohesion: 0.16
-Nodes (13): BusinessHub(), resetAllNotes(), HubCategoryPanel(), setTaxRate(), TaxRateSettings(), save(), CorrectionButton(), msgOf() (+5 more)
+### Community 162 - "VocabularySettings.tsx"
+Cohesion: 0.50
+Nodes (7): CorrectionButton(), msgOf(), vocab(), VocabEntry, VocabularySettings(), add(), run()
 
 ### Community 164 - "FleetApp.tsx"
 Cohesion: 0.12
 Nodes (17): fleetJob(), jobKind(), toItems(), CompanyTab, FleetTarget, JOB_COLOR, JOB_LABEL, K (+9 more)
 
-### Community 165 - "CalendarView.tsx"
-Cohesion: 0.18
-Nodes (17): clock(), Appt(), CalendarView(), body(), drop(), go(), moveTo(), step() (+9 more)
-
 ### Community 166 - "decodeVin"
-Cohesion: 0.08
-Nodes (22): DocViewerModal(), useDocViewer(), defaultPPIChecklist(), handleCreate(), getPPIPublic(), insertPPI(), listAllPPIs(), mapPPI() (+14 more)
+Cohesion: 0.09
+Nodes (30): defaultPPIChecklist(), fillVehicleFromVin(), handleCreate(), insertPPI(), patchPPI(), plateAuto(), PlateLookup(), lookUp() (+22 more)
 
 ### Community 167 - "Interview Me"
 Cohesion: 0.11
@@ -856,8 +833,8 @@ Cohesion: 0.12
 Nodes (15): Common Rationalizations, Cross-model escalation, Doubt-Driven Development, Interaction with Other Skills, Loading Constraints, Overview, Red Flags, Step 1: CLAIM — Surface what stands (+7 more)
 
 ### Community 172 - "outreach.js"
-Cohesion: 0.12
-Nodes (33): handleSeoData(), isDate(), json(), onRequest(), slug(), aggregateListings(), answerText(), clean() (+25 more)
+Cohesion: 0.11
+Nodes (35): handleSeoData(), isDate(), json(), onRequest(), slug(), searchResultUrls(), aggregateListings(), answerText() (+27 more)
 
 ### Community 173 - "Process"
 Cohesion: 0.12
@@ -911,21 +888,13 @@ Nodes (3): useLineReorder(), handle(), move()
 Cohesion: 0.35
 Nodes (11): calendarLine(), fastLine(), matchFastPath(), revenueLine(), usd(), ymdTo(), clean(), parseCustomerJobsRequest() (+3 more)
 
-### Community 196 - "verifyAccess"
-Cohesion: 0.19
-Nodes (12): onRequestPost(), onRequestGet(), onRequestPost(), onRequestPost(), b64urlToBytes(), certCache, decodePart(), requireAccess() (+4 more)
-
-### Community 197 - "shared/stripe-sync.js"
-Cohesion: 0.33
-Nodes (9): syncStripePayments(), parsePayments(), AUTO_RECORD_SINCE, chargeFromStripe(), matchCharges(), recordedStripeIds(), SIGNED_OR_LATER, at() (+1 more)
-
 ### Community 198 - "gid_jarvis"
 Cohesion: 0.20
 Nodes (8): describe_voice_error(), gid_jarvis(), _disable_voice(), _handle_speak_stream(), _handled_stream(), _on_voice_error(), _speak_stream(), normalize_utterance()
 
 ### Community 199 - "next-visit.test.js"
-Cohesion: 0.17
-Nodes (16): dayOfWeek(), isBookableSlot(), nextOpening(), phoenixHour(), slotHour(), slotsForDate(), WEEKDAY_SLOTS, WEEKEND_SLOTS (+8 more)
+Cohesion: 0.16
+Nodes (17): dayOfWeek(), isBookableSlot(), nextOpening(), phoenixHour(), slotHour(), slotsForDate(), WEEKDAY_SLOTS, WEEKEND_SLOTS (+9 more)
 
 ### Community 200 - "parseLocalCommand"
 Cohesion: 0.26
@@ -944,20 +913,16 @@ Cohesion: 0.29
 Nodes (7): QuickQuoteForm(), submit(), SentCheck(), ADS_ID, CONVERSION, sent, trackLead()
 
 ### Community 204 - "InspectionPanel"
-Cohesion: 0.33
-Nodes (9): AdminEdit(), body(), InspectionPanel(), addCode(), markDirty(), removeCode(), save(), TireGrid() (+1 more)
+Cohesion: 0.48
+Nodes (7): InspectionPanel(), addCode(), markDirty(), removeCode(), save(), TireGrid(), updateCode()
 
 ### Community 205 - "jarvis-business.js"
 Cohesion: 0.27
 Nodes (8): ACTIONS, json(), onRequestPost(), SEO_ACTIONS, runScreenTool(), SCREEN_TOOL_NAMES, CALENDAR_MODES, JOB_TABS
 
 ### Community 213 - "AdminSchedule.tsx"
-Cohesion: 0.10
-Nodes (23): slotMinutes(), AdminPasswordGate(), AdminSchedule(), bookingsForDay(), deleteBooking(), fmtConfirmWhen(), handleDropReschedule(), ordinal() (+15 more)
-
-### Community 219 - "OwnerPayPanel"
-Cohesion: 0.32
-Nodes (6): nextBiweeklyDate(), OwnerPayPanel(), addOverheadItem(), logDraw(), persistSettings(), removeOverheadItem()
+Cohesion: 0.11
+Nodes (22): slotMinutes(), AdminSchedule(), bookingsForDay(), deleteBooking(), fmtConfirmWhen(), handleDropReschedule(), ordinal(), saveGarageNotes() (+14 more)
 
 ### Community 224 - "next-visit.d.ts"
 Cohesion: 0.33
@@ -983,17 +948,17 @@ Nodes (4): apply, headers, linked, ops
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `react` connect `CommandCenterPage.tsx` to `App.tsx`, `TechApp.tsx`, `Game2048.tsx`, `JobOps.tsx`, `SeoPanels.tsx`, `BookingWidget.tsx`, `ErrorBoundary.tsx`, `BusinessSections.tsx`, `next-visit.js`, `SeoPanels.tsx`, `PromptGenerator.tsx`, `Blackjack`, `JarvisWorkspace.tsx`, `JobFocus.tsx`, `FleetApp`, `devDependencies`, `types.ts`, `package.json`, `motion.tsx`, `FleetApp.tsx`, `CalendarView.tsx`, `decodeVin`, `HubCategoryPanel`, `ServicePages.tsx`, `useDirectVoice.ts`, `maplibre-gl`, `NextVisitCheck.tsx`, `next-visit.test.js`, `TodayRoute.tsx`, `primitives.tsx`, `AdminSchedule.tsx`, `Trivia.tsx`, `GamesPage.tsx`, `phoenixYmd`, `AnalyticsView.tsx`, `SlotMachine.tsx`, `Snake.tsx`, `Memory.tsx`?**
-  _High betweenness centrality (0.088) - this node is a cross-community bridge._
+- **Why does `react` connect `SeoPanels.tsx` to `App.tsx`, `JobOps.tsx`, `Game2048.tsx`, `TechApp.tsx`, `CommandCenterPage.tsx`, `SeoPanels.tsx`, `BookingWidget.tsx`, `PaymentPanel`, `BusinessSections.tsx`, `next-visit.js`, `PromptGenerator.tsx`, `Blackjack`, `JarvisWorkspace.tsx`, `JobFocus.tsx`, `FleetApp`, `devDependencies`, `package.json`, `motion.tsx`, `FleetApp.tsx`, `VocabularySettings.tsx`, `ServicePages.tsx`, `useDirectVoice.ts`, `maplibre-gl`, `NextVisitCheck.tsx`, `next-visit.test.js`, `TodayRoute.tsx`, `JarvisPage.tsx`, `AdminSchedule.tsx`, `Trivia.tsx`, `GamesPage.tsx`, `phoenixYmd`, `AnalyticsView.tsx`, `SlotMachine.tsx`, `Snake.tsx`, `Memory.tsx`?**
+  _High betweenness centrality (0.083) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `onRequestPost()` (e.g. with `sbGet()` and `sbInsert()`) actually correct?**
   _`onRequestPost()` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `BUSINESS_TZ`, `PPI_TERMS`, `NEC_THRESHOLD` to the rest of the system?**
   _68 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `App.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.07712765957446809 - nodes in this community are weakly interconnected._
-- **Why does `phoenixYmd` connect `jarvis-feeds.js` to `business-rules.js`, `JobOps.tsx`, `voice.js`, `admin-api-data.js`, `api-customer.js`, `business-metrics.js`, `CommandCenterPage.tsx`, `CalendarView.tsx`, `adminPost`, `next-visit.test.js`, `BusinessSections.tsx`, `phoenixYmd`, `createBusinessOps`, `monitors.js`?**
-  _High betweenness centrality (0.035) - this node is a cross-community bridge._
+  _Cohesion score 0.06349206349206349 - nodes in this community are weakly interconnected._
+- **Why does `phoenixYmd` connect `jarvis-feeds.js` to `JobOps.tsx`, `voice.js`, `jobFromRow`, `api-customer.js`, `business-metrics.js`, `CommandCenterPage.tsx`, `adminPost`, `next-visit.test.js`, `BusinessSections.tsx`, `phoenixYmd`, `JobFocus.tsx`, `customer-charge.js`, `monitors.js`, `createBusinessOps`?**
+  _High betweenness centrality (0.034) - this node is a cross-community bridge._
 - **Are the 21 inferred relationships involving `createBusinessOps()` (e.g. with `actionCenter()` and `applyNoteLinks()`) actually correct?**
   _`createBusinessOps()` has 21 INFERRED edges - model-reasoned connections that need verification._
 - **Should `JobOps.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.03369122547204739 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.03108910891089109 - nodes in this community are weakly interconnected._

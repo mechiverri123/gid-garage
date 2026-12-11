@@ -81,7 +81,10 @@ test('endpoint: info is public site wording only', async () => {
   assert.ok(body.result.services.some(s => /Oil/.test(s.name)));
   assert.match(body.result.warranty, /30-day/);
   assert.ok(body.result.not_offered.includes('Wheel alignment'));
-  assert.ok(body.result.not_offered.some(s => /Engine replacement/.test(s)));
+  const { not_offered: no, ask_owner: ask, also_offered: yes } = body.result;
+  for (const w of [/timing belt/, /caliper/, /Body work/, /Windshield/, /Engine replacement/, /head gasket/, /clutch/, /Air conditioning/, /Tire mounting/, /key/, /RVs/, /exotic/, /dealership/, /hydraulic lift/]) assert.ok(no.some(s => w.test(s)), `should be turned down: ${w}`);
+  for (const w of [/Water pump/, /Fuel pump/]) assert.ok(ask.some(s => w.test(s)) && !no.some(s => w.test(s)), `should ask the owner: ${w}`);
+  for (const w of [/Batteries/, /Stuck shifter/, /private seller/]) assert.ok(yes.some(s => w.test(s)));
   assert.match(body.result.hours, /Sunday 9:00 AM to/);
   assert.match(body.result.business, /^Get It Done Garage/);
   assert.ok(!/\bGID\b/.test(JSON.stringify(body.result)));
