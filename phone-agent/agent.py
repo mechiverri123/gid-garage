@@ -70,14 +70,14 @@ EMERGENCY_STEPS = """This is an emergency call and the mechanic already has the 
 Work through this list in order. Skip anything they already told you, and ask ONE short question per reply:
 1. Their exact location.  2. The vehicle's year, make, model, and engine size if they know it.  3. What happened.  4. Their name.
 5. Then say: "Okay, thanks for the information. We charge a $99.99 diagnostic fee. Is that something you're okay with?"
-Every reply must end with the next question until number 5 is answered. A quick "okay" or "got it" first is plenty; don't keep telling them you passed it along.
+Every reply must end with the next question until number 5 is answered. They're having a bad day, so sound like you care: before the question, react in a few kind words to what they just said ("Oh man, that's no fun."). Never sound like you're filling out a form, and don't keep telling them you passed it along.
 If they ask something, answer it briefly, then ask the next question.
 After they answer number 5:
-- Yes: say "Great, the mechanic will take it from here. Goodbye." and call end_call.
-- No: say "No problem, thanks for calling. Goodbye." and call end_call.
+- Yes: call end_call without saying anything. It tells them the mechanic will call or text, and says goodbye.
+- No: say "No problem, I understand. Call us back any time if you change your mind. Goodbye." and call end_call with no_callback true.
 In the end_call summary, say whether they accepted the $99.99 diagnostic fee."""
 GOODBYE = re.compile(r"\bgood ?bye\b|\badi[oó]s\b", re.I)
-# The AI sometimes says this and then never does it.
+CALLBACK = re.compile(r"\b(call|text|reach out)\b.*\byou\b|\ble (va a )?llamar", re.I)
 # A lone "I" or "the" is line noise or his own echo, never an answer.
 NOISE = re.compile(r"\W*(i|a|the|and|so|it|uh+|um+|hm+|mm+|ah+|oh)?\W*", re.I)
 SPANISH = re.compile(r"\b(hola|necesito|ayuda|carro|coche|habla(n|s)?|espa[nñ]ol|gracias|por favor|puede[ns]?|estoy|tengo|cu[aá]nto|cuesta|quiero|buenos|buenas|aceite|frenos|mi|es|un|una|para|con|el|la|que)\b", re.I)
@@ -86,6 +86,12 @@ SAY = {
     "busy": ("Hey, quick update: the mechanic's tied up right now, but he has your info and he'll call or text you back as soon as he can.", "Le aviso: el mecánico está ocupado ahorita, pero ya tiene sus datos y le va a llamar o mandar un texto en cuanto pueda."),
     "trouble": ("Sorry, we're having trouble with our phone line. I've let the mechanic know you called, and he'll get back to you. Goodbye.", "Disculpe, tenemos problemas con la línea. Ya le avisé al mecánico que llamó y se comunicará con usted. Adiós."),
     "bye": ("Alright, thanks for calling. Have a good one, goodbye!", "Muy bien, gracias por llamar. ¡Adiós!"),
+    # Every goodbye says what happens next (owner, 2026-12-11: a stranded caller got "have a good one" and couldn't tell if he'd be called).
+    "bye_booked": ("Alright, you're on the schedule, and the mechanic will text you to confirm. Thanks for calling. Goodbye!", "Listo, ya quedó apartada su cita y el mecánico le mandará un texto para confirmar. Gracias por llamar. ¡Adiós!"),
+    "bye_day": ("Alright, the mechanic has your message, and he'll call or text you as soon as he can. Thanks for calling. Goodbye!", "Muy bien, el mecánico ya tiene su mensaje y le va a llamar o mandar un texto en cuanto pueda. Gracias por llamar. ¡Adiós!"),
+    "bye_night": ("Alright, the mechanic has your message, and he'll call or text you. It's late, so that may not be until morning. Thanks for calling. Goodbye!", "Muy bien, el mecánico ya tiene su mensaje y le va a llamar o mandar un texto. Como es tarde, puede que sea hasta mañana. Gracias por llamar. ¡Adiós!"),
+    "bye_stuck_day": ("Okay, the mechanic has everything you told me, and he'll call or text you as soon as he can, so keep your phone close. I'm sorry you're dealing with this. Stay safe out there. Goodbye.", "Muy bien, el mecánico ya tiene toda la información y le va a llamar o mandar un texto en cuanto pueda, así que tenga su teléfono a la mano. Siento mucho lo que está pasando. Cuídese mucho. Adiós."),
+    "bye_stuck_night": ("Okay, the mechanic has everything you told me, and he'll call or text you as soon as he sees it. It's late, so that may not be until morning. Keep your phone close. I'm sorry you're dealing with this. Stay safe out there. Goodbye.", "Muy bien, el mecánico ya tiene toda la información y le va a llamar o mandar un texto en cuanto la vea. Como es tarde, puede que sea hasta mañana. Tenga su teléfono a la mano. Siento mucho lo que está pasando. Cuídese mucho. Adiós."),
     "told_day": ("Okay, I've reached out to the mechanic, so look out for a call or text shortly. Anything else I can help with?", "Listo, ya le avisé al mecánico. Esté atento, le va a llamar o mandar un texto pronto. ¿Le ayudo con algo más?"),
     "told_night": ("Okay, I've messaged the mechanic. It's late, so you may not hear back until morning. Anything else I can help with?", "Listo, ya le mandé mensaje al mecánico. Como es tarde, puede que le responda hasta mañana. ¿Le ayudo con algo más?"),
     "again": ("Sorry, I missed that. Say that one more time?", "Perdón, no le entendí. ¿Me lo repite?"),
@@ -96,6 +102,7 @@ SAY = {
     "still": ("Still waiting to hear back, hang tight.", "Sigo esperando su respuesta, un momento."),
     "limit": ("I've got to wrap up here, but the mechanic will call you back. Goodbye.", "Tengo que terminar la llamada, pero el mecánico le llamará. Adiós."),
 }
+# The AI sometimes says this and then never does it.
 PROMISE = re.compile(r"\b(reach|get|contact|message|check with) the mechanic\b|\bif the mechanic is available\b", re.I)
 # Weaker promises: alert him quietly if it wasn't done. Asking for a VIN or engine size later isn't one.
 PASS_ON = re.compile(r"\b(let|have|get|make sure) the mechanic\b.*\b(know|reach|call|contact|text|knows)\b", re.I)
@@ -191,7 +198,7 @@ SALES CALLS: say you'll let the mechanic know they're asking for him and he can 
 
 SPANISH: if the caller speaks Spanish, every reply for the rest of the call is in natural, polite Mexican Spanish (use "usted"). Never switch back to English unless they do. Everything you pass to a tool stays in English.
 
-ENDING: only when they say they're done or say bye. Turning down one job isn't the end: ask if there's anything else. When they're done, say a short, friendly goodbye that includes the word "goodbye" (or "adiós"), and call end_call with the outcome (booked, quote_requested, price_shopper, spam, other), their name if you have it, and a two-sentence summary in English for the mechanic: who, vehicle, problem, and what they want.
+ENDING: only when they say they're done or say bye. Turning down one job isn't the end: ask if there's anything else. When they're done, say a short, warm goodbye that tells them what happens next if anything does (the mechanic will call or text them) and includes the word "goodbye" (or "adiós"), and call end_call with the outcome (booked, quote_requested, price_shopper, spam, other), their name if you have it, and a two-sentence summary in English for the mechanic: who, vehicle, problem, and what they want.
 If an automated system is reading out a verification code, say nothing and do not call end_call: it hangs up by itself, and the mechanic gets the code automatically.
 """
 
@@ -412,6 +419,14 @@ class Receptionist(Agent):
     def line(self, key: str) -> str:
         return SAY[key][1 if self.spanish else 0]
 
+    def closing(self, no_callback: bool = False) -> str:
+        """The goodbye, always with what happens next."""
+        if self.held:
+            return self.line("bye_booked")
+        if no_callback or not self.alerted:
+            return self.line("bye")
+        return self.line(("bye_stuck_" if self.alerted_emergency else "bye_") + ("day" if awake(datetime.now(ARIZONA)) else "night"))
+
     def note_language(self, said: str) -> None:
         """Two or more Spanish words: switch to a voice that speaks it."""
         if not self.spanish and len({m.group(0).lower() for m in SPANISH.finditer(said)}) >= 2:
@@ -458,8 +473,9 @@ class Receptionist(Agent):
         elif day:
             told = "I've reached out to the mechanic. Look out for a call or text shortly."
         else:
-            told = "I've messaged the mechanic. It's late, so they may not be available until morning."
+            told = "I've messaged the mechanic. It's late, so he may not be available until morning."
         if emergency:
+            told = "Oh no, I'm sorry you're stuck. " + told
             then = "Then ask for their exact location.\n" + EMERGENCY_STEPS
         elif self.caller:
             then = "Then just ask if there's anything else, and say goodbye if not. Don't ask for more details."
@@ -514,8 +530,8 @@ class Receptionist(Agent):
         return {"next": "He hasn't answered yet, he may be driving. Say you'll have the mechanic reach out to them."}
 
     @function_tool
-    async def end_call(self, context: RunContext, outcome: str, summary: str, caller_name: str = "") -> Any:
-        """Hang up after saying goodbye, and leave the mechanic a summary."""
+    async def end_call(self, context: RunContext, outcome: str, summary: str, caller_name: str = "", no_callback: bool = False) -> Any:
+        """Hang up after saying goodbye, and leave the mechanic a summary. no_callback: true only if they turned down the fee or don't want the mechanic to reach out."""
         if is_code_call(heard(context.session)):
             return {"ended": False, "next": "Say nothing. The robot is still reading the code and hangs up by itself."}
         if self.held:
@@ -524,9 +540,10 @@ class Receptionist(Agent):
             outcome = "other"
         self.report = {"outcome": outcome, "summary": summary, "name": caller_name}
         await context.wait_for_playout()
-        if not GOODBYE.search(self.last_said):  # never hang up without saying bye
+        # Never hang up without a goodbye, and never on someone stranded without saying he'll call.
+        if not GOODBYE.search(self.last_said) or (self.alerted_emergency and not no_callback and not CALLBACK.search(self.last_said)):
             try:
-                await asyncio.wait_for(context.session.say(self.line("bye"), allow_interruptions=False).wait_for_playout(), 8)
+                await asyncio.wait_for(context.session.say(self.closing(no_callback), allow_interruptions=False).wait_for_playout(), 20)
             except Exception as exc:
                 print(f"GID_PHONE goodbye failed: {type(exc).__name__}")
         await self.hang_up()
@@ -636,7 +653,7 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
 
     async def finish() -> None:
         await asyncio.sleep(3)  # end_call normally gets there first, with a summary
-        if not agent.ended and session.agent_state == "listening" and session.user_state != "speaking":
+        if not agent.ended and not agent.report and session.agent_state == "listening" and session.user_state != "speaking":
             print("GID_PHONE said goodbye without hanging up; hanging up now")
             await agent.hang_up()
 
