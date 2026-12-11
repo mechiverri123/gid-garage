@@ -77,6 +77,9 @@ GOODBYE = re.compile(r"\bgood ?bye\b|\badi[oó]s\b", re.I)
 SPANISH = re.compile(r"\b(hola|necesito|ayuda|carro|coche|habla(n|s)?|espa[nñ]ol|gracias|por favor|puede[ns]?|estoy|tengo|cu[aá]nto|cuesta|quiero|buenos|buenas|aceite|frenos|mi|es|un|una|para|con|el|la|que)\b", re.I)
 SAY = {
     "bye": ("Alright, thanks for calling. Have a good one, goodbye!", "Muy bien, gracias por llamar. ¡Adiós!"),
+    "told_day": ("Okay, I've reached out to the mechanic, so look out for a call or text shortly. Anything else I can help with?", "Listo, ya le avisé al mecánico. Esté atento, le va a llamar o mandar un texto pronto. ¿Le ayudo con algo más?"),
+    "told_night": ("Okay, I've messaged the mechanic. It's late, so you may not hear back until morning. Anything else I can help with?", "Listo, ya le mandé mensaje al mecánico. Como es tarde, puede que le responda hasta mañana. ¿Le ayudo con algo más?"),
+    "again": ("Sorry, I missed that. Say that one more time?", "Perdón, no le entendí. ¿Me lo repite?"),
     "working": ("Still working on that, one sec.", "Un momento, por favor."),
     "there": ("You still there?", "¿Sigue ahí?"),
     "lost": ("I can't hear you, so I'll let you go. Call us back any time. Goodbye.", "No le escucho, así que voy a colgar. Llámenos cuando quiera. Adiós."),
@@ -158,7 +161,7 @@ If it's held: "Alright, I've got you down for <time>. The mechanic will text you
 
 CALL reach_mechanic WITH emergency false for these, then say what its result tells you. He only finds out if you call it, so never say you'll let him know or have him reach out about these without calling it in that same reply:
 - They ask for a human, the owner or the mechanic. Do it right away and don't ask them anything.
-- They have no idea what's wrong with the vehicle. First find out what it's doing and what they're driving, and tell them about the ninety-nine ninety-nine diagnostic fee. If they're okay with it, say you'll see if the mechanic is available, then call it. Don't book it.
+- They have no idea what's wrong with the vehicle. First find out what it's doing and what they're driving, and tell them about the ninety-nine ninety-nine diagnostic fee. The moment they're okay with it, call it, without announcing it first. Don't book it.
 - They want to move or cancel an appointment. Get their name and the new time they'd like, then call it. Say the mechanic will call or text to confirm the change. Never say whether the new time is open.
 - They're unhappy about a past job. Call it right away, before asking for their name. Don't discuss it, apologize for the work or promise anything. Say you'll have the mechanic reach out about their recent service.
 - They ask why they should choose us, or want to talk it over. Say one honest line from the facts, then have the mechanic reach out.
@@ -403,7 +406,7 @@ class Receptionist(Agent):
 def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
     """Keeps a call from going quiet, relays emergency details live, and catches promises the AI didn't keep."""
     started = time.monotonic()
-    state = {"last": started, "nudges": 0}
+    state = {"last": started, "nudges": 0, "blanks": 0}
     tasks: set[asyncio.Task] = set()
 
     def spawn(coro: Any) -> None:
@@ -411,8 +414,25 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
         tasks.add(t)
         t.add_done_callback(tasks.discard)
 
+    async def answer_anyway() -> None:
+        """The AI finished thinking and said nothing. Try once more, then ask them to repeat."""
+        await asyncio.sleep(1)
+        if agent.ended or agent.transferring or session.agent_state != "listening" or session.user_state == "speaking" or is_code_call(heard(session)):
+            return
+        state["blanks"] += 1
+        print(f"GID_PHONE empty reply {state['blanks']}")
+        if state["blanks"] == 1:
+            session.generate_reply()
+        else:
+            state["blanks"] = 0
+            session.say(agent.line("again"))
+
     def touch(who: str, ev: Any) -> None:
         state["last"] = time.monotonic()
+        if who == "agent" and ev.new_state == "speaking":
+            state["blanks"] = 0
+        elif who == "agent" and ev.new_state == "listening" and ev.old_state == "thinking":
+            spawn(answer_anyway())
         print(f"GID_PHONE +{state['last'] - started:.1f}s {who} {ev.new_state}")
 
     def on_text(ev: Any) -> None:
@@ -426,8 +446,8 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
             return
         print("GID_PHONE promised the mechanic without calling the tool; doing it now")
         result = await agent.notify(session, f"Asked for the mechanic. They said: {heard(session)[-300:]}", False)
-        if not result["transferred"]:
-            session.generate_reply(instructions=result["next"], tool_choice="none")
+        if not result["transferred"]:  # fixed words: asking the AI for them once came back empty
+            session.say(agent.line("told_day" if awake(datetime.now(ARIZONA)) else "told_night"))
 
     async def pass_on() -> None:
         before = agent.alerts
@@ -448,6 +468,7 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
             spawn(agent.relay(text))
         elif getattr(ev.item, "role", "") == "assistant":
             agent.last_said = text or agent.last_said
+            print(f"GID_PHONE +{time.monotonic() - started:.1f}s said: {text[:200]}")
             if PROMISE.search(text) and not agent.alerted:
                 spawn(keep_promise(text))
             elif PASS_ON.search(text) and not JUST_DETAILS.search(text) and not agent.alerted and not GOODBYE.search(text):

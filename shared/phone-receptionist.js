@@ -31,6 +31,7 @@ export function isPhoneBookable(date, time, { today, nowHour = 24, taken = [], b
 
 // How the owner answers these himself (2026-12-10), reworded as "we".
 export const PHONE_ANSWERS = {
+  oil_change_price: 'Always give both parts together: $79.99 for full synthetic up to 5 quarts with the filter and a multi-point inspection, and $10.99 for each quart after 5. Many trucks and bigger engines take more than 5.',
   price_of_brakes_or_any_job_without_a_listed_price: "The mechanic will text or call with a quote for their exact vehicle, and he'll reach out if he has other questions. Never give a number.",
   why_the_diagnostic_fee: 'It is $99.99. We bring the knowledge and the diagnostic tools to them, and that takes time and resources. It covers stranded calls, check engine lights, and "something is wrong and I don\'t know what".',
   does_the_fee_go_toward_the_repair: 'Not decided here: the mechanic can go over that with them.',

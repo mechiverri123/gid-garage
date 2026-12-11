@@ -122,6 +122,9 @@ test('endpoint: info is public site wording only', async () => {
   for (const w of [/Batteries/, /Stuck shifter/, /private seller.*Marketplace/]) assert.ok(yes.some(s => w.test(s)));
   assert.match(body.result.hours, /Sunday 9:00 AM to/);
   assert.match(body.result.business, /^Get It Done Garage/);
+  // The oil price he says out loud must match the website's.
+  const oil = body.result.services.find(s => /Oil/.test(s.name)).pricing.join(' ');
+  for (const p of ['79.99', '10.99']) assert.ok(oil.includes(p) && body.result.answers.oil_change_price.includes(p), p);
   assert.match(body.result.answers.outside_30_miles, /\$3 for each mile over 30/);
   assert.ok(!/\bGID\b/.test(JSON.stringify(body.result)));
 });
