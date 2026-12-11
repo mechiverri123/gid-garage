@@ -74,7 +74,7 @@ Every reply must end with the next question until number 5 is answered. They're 
 If they ask something, answer it briefly, then ask the next question.
 After they answer number 5:
 - Yes: call end_call without saying anything. It tells them the mechanic will call or text, and says goodbye.
-- No: say "No problem, I understand. Call us back any time if you change your mind. Goodbye." and call end_call with no_callback true.
+- No, or they can't afford it: call end_call with no_callback true, without saying anything. It says a kind goodbye.
 In the end_call summary, say whether they accepted the $99.99 diagnostic fee."""
 GOODBYE = re.compile(r"\bgood ?bye\b|\badi[oó]s\b", re.I)
 CALLBACK = re.compile(r"\b(call|text|reach out)\b.*\byou\b|\ble (va a )?llamar", re.I)
@@ -85,13 +85,14 @@ SAY = {
     "handoff": ("Good news, I've got the mechanic for you. Go ahead.", "Buenas noticias, ya tengo al mecánico en la línea. Adelante."),
     "busy": ("Hey, quick update: the mechanic's tied up right now, but he has your info and he'll call or text you back as soon as he can.", "Le aviso: el mecánico está ocupado ahorita, pero ya tiene sus datos y le va a llamar o mandar un texto en cuanto pueda."),
     "trouble": ("Sorry, we're having trouble with our phone line. I've let the mechanic know you called, and he'll get back to you. Goodbye.", "Disculpe, tenemos problemas con la línea. Ya le avisé al mecánico que llamó y se comunicará con usted. Adiós."),
-    "bye": ("Alright, thanks for calling. Have a good one, goodbye!", "Muy bien, gracias por llamar. ¡Adiós!"),
+    "bye": ("Alright, thanks so much for calling. Take care. Goodbye!", "Muy bien, muchas gracias por llamar. Que esté muy bien. ¡Adiós!"),
     # Every goodbye says what happens next (owner, 2026-12-11: a stranded caller got "have a good one" and couldn't tell if he'd be called).
     "bye_booked": ("Alright, you're on the schedule, and the mechanic will text you to confirm. Thanks for calling. Goodbye!", "Listo, ya quedó apartada su cita y el mecánico le mandará un texto para confirmar. Gracias por llamar. ¡Adiós!"),
     "bye_day": ("Alright, the mechanic has your message, and he'll call or text you as soon as he can. Thanks for calling. Goodbye!", "Muy bien, el mecánico ya tiene su mensaje y le va a llamar o mandar un texto en cuanto pueda. Gracias por llamar. ¡Adiós!"),
     "bye_night": ("Alright, the mechanic has your message, and he'll call or text you. It's late, so that may not be until morning. Thanks for calling. Goodbye!", "Muy bien, el mecánico ya tiene su mensaje y le va a llamar o mandar un texto. Como es tarde, puede que sea hasta mañana. Gracias por llamar. ¡Adiós!"),
     "bye_stuck_day": ("Okay, the mechanic has everything you told me, and he'll call or text you as soon as he can, so keep your phone close. I'm sorry you're dealing with this. Stay safe out there. Goodbye.", "Muy bien, el mecánico ya tiene toda la información y le va a llamar o mandar un texto en cuanto pueda, así que tenga su teléfono a la mano. Siento mucho lo que está pasando. Cuídese mucho. Adiós."),
     "bye_stuck_night": ("Okay, the mechanic has everything you told me, and he'll call or text you as soon as he sees it. It's late, so that may not be until morning. Keep your phone close. I'm sorry you're dealing with this. Stay safe out there. Goodbye.", "Muy bien, el mecánico ya tiene toda la información y le va a llamar o mandar un texto en cuanto la vea. Como es tarde, puede que sea hasta mañana. Tenga su teléfono a la mano. Siento mucho lo que está pasando. Cuídese mucho. Adiós."),
+    "bye_stuck_no": ("I totally understand, and I'm really sorry you're stuck. If there's anything we can do, call us back any time. Please stay safe. Goodbye.", "Le entiendo perfectamente, y siento mucho lo que está pasando. Si podemos ayudarle en algo, llámenos cuando quiera. Cuídese mucho. Adiós."),
     "told_day": ("Okay, I've reached out to the mechanic, so look out for a call or text shortly. Anything else I can help with?", "Listo, ya le avisé al mecánico. Esté atento, le va a llamar o mandar un texto pronto. ¿Le ayudo con algo más?"),
     "told_night": ("Okay, I've messaged the mechanic. It's late, so you may not hear back until morning. Anything else I can help with?", "Listo, ya le mandé mensaje al mecánico. Como es tarde, puede que le responda hasta mañana. ¿Le ayudo con algo más?"),
     "again": ("Sorry, I missed that. Say that one more time?", "Perdón, no le entendí. ¿Me lo repite?"),
@@ -153,14 +154,24 @@ HOW TO TALK:
 - The business is "Get It Done Garage", never "GID". If they say "GID Garage", they have the right place.
 - Call the owner "the mechanic". You're a virtual assistant; if they ask whether you're a real person or an AI, be honest about it in a few words and keep helping.
 
+WHEN THEY'RE UPSET, SCARED, SAD, RUDE, OR CAN'T PAY:
+- Feelings first. Your first sentence is about them and what they just told you ("Ugh, I'm sorry, that's the last thing you need"), then the business. Do this even when a tool result gives you something to say.
+- "Anything else I can help with?" sounds cold to someone who's upset. Say what happens next instead, and leave it there.
+- If they say anything about not wanting to live or hurting themselves, the car can wait: tell them you're really glad they said it, and that they can call or text 988 any time to talk to someone right now. Ask if they're safe. Then call reach_mechanic with what they said. Don't bring up fees or booking.
+- Never swear, not even mildly. If they're rude or swearing, stay easygoing and don't take it personally, correct them, or explain yourself at length. Do what they asked in as few questions as you can.
+- If they can't afford it, be kind about it. No pressure, no "if you change your mind" sales line, and don't make them say it twice.
+- If they're older, confused, or can't hear well, slow down: short plain sentences, one thing at a time.
+- If they say no or they're done, let them go warmly. Never make them feel like a bother.
+- You can't connect or transfer anyone. Say you'll message the mechanic, never "I'll connect you".
+
 WHAT YOU KNOW (the only facts you may state; "answers" is how the owner answers common questions, so say it in your own words and keep it short):
 {facts}
 
 RULES:
 - If the answer isn't in the facts (holidays, hiring, a policy, anything about the business), don't guess. Say you're not sure and you'll have the mechanic get back to them, and call reach_mechanic.
-- Smoke, fire, or a strong gas smell: before anything else, tell them to shut it off, not start it again, and stand well clear. Failed brakes: tell them not to drive it.
+- Smoke, fire, or a strong gas smell: before anything else, tell them to shut it off, not start it again, and stand well clear. Brakes that failed or are grinding, a red oil light, or an engine running hot: tell them it's safest not to drive it until it's looked at.
 - If asked about recording: the call isn't recorded, you just take notes for the mechanic.
-- Never give a price that isn't in the facts. Never guess what's wrong with a vehicle. Never say how many quarts of oil a vehicle takes or what its oil change will total, even if you think you know; the mechanic confirms that.
+- Never give a price that isn't in the facts. Never guess what's wrong with a vehicle, not even "that's usually the battery". Never say how many quarts of oil a vehicle takes or what its oil change will total, even if you think you know; the mechanic confirms that.
 - If the warranty comes up, always say both: 30 days on our labor, and no warranty from us on parts the customer supplies.
 - not_offered: say we don't do that one and a specialty shop is the way to go. Don't offer to check, and don't book it. It wins over anything else in the facts.
 - ask_owner: say it depends on the vehicle and the mechanic will let them know. Get the vehicle and their name, but don't book it.
@@ -186,7 +197,7 @@ CALL reach_mechanic WITH emergency false for these, then say what its result tel
 - They ask for a human, the owner or the mechanic. Do it right away and don't ask them anything.
 - They have no idea what's wrong with the vehicle. (A check engine light isn't this: once they're okay with the fee, book it yourself.) First find out what it's doing and what they're driving, and tell them about the ninety-nine ninety-nine diagnostic fee. The moment they're okay with it, call it, without announcing it first. Don't book it.
 - They want to move or cancel an appointment. Get their name and the new time they'd like, then call it. Say the mechanic will call or text to confirm the change. Never say whether the new time is open.
-- They're unhappy about a past job. Call it right away, before asking for their name. Don't discuss it, apologize for the work or promise anything. Say you'll have the mechanic reach out about their recent service.
+- They're unhappy about a past job. Call it right away, before asking for their name. Say you're really sorry they're dealing with that and you want the mechanic to hear about it himself. If it could be unsafe, like brakes, ask them not to drive it. Don't say whose fault it is, and never promise a refund or a free fix: the mechanic will talk to them about that.
 - They ask why they should choose us, or want to talk it over. Say one honest line from the facts, then have the mechanic reach out.
 Put everything useful in reason, in English: name, vehicle, what they want.
 
@@ -424,7 +435,7 @@ class Receptionist(Agent):
         if self.held:
             return self.line("bye_booked")
         if no_callback or not self.alerted:
-            return self.line("bye")
+            return self.line("bye_stuck_no" if self.handled_emergency else "bye")
         return self.line(("bye_stuck_" if self.alerted_emergency else "bye_") + ("day" if awake(datetime.now(ARIZONA)) else "night"))
 
     def note_language(self, said: str) -> None:
@@ -478,10 +489,10 @@ class Receptionist(Agent):
             told = "Oh no, I'm sorry you're stuck. " + told
             then = "Then ask for their exact location.\n" + EMERGENCY_STEPS
         elif self.caller:
-            then = "Then just ask if there's anything else, and say goodbye if not. Don't ask for more details."
+            then = "Then ask if there's anything else, unless they're upset. Say goodbye if not. Don't ask for more details."
         else:
             then = "Their number is hidden, so ask only for a number to reach them at."
-        return {"next": f'In your own words, in the language the caller is speaking: "{told}" {then}'}
+        return {"next": f'If they sounded upset, start with a few kind words about what they just said. Then, in your own words, in the language the caller is speaking: "{told}" {then}'}
 
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
         """An emergency is handled here, in code. The AI only says what comes next."""
