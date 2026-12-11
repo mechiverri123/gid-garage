@@ -94,7 +94,6 @@ export const PHONE_ASK_OWNER = [
   'Water pump (depends on the vehicle; if it is leaking, treat it as a leak)',
   'Fuel pump or fuel tank removal (some fuel pumps can be reached from the top without dropping the tank)',
   'Transmission problems that may not need the transmission opened',
-  'Headlight and other light bulbs',
   'Any other repair not listed under services or not_offered',
 ];
 // A plain yes, with the limits that go with it.
@@ -105,6 +104,7 @@ export const PHONE_ALSO_OFFERED = [
   // Owner, 2026-12-11: yes to all of these; he texts the price himself.
   'Wheel bearings, alternators, starters, thermostats, serpentine belts, spark plugs and ignition coils',
   'Transmission fluid changes',
+  'Headlights and other light bulbs',
   'Coolant exchange (drain and refill). A full coolant flush has to be done in a shop, so offer the exchange instead',
   'Power windows that stopped working: yes, we diagnose it first',
   'Radiator replacement, once the leak is confirmed (a leaking radiator is a leak)',
