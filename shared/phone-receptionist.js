@@ -34,8 +34,8 @@ export const PHONE_ANSWERS = {
   oil_change_price: 'Always give both parts together: $79.99 for full synthetic up to 5 quarts with the filter and a multi-point inspection, and $10.99 for each quart after 5. Many trucks and bigger engines take more than 5.',
   price_of_brakes_or_any_job_without_a_listed_price: "The mechanic will text or call with a quote for their exact vehicle, and he'll reach out if he has other questions. Never give a number.",
   why_the_diagnostic_fee: 'It is $99.99. We bring the knowledge and the diagnostic tools to them, and that takes time and resources. It covers stranded calls, check engine lights, and "something is wrong and I don\'t know what".',
-  // Owner, 2026-12-11. Wins over the website's "leaks: free estimate" line.
-  leaks: "Any leak (coolant, radiator, oil, or any other fluid) starts with the $99.99 diagnostic, even if they're sure which part it is. We like to confirm exactly where it's leaking from first, so we don't replace the wrong part. Then they get a price for the repair before any work starts. Not a free estimate.",
+  // Owner, 2026-12-11. Wins over the website's "leaks: free estimate" line. Kept soft on purpose: a speech about fees makes people hang up.
+  leaks: "Usually with any leak like that, we like to get a diagnosis first. I'll let the mechanic know and he can reach out with more details. (Only if they ask what it costs: the diagnostic is $99.99.)",
   does_the_fee_go_toward_the_repair: 'No. The $99.99 covers coming out and finding the problem; the repair is quoted separately, and they see that price before any work starts.',
   another_shop_is_cheaper: "Totally fair to compare. With a regular shop you still have to get the car there, wait around, and cover any extra fees they add once it's on the lift. Our price covers bringing everything to your driveway, quality parts, and a 30-day workmanship warranty.",
   how_to_pay: 'Cash or card. Most people just tap to pay on the mechanic\'s terminal when the job is done, or we can send a payment link.',
@@ -79,6 +79,7 @@ export const PHONE_NOT_OFFERED = [
   'Engine replacement, engine swap, engine rebuild, head gaskets or any internal engine repair',
   'Transmission repair, swap or rebuild, and clutches (anything that opens the transmission)',
   'Air conditioning',
+  'Catalytic converters and exhaust',
   'Wheel alignment',
   'Tire mounting and balancing',
   'Immobilizer, key and theft-lock programming',
@@ -90,11 +91,10 @@ export const PHONE_NOT_OFFERED = [
 ];
 // Depends on the vehicle: take details, the mechanic decides. Never a yes or a no.
 export const PHONE_ASK_OWNER = [
-  'Water pump (depends on the vehicle; if it is leaking, it is a leak, so it starts with the diagnostic)',
+  'Water pump (depends on the vehicle; if it is leaking, treat it as a leak)',
   'Fuel pump or fuel tank removal (some fuel pumps can be reached from the top without dropping the tank)',
   'Transmission problems that may not need the transmission opened',
-  // Not decided by the owner yet (2026-12-11): move each one to its list once he says.
-  'Wheel bearings, alternators, starters, thermostats, serpentine belts, catalytic converters and exhaust, power windows, light bulbs, transmission fluid changes, coolant flushes',
+  'Headlight and other light bulbs',
   'Any other repair not listed under services or not_offered',
 ];
 // A plain yes, with the limits that go with it.
@@ -102,6 +102,12 @@ export const PHONE_ALSO_OFFERED = [
   'Brake pads and rotors',
   'Batteries and no-starts',
   'Stuck shifter',
+  // Owner, 2026-12-11: yes to all of these; he texts the price himself.
+  'Wheel bearings, alternators, starters, thermostats, serpentine belts, spark plugs and ignition coils',
+  'Transmission fluid changes',
+  'Coolant exchange (drain and refill). A full coolant flush has to be done in a shop, so offer the exchange instead',
+  'Power windows that stopped working: yes, we diagnose it first',
+  'Radiator replacement, once the leak is confirmed (a leaking radiator is a leak)',
   'Pre-purchase inspections on ordinary cars and light trucks bought from a private seller (Facebook Marketplace, OfferUp, Craigslist and the like), not a dealership',
 ];
 // Said out loud, the business is "Get It Done Garage".

@@ -256,9 +256,10 @@ test('Telegram buttons from any other chat are ignored', async () => {
   assert.equal(db.tables.bookings[0].job_status, 'BOOKED');
 });
 
-test('every leak starts with the $99.99 diagnostic (owner, 2026-12-11)', async () => {
+test('leaks: diagnosis first, said softly, price only if asked (owner, 2026-12-11)', async () => {
   const { receptionistInfo } = await import('../functions/_lib/receptionist.js');
-  const { leaks } = receptionistInfo().answers;
-  assert.match(leaks, /coolant.*\$99\.99 diagnostic/);
-  assert.match(leaks, /wrong part/);
+  const info = receptionistInfo();
+  assert.match(info.answers.leaks, /diagnosis first.*Only if they ask.*\$99\.99/);
+  assert.ok(info.not_offered.some(x => /Catalytic/.test(x)));
+  assert.ok(info.also_offered.some(x => /alternators, starters/.test(x)));
 });
