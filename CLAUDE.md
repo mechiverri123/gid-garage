@@ -84,7 +84,7 @@ Treat all business data, customer data, schedules, payments, outbound messages, 
 - **Its only access:** `POST /hooks/receptionist` (`functions/_lib/receptionist.js`), authenticated by `RECEPTIONIST_SECRET` and never the Jarvis secret. The actions are `info` (public site wording and the owner's phone answers), `openings`, `hold`, `urgent`, `eta` and `call_summary`. **Never give it job, customer or money tools.** The agent refuses any participant that isn't a phone (SIP) call.
 - **Holds:** a held slot is a real BOOKED job with `garage_notes = HOLD_NOTE`, so the website calendar sees the slot as taken.
   - The lead is `source: phone`, `campaign: ai_receptionist`. The proactive website-booking alert doesn't pick it up.
-  - Limits: one hold per call, and 2 per caller phone per 24 h.
+  - Limits: one hold per call, and 2 per caller phone per 24 h (declined ones don't count). When a hold fails, the owner gets the request on Telegram and the caller is told he'll text; Josh never invents a reason or a time (`hold_appointment` returns the exact next step, and live openings are loaded into the prompt at pickup).
   - The owner gets a Telegram message with Confirm / Decline (`rcpt:ok|no:<id>`, handled in `jarvis-telegram.js`).
   - Confirm keeps the job and marks the lead booked. Decline runs `cancelJobPlan` and marks the lead lost.
   - Either way the owner gets a text to paste in Google Voice. Both buttons act only while the hold note is still on the job.
@@ -94,6 +94,9 @@ Treat all business data, customer data, schedules, payments, outbound messages, 
   - **Same-day, phone only:** `isPhoneBookable` allows today when the call is before noon, with 2 h notice and done by about 5 PM. The website stays next-day. Offers keep 2 h clear around booked jobs.
   - **Reschedules, past-job complaints, "no idea what's wrong":** never handled on the call; they alert the owner, who calls or texts.
   - **"Where's the mechanic?"** (`check_arrival`): asks on Telegram and polls `eta` for 30 s. `parseEta` accepts only a plain arrival time, so nothing else the owner types can reach a caller. It reads `jarvis_text_messages`; the Telegram bridge is untouched.
+  - **Mobile fee (owner, 2026-12-11):** $25 on every visit, already inside the $79.99 and $99.99 (his invoices split them that way); $3/mile past 30 miles is extra. The $99.99 does not go toward the repair.
+  - **"not available"** texted to Jarvis within 3 minutes of an alert: Josh tells the caller he's tied up and will get back to them (`parseBusy`, strict like `parseEta`).
+  - **Outage or no credit:** `trouble()` messages the owner, says so if the voice still works, and hangs up.
   - **Spanish:** he switches language and voice; everything sent to the owner is in English.
   - **Model:** Gemini 3.5 Flash. Gemma said "I'll let the mechanic know" without doing it; `PASS_ON` in `watch()` catches that too.
 - **Never silent (owner, 2026-12-10):** a test caller got dead air after "one moment". The AI had announced the mechanic and never called the tool, so `on_user_turn_completed` handles emergencies in code (`EMERGENCY` words → `notify`), and `watch()` catches a promise made without the tool, relays each emergency answer to Telegram live, asks "Are you still there?" once after 12 s of quiet and then hangs up, and hangs up by itself after a goodbye. Emergency calls follow the owner's script (`EMERGENCY_STEPS`: location, vehicle, what happened, name, OK with the $99.99 diagnostic fee, then goodbye); `brain()` switches to a backup model after a 4 s stall, and speech in/out have fallbacks. `GID_PHONE +Ns` log lines give the timing of each call.

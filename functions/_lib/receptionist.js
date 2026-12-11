@@ -21,7 +21,7 @@ import { SERVICE_PAGES, AREAS, HOW_IT_WORKS, PHONE } from '../../shared/site-pag
 import { WARRANTY_SUMMARY } from '../../shared/warranty-policy.js';
 import {
   CALL_OUTCOMES, MAX_HOLDS_PER_PHONE_PER_DAY, callSummaryText, digits, holdAlert, holdBookingRow, holdLeadRow,
-  PHONE_ALSO_OFFERED, PHONE_ANSWERS, PHONE_ASK_OWNER, PHONE_NOT_OFFERED, isPhoneSlot, parseEta, phoneOpenings, spokenName, spokenSlot, urgentCallText, urgentFollowupText, validateHold,
+  PHONE_ALSO_OFFERED, PHONE_ANSWERS, PHONE_ASK_OWNER, PHONE_NOT_OFFERED, isPhoneSlot, parseBusy, parseEta, phoneOpenings, spokenName, spokenSlot, urgentCallText, urgentFollowupText, validateHold,
 } from '../../shared/phone-receptionist.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -85,7 +85,8 @@ export async function handleReceptionist({ request, env }) {
         const from = /^\d{4}-\d{2}-\d{2}$/.test(String(a.from || '')) ? a.from : null;
         const start = from && from > today ? from : today;
         const [taken, blackout] = await Promise.all([takenByDate(start, addDays(start, 14)), blackoutDates()]);
-        return json({ ok: true, result: phoneOpenings({ today, nowHour: phoenixHour(), service: a.service, takenByDate: taken, blackout, from }) });
+        return json({ ok: true, result: phoneOpenings({ today, nowHour: phoenixHour(), service: a.service, takenByDate: taken, blackout, from,
+          ...(from ? { perDay: 24, limit: 24 } : {}) }) }); // they asked about a day: give all of it
       }
 
       case 'hold': {
@@ -97,8 +98,8 @@ export async function handleReceptionist({ request, env }) {
         const h = v.hold;
 
         const since = new Date(Date.now() - 24 * 3600000).toISOString();
-        const recent = await get(`leads?select=phone&source=eq.phone&campaign=eq.ai_receptionist&created_at=gte.${since}`);
-        if (recent.filter(l => digits(l.phone) === h.phone).length >= MAX_HOLDS_PER_PHONE_PER_DAY) {
+        const recent = await get(`leads?select=phone,status&source=eq.phone&campaign=eq.ai_receptionist&created_at=gte.${since}`);
+        if (recent.filter(l => l.status !== 'lost' && digits(l.phone) === h.phone).length >= MAX_HOLDS_PER_PHONE_PER_DAY) {
           return json({ ok: true, result: { held: false, reason: 'limit_reached' } });
         }
 
@@ -119,7 +120,7 @@ export async function handleReceptionist({ request, env }) {
         const since = new Date(a.since || NaN);
         if (Number.isNaN(since.getTime()) || Date.now() - since.getTime() > 5 * 60000) return json({ ok: true, result: { eta: null } });
         const rows = await get(`jarvis_text_messages?select=content&role=eq.user&chat_id=eq.${encodeURIComponent(env.TELEGRAM_OWNER_CHAT_ID || '')}&created_at=gte.${since.toISOString()}&order=created_at.desc&limit=5`);
-        return json({ ok: true, result: { eta: rows.map(r => parseEta(r.content)).find(Boolean) || null } });
+        return json({ ok: true, result: { eta: rows.map(r => parseEta(r.content)).find(Boolean) || null, busy: rows.some(r => parseBusy(r.content)) } });
       }
 
       case 'urgent':

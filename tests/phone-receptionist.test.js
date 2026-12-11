@@ -2,7 +2,7 @@
 // Telegram Confirm/Decline buttons. Supabase and Telegram are faked.
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { phoneOpenings, validateHold, parseEta, isPhoneBookable, parseReceptionistCallback, HOLD_NOTE, spokenSlot } from '../shared/phone-receptionist.js';
+import { phoneOpenings, validateHold, parseBusy, parseEta, isPhoneBookable, parseReceptionistCallback, HOLD_NOTE, spokenSlot } from '../shared/phone-receptionist.js';
 import { handleReceptionist } from '../functions/_lib/receptionist.js';
 import { onRequestPost as telegramHook } from '../functions/jarvis-telegram.js';
 import { fakeSupabase, fakeFetch } from './fake-supabase.js';
@@ -84,6 +84,29 @@ test('ETA replies: only a plain arrival time is ever read to a caller', () => {
   assert.equal(parseEta('half an hour'), 'about 30 minutes away');
   assert.equal(parseEta('outside'), 'just about there');
   for (const t of ['remind me in 20 minutes to call Jake', 'John owes me 300', "what's my revenue", '4805551234', '20 minutes late because Sam is annoying', '']) assert.equal(parseEta(t), null, t);
+});
+
+test('"not available": only a plain reply counts', () => {
+  for (const t of ['not available', 'Not available right now', "I'm busy", 'tied up', 'can’t talk']) assert.ok(parseBusy(t), t);
+  for (const t of ['is Tuesday not available', 'busy day tomorrow?', 'available', 'the part is not available', '']) assert.ok(!parseBusy(t), t);
+});
+
+test('endpoint: a declined hold does not use up the caller\'s limit, two live ones do', async () => {
+  const lead = status => ({ phone: '9285550142', source: 'phone', campaign: 'ai_receptionist', status, created_at: new Date().toISOString() });
+  const ask = async leads => {
+    wire(fakeSupabase({ leads, bookings: [], blackout_dates: [] }));
+    const open = (await call('openings', {})).body.result[0];
+    return (await call('hold', { name: 'Dave', phone: '9285550142', address: '1 Main St', service: 'oil', date: open.date, time: open.time })).body.result;
+  };
+  assert.equal((await ask([lead('lost'), lead('new')])).held, true); // and no vehicle given is fine
+  assert.equal((await ask([lead('new'), lead('booked')])).reason, 'limit_reached');
+});
+
+test('endpoint: asking about a day returns every open time that day', async () => {
+  wire(fakeSupabase({ bookings: [], blackout_dates: [] }));
+  const first = (await call('openings', {})).body.result;
+  const day = first[first.length - 1].date;
+  assert.ok((await call('openings', { from: day })).body.result.filter(o => o.date === day).length > 5);
 });
 
 test('endpoint: eta reads only the owner\'s recent reply', async () => {

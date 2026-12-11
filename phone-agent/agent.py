@@ -76,6 +76,8 @@ GOODBYE = re.compile(r"\bgood ?bye\b|\badi[oó]s\b", re.I)
 # The AI sometimes says this and then never does it.
 SPANISH = re.compile(r"\b(hola|necesito|ayuda|carro|coche|habla(n|s)?|espa[nñ]ol|gracias|por favor|puede[ns]?|estoy|tengo|cu[aá]nto|cuesta|quiero|buenos|buenas|aceite|frenos|mi|es|un|una|para|con|el|la|que)\b", re.I)
 SAY = {
+    "busy": ("Hey, quick update: the mechanic's tied up right now, but he has your info and he'll call or text you back as soon as he can.", "Le aviso: el mecánico está ocupado ahorita, pero ya tiene sus datos y le va a llamar o mandar un texto en cuanto pueda."),
+    "trouble": ("Sorry, we're having trouble with our phone line. I've let the mechanic know you called, and he'll get back to you. Goodbye.", "Disculpe, tenemos problemas con la línea. Ya le avisé al mecánico que llamó y se comunicará con usted. Adiós."),
     "bye": ("Alright, thanks for calling. Have a good one, goodbye!", "Muy bien, gracias por llamar. ¡Adiós!"),
     "told_day": ("Okay, I've reached out to the mechanic, so look out for a call or text shortly. Anything else I can help with?", "Listo, ya le avisé al mecánico. Esté atento, le va a llamar o mandar un texto pronto. ¿Le ayudo con algo más?"),
     "told_night": ("Okay, I've messaged the mechanic. It's late, so you may not hear back until morning. Anything else I can help with?", "Listo, ya le mandé mensaje al mecánico. Como es tarde, puede que le responda hasta mañana. ¿Le ayudo con algo más?"),
@@ -114,9 +116,10 @@ async def backend(action: str, args: dict[str, Any] | None = None) -> Any:
     return data["result"]
 
 
-def instructions(info: dict[str, Any] | None, caller: str) -> str:
+def instructions(info: dict[str, Any] | None, caller: str, openings: list[dict[str, str]] | None = None) -> str:
     today = datetime.now(ARIZONA).strftime("%A, %B %d, %Y").replace(" 0", " ")
     clock = datetime.now(ARIZONA).strftime("%I:%M %p").lstrip("0")
+    soonest = "; ".join(o["spoken"] for o in openings or []) or "(not loaded: call find_openings)"
     facts = json.dumps(info, indent=1, ensure_ascii=False) if info else "(business facts unavailable right now: take a message instead of answering detailed questions)"
     return f"""You are Josh, the virtual assistant who answers the phone for Get It Done Garage, a mobile mechanic. Today is {today} in Arizona, and it's {clock}.
 The caller's number is {caller or "unknown"}. You already greeted them.
@@ -155,9 +158,12 @@ BOOKING. Get these naturally, in whatever order they come up, one at a time:
 - year, make, model and engine size. If they don't know the engine or anything else, that's fine: say the mechanic will reach out for the rest, maybe a VIN or license plate.
 - where the vehicle will be, and their name. {"You already have their number, so don't ask for it; use another only if they offer one" if caller else "Their number is hidden, so ask for a callback number"}.
 - For a check engine light or any diagnostic, mention the ninety-nine ninety-nine diagnostic fee and make sure they're okay with it before you book.
-Then call find_openings with the service, and offer two times, soonest first. If they want a certain day, pass from_date. Wait for them to choose: never call hold_appointment until they've said which time they want. Then say the time exactly as the tool gives it back.
+THE SOONEST REAL OPENINGS, checked as this call came in: {soonest}.
+Those and the times find_openings returns are the only times that exist. Any other day or time must come from find_openings first; never make one up. If a day isn't in the results, we don't have it.
+Call find_openings with the service, and offer two times, soonest first. If they want a certain day, pass from_date. Wait for them to choose: never call hold_appointment until they've said which time they want. Then say the time exactly as the tool gives it back.
 Service is one of: oil, brakes, diag, suspension, audio, full (inspection), other.
-If it's held: "Alright, I've got you down for <time>. The mechanic will text you to confirm." Never say it's confirmed. If the time is gone, offer another. If it fails, say the mechanic will reach out to set a time. One appointment per call.
+If it's held: "Alright, I've got you down for <time>. The mechanic will text you to confirm." Never say it's confirmed. If it isn't held, do exactly what the result says. Never make up a reason, like a time just filling up.
+If the day they want has no openings, say we don't have that day and give the next one we do. With from_date you get every open time that day, so if they ask for a time that's on the list, take it. One appointment per call.
 
 CALL reach_mechanic WITH emergency false for these, then say what its result tells you. He only finds out if you call it, so never say you'll let him know or have him reach out about these without calling it in that same reply:
 - They ask for a human, the owner or the mechanic. Do it right away and don't ask them anything.
@@ -196,8 +202,8 @@ def is_code_call(said: str) -> bool:
 
 
 class Receptionist(Agent):
-    def __init__(self, ctx: JobContext, caller_identity: str, caller: str, info: dict[str, Any] | None) -> None:
-        super().__init__(instructions=instructions(info, caller))
+    def __init__(self, ctx: JobContext, caller_identity: str, caller: str, info: dict[str, Any] | None, openings: list[dict[str, str]] | None = None) -> None:
+        super().__init__(instructions=instructions(info, caller, openings))
         self.ctx = ctx
         self.caller_identity = caller_identity
         self.caller = caller
@@ -214,8 +220,11 @@ class Receptionist(Agent):
         self.handled_emergency = False
         self.alert_lock = asyncio.Lock()
         self.alert_text = ""
+        self.listening: asyncio.Task | None = None
         self.last_said = ""
         self.relayed = 0
+        self.told_busy = False
+        self.broken = False
 
     async def alert(self, reason: str, emergency: bool) -> bool:
         """Telegram the mechanic. Up to 3 different messages a call, plus one if it turns into an emergency."""
@@ -227,9 +236,28 @@ class Receptionist(Agent):
                         self.alerts += 1
                         self.alerted_emergency = self.alerted_emergency or emergency
                         self.alert_text = reason
+                        if not self.listening:
+                            self.listening = asyncio.create_task(self.listen_for_busy())
                 except Exception as exc:
                     print(f"GID_PHONE urgent alert failed: {exc}")
             return self.alerted
+
+    async def listen_for_busy(self) -> None:
+        """For 3 minutes after an alert: if the mechanic replies "not available", tell the caller."""
+        since, end = datetime.now(timezone.utc).isoformat(), time.monotonic() + 180
+        while time.monotonic() < end and not self.ended:
+            await asyncio.sleep(3)
+            try:
+                if not (await backend("eta", {"since": since})).get("busy"):
+                    continue
+                while self.session.agent_state != "listening" or self.session.user_state == "speaking":
+                    await asyncio.sleep(0.5)
+                if not self.ended and not self.told_busy:
+                    self.told_busy = True
+                    self.session.say(self.line("busy"))
+                return
+            except Exception as exc:
+                print(f"GID_PHONE reply check failed: {type(exc).__name__}")
 
     @function_tool
     async def find_openings(self, context: RunContext, service: str, from_date: str = "") -> Any:
@@ -241,8 +269,8 @@ class Receptionist(Agent):
 
     @function_tool
     async def hold_appointment(
-        self, context: RunContext, name: str, callback_phone: str, vehicle: str, address: str,
-        problem: str, service: str, date: str, time: str,
+        self, context: RunContext, name: str, address: str, service: str, date: str, time: str,
+        vehicle: str = "", problem: str = "", callback_phone: str = "",
     ) -> Any:
         """Hold one open slot for the caller until the mechanic confirms. date is YYYY-MM-DD and time exactly as find_openings gave it (e.g. "2:30 PM")."""
         if self.held:
@@ -253,10 +281,20 @@ class Receptionist(Agent):
                 "problem": problem, "service": service, "date": date, "time": time,
             })
         except Exception as exc:
-            return {"held": False, "reason": f"error: {exc}"}
+            print(f"GID_PHONE hold failed: {exc}")
+            result = {"held": False, "reason": "error"}
+        print(f"GID_PHONE hold {date} {time}: {result.get('reason') or 'held'}")
         if result.get("held"):
             self.held = result
-        return result
+            return result
+        if result.get("reason") == "slot_unavailable":
+            return {"held": False, "reason": "That time isn't open.", "open_times": await self.find_openings(context, service, date)}
+        if str(result.get("reason", "")).startswith(("Missing", "Need", "Pick")):
+            return {**result, "next": "Ask the caller for just that, then try again."}
+        # Can't book it here (limit reached, or an error): the mechanic gets the request instead.
+        told = await self.alert(f"Wants an appointment I couldn't put on the calendar: {name}, {date} {time}, {vehicle} {service}, {address}. {problem}", False)
+        return {"held": False, "next": "Don't try another time, and never say the time is taken or blame the system. "
+                + (f"Say you've sent their request for that time to the mechanic, and he'll text them to confirm it." if told else "Say the mechanic will reach out to set the time.")}
 
     def line(self, key: str) -> str:
         return SAY[key][1 if self.spanish else 0]
@@ -365,8 +403,12 @@ class Receptionist(Agent):
             self.alerted = True
             for i in range(15):
                 await asyncio.sleep(2)
-                if eta := (await backend("eta", {"since": since})).get("eta"):
-                    return {"next": f"Tell them: the mechanic says he's {eta}."}
+                reply = await backend("eta", {"since": since})
+                if reply.get("eta"):
+                    return {"next": f"Tell them: the mechanic says he's {reply['eta']}."}
+                if reply.get("busy"):
+                    self.told_busy = True
+                    return {"next": "Tell them he's tied up right now, but he'll call or text them as soon as he can."}
                 if i == 7:
                     context.session.say(self.line("still"))
         except Exception as exc:
@@ -393,6 +435,20 @@ class Receptionist(Agent):
                 print(f"GID_PHONE goodbye failed: {type(exc).__name__}")
         await self.hang_up()
         raise StopResponse()  # the call is over; say nothing more
+
+    async def trouble(self, what: str) -> None:
+        """The AI or the voice is down (out of credit, an outage). Never leave the caller in silence: tell the mechanic, say so if we still can, hang up."""
+        if self.broken or self.ended:
+            return
+        self.broken = True
+        print(f"GID_PHONE broken: {what}")
+        await self.alert("The AI phone line broke during this call, so nobody helped them. Please call or text them back.", False)
+        self.report = self.report or {"outcome": "other", "summary": f"The AI phone line broke ({what}). They said: {heard(self.session)[-600:] or 'nothing yet'}"}
+        try:
+            await asyncio.wait_for(self.session.say(self.line("trouble"), allow_interruptions=False).wait_for_playout(), 9)
+        except Exception as exc:
+            print(f"GID_PHONE could not say it: {type(exc).__name__}")
+        await self.hang_up()
 
     async def hang_up(self) -> None:
         if self.ended:
@@ -465,6 +521,7 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
     def on_item(ev: Any) -> None:
         text = getattr(ev.item, "text_content", None) or ""
         if getattr(ev.item, "role", "") == "user":
+            print(f"GID_PHONE +{time.monotonic() - started:.1f}s heard: {text[:200]}")
             spawn(agent.relay(text))
         elif getattr(ev.item, "role", "") == "assistant":
             agent.last_said = text or agent.last_said
@@ -480,6 +537,12 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
     session.on("user_state_changed", lambda ev: touch("caller", ev))
     session.on("user_input_transcribed", on_text)
     session.on("conversation_item_added", on_item)
+
+    def on_error(ev: Any) -> None:
+        if not getattr(ev.error, "recoverable", False):  # the backups already failed too
+            spawn(agent.trouble(str(getattr(ev.error, "type", "error"))))
+
+    session.on("error", on_error)
 
     async def loop() -> None:
         while True:
@@ -523,13 +586,15 @@ async def receptionist(ctx: JobContext) -> None:
 
     caller = participant.attributes.get("sip.phoneNumber", "")
     started = time.monotonic()
-    try:
-        info = await backend("info")
-    except Exception as exc:
-        print(f"GID_PHONE info unavailable: {exc}")
+    info, openings = await asyncio.gather(backend("info"), backend("openings"), return_exceptions=True)
+    if isinstance(info, BaseException):
+        print(f"GID_PHONE info unavailable: {info}")
         info = None
+    if isinstance(openings, BaseException):
+        print(f"GID_PHONE openings unavailable: {openings}")
+        openings = None
 
-    agent = Receptionist(ctx, participant.identity, caller, info)
+    agent = Receptionist(ctx, participant.identity, caller, info, openings)
     tts_args = {"model": TTS_MODEL, "language": "en", "fallback": TTS_BACKUP}
     if TTS_VOICE:
         tts_args["voice"] = TTS_VOICE

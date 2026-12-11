@@ -34,13 +34,15 @@ export const PHONE_ANSWERS = {
   oil_change_price: 'Always give both parts together: $79.99 for full synthetic up to 5 quarts with the filter and a multi-point inspection, and $10.99 for each quart after 5. Many trucks and bigger engines take more than 5.',
   price_of_brakes_or_any_job_without_a_listed_price: "The mechanic will text or call with a quote for their exact vehicle, and he'll reach out if he has other questions. Never give a number.",
   why_the_diagnostic_fee: 'It is $99.99. We bring the knowledge and the diagnostic tools to them, and that takes time and resources. It covers stranded calls, check engine lights, and "something is wrong and I don\'t know what".',
-  does_the_fee_go_toward_the_repair: 'Not decided here: the mechanic can go over that with them.',
+  does_the_fee_go_toward_the_repair: 'No. The $99.99 covers coming out and finding the problem; the repair is quoted separately, and they see that price before any work starts.',
   another_shop_is_cheaper: "Totally fair to compare. With a regular shop you still have to get the car there, wait around, and cover any extra fees they add once it's on the lift. Our price covers bringing everything to your driveway, quality parts, and a 30-day workmanship warranty.",
   how_to_pay: 'Cash or card. Most people just tap to pay on the mechanic\'s terminal when the job is done, or we can send a payment link.',
   how_long: 'Depends on the vehicle. Oil change: about an hour. Brake pads only: about an hour and a half. Pads and rotors: two to four hours.',
   where_we_can_work: 'Driveways, apartments, parking lots and street parking are all okay. They don\'t have to be there as long as we can get to the keys. If a spot looks unsafe, we tell them before starting.',
   own_parts: 'Yes, they can supply their own parts. Please make sure they are the right ones for the vehicle: if they aren\'t, there is an extra mobile charge for a parts run, plus the cost of the parts. We don\'t warranty parts the customer supplies.',
-  outside_30_miles: 'We can usually still come. Past 30 miles it is $3 for each mile over 30, on top of a $25 mobile service fee. Don\'t work out a total.',
+  // His invoices split these prices, e.g. $25 mobile fee + $74.99 = the $99.99 diagnostic, and the website says the fee is included.
+  mobile_fee: 'There is a standard $25 mobile service fee on every visit. It is already included in the $79.99 oil change and the $99.99 diagnostic, so never add it to those. Repair quotes include it too.',
+  outside_30_miles: 'We can usually still come. Past 30 miles there is an extra $3 for each mile over 30, on top of the normal price. Don\'t work out a total.',
   same_day: 'Only if find_openings lists a time for today. Otherwise say we don\'t have anything left today and offer the next openings.',
   experience: 'Fully licensed and insured, with 8 years of experience.',
 };
@@ -55,6 +57,10 @@ export function parseEta(text) {
   const m = t.match(/^(?:tell (?:them|him|her) )?(?:i'?ll be there in |be there in |i'?m |i am |about |like |around |maybe |in )*(\d{1,3})\s*(?:m|mins?|minutes?)?(?: (?:out|away))?[.!]?$/);
   return m && Number(m[1]) >= 1 && Number(m[1]) <= 180 ? `about ${Number(m[1])} minutes away` : null;
 }
+
+// The owner telling a caller he can't talk: "not available". Strict, like parseEta.
+export const parseBusy = text => /^(sorry,? )?(i'?m |i am )?(not available|unavailable|busy|tied up|on a job|can'?t talk|not free)( right now| rn| at the moment)?[.!]?$/
+  .test(String(text ?? '').trim().toLowerCase().replace(/[’]/g, "'"));
 
 // The owner's own service list (2026-12-10). Turned down on the call:
 export const PHONE_NOT_OFFERED = [
@@ -209,7 +215,7 @@ export const urgentCallText = ({ phone, reason, emergency = true }) => [
   emergency ? '🚨 URGENT: a caller needs you now' : '🙋 A caller wants to talk to you',
   `Call back: ${fmtPhone(phone)}`,
   clean(reason, 600) || '(no details yet)',
-  'They may still be on the phone with the AI. A summary follows when the call ends.',
+  'They may still be on the phone with the AI. Reply "not available" and it will tell them you\'ll get back to them. A summary follows when the call ends.',
 ].join('\n');
 
 // Each answer during an emergency, sent as it's said.
