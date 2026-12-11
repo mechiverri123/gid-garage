@@ -88,6 +88,8 @@ Treat all business data, customer data, schedules, payments, outbound messages, 
   - The owner gets a Telegram message with Confirm / Decline (`rcpt:ok|no:<id>`, handled in `jarvis-telegram.js`).
   - Confirm keeps the job and marks the lead booked. Decline runs `cancelJobPlan` and marks the lead lost.
   - Either way the owner gets a text to paste in Google Voice. Both buttons act only while the hold note is still on the job.
+- **Phone-only rules (owner, 2026-12-10):** it says "Get It Done Garage", never "GID" (`spokenName`); it offers and holds nothing before 9 AM (`PHONE_EARLIEST_HOUR`; the website keeps its 5 AM weekend slots); engine replacement/swap/rebuild is turned down (`PHONE_NOT_OFFERED`), not "I'll ask the mechanic".
+- **Hosting (owner, 2026-12-10):** he won't pay LiveKit's $50/month plan, and the free plan's one agent slot is taken by `gid-jarvis`. The agent is self-hosted: `.venv/Scripts/python agent.py start` in `phone-agent/` (keys in the git-ignored `.env`), on his PC for testing only. Test number: +1 928-547-4080 (free plan: about 50 minutes a month).
 - **Rules and tests:** `shared/phone-receptionist.js`, `tests/phone-receptionist.test.js`.
 
 # 0.44 WARRANTY AND SIGNED TERMS (permanent, 2026-11-06)

@@ -20,24 +20,24 @@ import { SERVICE_CATALOG } from '../../shared/seo/services.js';
 import { WARRANTY_FAQ } from '../../shared/warranty-policy.js';
 import {
   CALL_OUTCOMES, MAX_HOLDS_PER_PHONE_PER_DAY, callSummaryText, digits, holdAlert, holdBookingRow, holdLeadRow,
-  phoneOpenings, spokenSlot, validateHold,
+  PHONE_NOT_OFFERED, isPhoneSlot, phoneOpenings, spokenName, spokenSlot, validateHold,
 } from '../../shared/phone-receptionist.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 export function receptionistInfo() {
-  const range = s => `${s[0]} to ${s[s.length - 1]}`;
-  return {
+  const range = all => { const s = all.filter(isPhoneSlot); return `${s[0]} to ${s[s.length - 1]}`; };
+  return JSON.parse(spokenName(JSON.stringify({
     business: 'GID Garage, a mobile mechanic in Flagstaff, Arizona. We come to the customer: home, work or wherever the vehicle is parked.',
     phone: PHONE,
     hours: `Appointments Monday to Friday ${range(WEEKDAY_SLOTS)}, Saturday and Sunday ${range(WEEKEND_SLOTS)}. Bookings start tomorrow; no same-day appointments.`,
     services: SERVICE_PAGES.map(p => ({ name: p.label, about: p.description.replace(/\s*Call [\d-]+\.?$/, ''), pricing: (p.pricing || []).map(x => `${x.label}: ${x.detail}`) })),
-    not_offered: SERVICE_CATALOG.filter(s => s.offered === false).map(s => s.label),
+    not_offered: [...SERVICE_CATALOG.filter(s => s.offered === false).map(s => s.label), ...PHONE_NOT_OFFERED],
     ask_owner: SERVICE_CATALOG.filter(s => s.offered === 'unknown').map(s => s.label),
     area: `Within about 30 miles of Flagstaff: ${AREAS.map(a => a.name).join(', ')}.`,
     how_it_works: HOW_IT_WORKS.map(h => `${h.title}: ${h.text}`),
     warranty: WARRANTY_FAQ,
-  };
+  })));
 }
 
 export async function handleReceptionist({ request, env }) {

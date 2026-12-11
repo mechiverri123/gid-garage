@@ -54,6 +54,15 @@ test('hold validation: needs name, 10-digit phone, address and a bookable slot',
   assert.match(validateHold({ ...good, address: '' }, ctx).error, /address/);
 });
 
+test('phone never offers or holds a slot before 9 AM, weekends included', () => {
+  const ctx = { today: '2026-12-10' }; // Thursday; Dec 12 is a Saturday
+  const sat = phoneOpenings({ ...ctx, from: '2026-12-12', days: 1 });
+  assert.equal(sat[0].time, '9:00 AM');
+  const early = { name: 'Sam', phone: '9285550100', address: '1 Main St', date: '2026-12-12', service: 'oil' };
+  assert.equal(validateHold({ ...early, time: '5:00 AM' }, ctx).error, 'slot_unavailable');
+  assert.ok(validateHold({ ...early, time: '9:00 AM' }, ctx).hold);
+});
+
 test('callback data: only our exact format parses', () => {
   assert.deepEqual(parseReceptionistCallback('rcpt:ok:GID-123'), { decision: 'ok', bookingId: 'GID-123' });
   assert.equal(parseReceptionistCallback('rcpt:ok:GID-1;drop'), null);
@@ -72,6 +81,10 @@ test('endpoint: info is public site wording only', async () => {
   assert.ok(body.result.services.some(s => /Oil/.test(s.name)));
   assert.match(body.result.warranty, /30-day/);
   assert.ok(body.result.not_offered.includes('Wheel alignment'));
+  assert.ok(body.result.not_offered.some(s => /Engine replacement/.test(s)));
+  assert.match(body.result.hours, /Sunday 9:00 AM to/);
+  assert.match(body.result.business, /^Get It Done Garage/);
+  assert.ok(!/\bGID\b/.test(JSON.stringify(body.result)));
 });
 
 test('endpoint: hold books the slot, logs a phone lead, sends Telegram buttons; limit per caller', async () => {

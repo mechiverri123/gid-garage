@@ -144,9 +144,9 @@
     "semantic_hash": ""
   },
   "functions/jarvis-telegram.js": {
-    "mtime": 1790587666.2938943,
-    "seen": 1790588110.9326813,
-    "ast_hash": "852d6f647ed275bf37102673d5577880",
+    "mtime": 1796956225.567559,
+    "seen": 1796957181.2802012,
+    "ast_hash": "66baa7782471688d0d9bd572589c52e7",
     "semantic_hash": ""
   },
   "functions/lead-capture.js": {
@@ -510,9 +510,9 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1796861828.6719756,
-    "seen": 1796861832.4563167,
-    "ast_hash": "6dbd488d5c8eb36c11ed07197de92d5c",
+    "mtime": 1796957151.2136211,
+    "seen": 1796957181.3037083,
+    "ast_hash": "d612be4dce02cb1cc68b2d32f0ad51f8",
     "semantic_hash": ""
   },
   "CODEBASE.md": {
@@ -2649,6 +2649,48 @@
     "mtime": 1795586768.1967762,
     "seen": 1796689197.3168228,
     "ast_hash": "3dc5474cb667d79ec4a28fa2f80e7f28",
+    "semantic_hash": ""
+  },
+  "functions/_lib/receptionist.js": {
+    "mtime": 1796957151.2126205,
+    "seen": 1796957181.2772012,
+    "ast_hash": "4217a9aa69404ab4a97ca9cfa40ff082",
+    "semantic_hash": ""
+  },
+  "functions/hooks/receptionist.js": {
+    "mtime": 1796956225.567559,
+    "seen": 1796957181.2802012,
+    "ast_hash": "10cbd995ff03f3ba3a684e8e1f263866",
+    "semantic_hash": ""
+  },
+  "phone-agent/agent.py": {
+    "mtime": 1796957151.2126205,
+    "seen": 1796957181.2812037,
+    "ast_hash": "1a6d76da684ff571d8df52dc3e18e03b",
+    "semantic_hash": ""
+  },
+  "shared/phone-receptionist.js": {
+    "mtime": 1796957151.2126205,
+    "seen": 1796957181.284201,
+    "ast_hash": "3883ffd2fefbe9a5eba18b4f8077478e",
+    "semantic_hash": ""
+  },
+  "tests/phone-receptionist.test.js": {
+    "mtime": 1796957151.2126205,
+    "seen": 1796957181.2967083,
+    "ast_hash": "89f98e282256041f02223c4e7a62b8cf",
+    "semantic_hash": ""
+  },
+  "phone-agent/README.md": {
+    "mtime": 1796956225.5694096,
+    "seen": 1796957181.3052108,
+    "ast_hash": "aa365d7e84b3fe5fdf99f5375494668e",
+    "semantic_hash": ""
+  },
+  "phone-agent/requirements.txt": {
+    "mtime": 1796956730.227868,
+    "seen": 1796957181.3052108,
+    "ast_hash": "5ff4c42bf9f834bb58e867cd7c48e118",
     "semantic_hash": ""
   },
   "package-lock.json": {

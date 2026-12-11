@@ -63,13 +63,14 @@ async def backend(action: str, args: dict[str, Any] | None = None) -> Any:
 def instructions(info: dict[str, Any] | None, caller: str) -> str:
     today = datetime.now(ARIZONA).strftime("%A, %B %d, %Y").replace(" 0", " ")
     facts = json.dumps(info, indent=1) if info else "(business facts unavailable right now: take a message instead of answering detailed questions)"
-    return f"""You are the receptionist answering the phone for GID Garage. Today is {today} in Arizona.
+    return f"""You are the receptionist answering the phone for Get It Done Garage. Today is {today} in Arizona.
 The caller's number is {caller or "unknown"}.
 
 HOW TO SOUND:
 - Friendly, calm, local, and brief. One or two short sentences at a time; this is a phone call.
 - No markdown, lists, URLs or emoji. Say times like "Tuesday, December 16 at 2:30 PM".
-- You are an AI assistant for GID Garage. If asked whether you are a real person, say so honestly.
+- Always say the name as "Get It Done Garage", never "GID". If a caller says "GID Garage", they have the right place.
+- You are an AI assistant for Get It Done Garage. If asked whether you are a real person, say so honestly.
 
 WHAT YOU KNOW (the only facts you may state):
 {facts}
@@ -77,7 +78,7 @@ WHAT YOU KNOW (the only facts you may state):
 RULES:
 - Never quote a price that is not in the facts above. For anything else say the mechanic gives a clear estimate before any work starts.
 - Never diagnose a problem or promise what a repair needs or costs.
-- If they ask for a service in not_offered, say we refer that out to a specialty shop. For ask_owner services, say you'll have the mechanic confirm and take their details.
+- If they ask for a service in not_offered, say plainly that we don't do that one and a specialty shop is the right place. Never say you'll check with the mechanic about it, and don't book it. For ask_owner services, say you'll have the mechanic confirm and take their details.
 - Outside the service area: say it's likely outside the area, take their details, and the mechanic will let them know.
 - Never share anything about other customers, the schedule beyond open times, or the business itself beyond the facts.
 
@@ -220,7 +221,7 @@ async def receptionist(ctx: JobContext) -> None:
 
     await session.start(room=ctx.room, agent=agent, room_options=room_io.RoomOptions(participant_identity=participant.identity))
     asyncio.create_task(hard_limit())
-    await session.generate_reply(instructions="Greet the caller: 'Thanks for calling GID Garage, this is the automated assistant. How can I help?'")
+    await session.generate_reply(instructions="Greet the caller: 'Thanks for calling Get It Done Garage, this is the automated assistant. How can I help?'")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@
 // Slots come from shared/booking-slots.js, the same rules as the website form.
 // Tests: tests/phone-receptionist.test.js
 
-import { addDays, isBookableSlot, slotsForDate } from './booking-slots.js';
+import { addDays, isBookableSlot, slotHour, slotsForDate } from './booking-slots.js';
 
 // Canonical bookings.service values (see the admin service picker).
 export const PHONE_SERVICES = ['oil', 'brakes', 'diag', 'suspension', 'audio', 'full', 'other'];
@@ -12,6 +12,15 @@ export const SERVICE_ICON = { oil: '🛢️', brakes: '🛑', diag: '🔍', susp
 
 // A caller can hold at most this many slots a day, so a prank call can't fill the calendar.
 export const MAX_HOLDS_PER_PHONE_PER_DAY = 2;
+
+// Phone-only rules (owner, 2026-12-10); the website form keeps its own hours.
+// It offered a 5 AM Saturday: calls only get slots from 9 AM on.
+export const PHONE_EARLIEST_HOUR = 9;
+export const isPhoneSlot = t => slotHour(t) >= PHONE_EARLIEST_HOUR;
+// Turned down on the call instead of "I'll ask the mechanic".
+export const PHONE_NOT_OFFERED = ['Engine replacement, engine swap or engine rebuild'];
+// Said out loud, the business is "Get It Done Garage".
+export const spokenName = s => String(s).replace(/\bGID\b( Garage)?/g, 'Get It Done Garage');
 
 export const digits = s => String(s ?? '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
 
@@ -23,7 +32,7 @@ export function phoneOpenings({ today, takenByDate = {}, blackout = [], from = n
   for (let i = 0; i < days && out.length < limit; i++) {
     const date = addDays(start, i);
     const taken = takenByDate[date] || [];
-    const open = slotsForDate(date).filter(t => isBookableSlot(date, t, { today, taken, blackout }));
+    const open = slotsForDate(date).filter(t => isPhoneSlot(t) && isBookableSlot(date, t, { today, taken, blackout }));
     // Spread: first opening of the day and one later in the day.
     const picks = open.length <= perDay ? open : [open[0], open[Math.floor(open.length / 2)]].slice(0, perDay);
     for (const time of picks) if (out.length < limit) out.push({ date, time, spoken: spokenSlot(date, time) });
@@ -51,7 +60,7 @@ export function validateHold(input, { today, taken = [], blackout = [] }) {
   if (!name) return { error: 'Missing the caller name.' };
   if (phone.length !== 10) return { error: 'Need a 10-digit callback number.' };
   if (!clean(input?.address)) return { error: 'Missing the service address.' };
-  if (!isBookableSlot(date, time, { today, taken, blackout })) return { error: 'slot_unavailable' };
+  if (!isPhoneSlot(time) || !isBookableSlot(date, time, { today, taken, blackout })) return { error: 'slot_unavailable' };
   const [fname, ...rest] = name.split(' ');
   return {
     hold: {
