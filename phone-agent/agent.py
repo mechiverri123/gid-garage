@@ -55,7 +55,7 @@ TTS_BACKUP = {"model": "cartesia/sonic-3.6", "voice": "a167e0f3-df7e-4d52-a9c3-f
 SPANISH_VOICE = os.getenv("RECEPTIONIST_SPANISH_VOICE", "javier")
 QUIET_SECONDS = 12  # nobody talking, waiting on the caller
 WORKING_SECONDS = 6  # the caller is waiting on us
-TTS_VOICE = os.getenv("RECEPTIONIST_TTS_VOICE", "mars")  # a deeper American male voice
+TTS_VOICE = os.getenv("RECEPTIONIST_TTS_VOICE", "neptune")  # a deeper American male voice
 GREETING = "Hey, this is Josh with Get It Done Garage, I'm the virtual assistant here. How can I help you?"
 MAX_CALL_SECONDS = int(os.getenv("RECEPTIONIST_MAX_CALL_SECONDS", "600"))
 
