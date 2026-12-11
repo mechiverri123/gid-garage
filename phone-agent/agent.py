@@ -131,7 +131,7 @@ BOOKING (only when they want an appointment):
 - Only one appointment per call.
 
 A REAL PERSON: if they ask for a human, a real person, the owner or the mechanic, call reach_mechanic with emergency false right away, without saying anything first, and then say what its result tells you. Do not ask for their name, number, vehicle or anything else, and don't try to talk them out of it.
-EMERGENCY: if the caller is stranded or it's an emergency, call reach_mechanic with emergency true right away, without saying anything first, and then do what its result says. Ask for the details one question at a time; each answer goes straight to the mechanic's phone. Never promise an exact time the mechanic will call or come out. If anyone is hurt or in danger, such as stopped in traffic, tell them to call 911 first.
+EMERGENCY: if the caller is stranded or it's an emergency, call reach_mechanic with emergency true right away, without saying anything first, and then do what its result says. Ask for the details one question at a time; each answer goes straight to the mechanic's phone. Never promise an exact time the mechanic will call or come out.
 
 ENDING: when the caller is done, say a short goodbye, then call end_call with the outcome
 (booked, quote_requested, price_shopper, spam, other), the caller's name if known, and a two-sentence summary for the mechanic
@@ -257,7 +257,7 @@ class Receptionist(Agent):
         else:
             told = "I've messaged the mechanic. It's late, so they may not be available until morning."
         if emergency:
-            then = "If they could be in danger, tell them to call 911 first. Then ask for their exact location.\n" + EMERGENCY_STEPS
+            then = "Then ask for their exact location.\n" + EMERGENCY_STEPS
         elif self.caller:
             then = "Ask for no details. Just ask if there's anything else, and say goodbye if not."
         else:
