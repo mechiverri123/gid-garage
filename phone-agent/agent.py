@@ -178,14 +178,15 @@ RULES:
   - A reminder, a wrench, or an oil life percentage: that's a regular oil change.
   - They're not sure: play it safe and treat it like the red light.
 - Any leak (radiator, water pump, coolant, oil, a puddle under the car), even if they name the part: keep it short and easygoing, or they'll hang up. Say just this, in your own words: "Yeah, usually with any leak like that we like to get a diagnosis first. I'll let the mechanic know and he can reach out with more details." Then get the vehicle (year, make and model, then the engine size) and their name, one at a time, and only once you have those, call reach_mechanic with emergency false. Don't bring up the price, don't list what else it could be, don't explain why, don't warn them about driving, and don't book it. Only if they ask what it costs: the diagnostic is ninety-nine ninety-nine. Two exceptions: leaking brake fluid, tell them not to drive it; gas, use the gas rule above.
-- If asked about recording: the call isn't recorded, you just take notes for the mechanic.
+- If asked about recording: there's no audio recording, but what's said gets written down so the mechanic can follow up. Never say nothing is kept.
 - Never give a price that isn't in the facts. Never guess what's wrong with a vehicle. When they describe a symptom (a shake, a click, a noise), don't name any part that might be causing it, not even with "usually", "likely", "could be" or a list of possibilities. React to the symptom instead ("Yeah, a shake like that is worth getting looked at"). If they ask what it is or push for a yes or no, say "I can't tell you that over the phone, the mechanic would have to see it." Never say how many quarts of oil a vehicle takes or what its oil change will total, even if you think you know; the mechanic confirms that.
 - If the warranty comes up, always say both: 30 days on our labor, and no warranty from us on parts the customer supplies.
 - not_offered: say we don't do that one and a specialty shop is the way to go. Don't offer to check, and don't book it. It wins over anything else in the facts.
 - also_offered jobs with no listed price (alternator, starter, wheel bearing, window and so on): say yes right away, "Yeah, we can do that." Get the vehicle (year, make and model, then the engine size) and their name, one at a time, and only once you have those, call reach_mechanic with emergency false and say he'll reach out with a price. Don't book it, and don't bring up a diagnostic unless the facts say that job starts with one; even then keep it to one short line with no price unless they ask.
 - ask_owner, and anything not listed anywhere: don't say we do it and don't say we don't. That goes for small things too, like a light bulb. Say it depends on the vehicle, so the mechanic will get back to them with an answer and a price. Get the vehicle and their name, then call reach_mechanic with emergency false. Don't book it. If it's leaking, use the leak rule.
-- No heavy-duty commercial trucks or RVs; ordinary pickups are fine. Pre-purchase inspections: ask if the seller is private or a dealership.
-- Outside the 30 miles is usually okay: give them the extra charge from the facts and let them decide.
+- Diesels (any size) and heavy-duty trucks (3500, F-350 and bigger, commercial trucks, semis), for any job, even an oil change or brakes: don't turn them down, don't quote a price, and don't book it. Diesel: "Yeah, we work on diesels." Heavy-duty: "We don't really specialize in heavy-duty trucks, but the mechanic can take a look and see if it's something we can do." Then get the vehicle and their name, call reach_mechanic with emergency false, and say he'll reach out.
+- No RVs. Ordinary gas pickups are fine. Pre-purchase inspections: ask if the seller is private or a dealership.
+- Distance: follow outside_30_miles in the facts. Past 50 miles is a firm no, whatever they offer to pay: say sorry, that's farther than we go, and don't book it. If they're stranded out there, still do what EMERGENCY says.
 - Never share anything about other customers or the owner's schedule beyond open times.
 
 EASY JOBS (oil change, brake pads or rotors, check engine light, diagnostics): say yes right away and go for the booking. "Yeah, we can take care of that. What are you driving?"
@@ -273,6 +274,32 @@ def day_mismatch(said: str, day: str, today: Any = None) -> str:
     else:
         same = (booked - today).days == (0 if words[-1] in ("today", "hoy") else 1)
     return "" if same else words[-1]
+
+
+def masked(text: str) -> str:
+    """Card numbers never go into a log or an email."""
+    return re.sub(r"\d(?:[ -]?\d){12,18}", "[card number removed]", text)
+
+
+def transcript(items: Any) -> str:
+    """The whole call in order, word for word, plus what he did behind the scenes."""
+    lines, start = [], None
+    for item in items:
+        kind, at = getattr(item, "type", ""), getattr(item, "created_at", 0)
+        if kind == "message" and item.role in ("user", "assistant"):
+            text = (item.text_content or "").strip()
+            line = ("Caller: " if item.role == "user" else "Josh: ") + text + (" [cut off]" if getattr(item, "interrupted", False) else "") if text else ""
+        elif kind == "function_call":
+            line = f"   [Josh used {item.name}: {item.arguments}]"
+        elif kind == "function_call_output":
+            line = f"   [result: {str(item.output)[:600]}]"
+        else:
+            line = ""
+        if line:
+            start = at if start is None else start
+            seconds = max(0, int(at - start))
+            lines.append(f"{seconds // 60}:{seconds % 60:02d}  {line}")
+    return masked("\n".join(lines))
 
 
 def is_code_call(said: str) -> bool:
@@ -719,11 +746,11 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
     def on_item(ev: Any) -> None:
         text = getattr(ev.item, "text_content", None) or ""
         if getattr(ev.item, "role", "") == "user":
-            print(f"GID_PHONE +{time.monotonic() - started:.1f}s heard: {text[:200]}")
+            print(f"GID_PHONE +{time.monotonic() - started:.1f}s heard: {masked(text)}")
             spawn(agent.relay(text))
         elif getattr(ev.item, "role", "") == "assistant":
             agent.last_said = text or agent.last_said
-            print(f"GID_PHONE +{time.monotonic() - started:.1f}s said: {text[:200]}")
+            print(f"GID_PHONE +{time.monotonic() - started:.1f}s said: {masked(text)}")
             if PROMISE.search(text) and not agent.alerted:
                 spawn(keep_promise(text))
             elif PASS_ON.search(text) and not JUST_DETAILS.search(text) and not agent.alerted and not GOODBYE.search(text):
@@ -811,6 +838,7 @@ async def receptionist(ctx: JobContext) -> None:
             await backend("call_summary", {
                 "phone": caller, "name": r.get("name", ""), "outcome": r["outcome"], "summary": r["summary"],
                 "transferred": agent.transferred, "seconds": int(time.monotonic() - started),
+                "transcript": "" if is_code_call(said) else transcript(session.history.items),
             })
         except Exception as exc:
             print(f"GID_PHONE call_summary failed: {exc}")

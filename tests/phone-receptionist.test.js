@@ -2,7 +2,7 @@
 // Telegram Confirm/Decline buttons. Supabase and Telegram are faked.
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { phoneOpenings, validateHold, parseBusy, parseJoin, parseEta, isPhoneBookable, parseReceptionistCallback, HOLD_NOTE, spokenSlot } from '../shared/phone-receptionist.js';
+import { callLogEmail, phoneOpenings, validateHold, parseBusy, parseJoin, parseEta, isPhoneBookable, parseReceptionistCallback, HOLD_NOTE, spokenSlot } from '../shared/phone-receptionist.js';
 import { handleReceptionist } from '../functions/_lib/receptionist.js';
 import { onRequestPost as telegramHook } from '../functions/jarvis-telegram.js';
 import { fakeSupabase, fakeFetch } from './fake-supabase.js';
@@ -163,6 +163,8 @@ test('endpoint: info is public site wording only', async () => {
   const oil = body.result.services.find(s => /Oil/.test(s.name)).pricing.join(' ');
   for (const p of ['79.99', '10.99']) assert.ok(oil.includes(p) && body.result.answers.oil_change_price.includes(p), p);
   assert.match(body.result.answers.outside_30_miles, /\$3 for each mile over 30/);
+  assert.match(body.result.answers.outside_30_miles, /More than 50 miles is a hard no/);
+  assert.ok(body.result.ask_owner.some(x => /diesel/.test(x)) && !body.result.not_offered.some(x => /truck/i.test(x) && /heavy-duty/i.test(x)));
   assert.ok(!/\bGID\b/.test(JSON.stringify(body.result)));
 });
 
@@ -209,6 +211,14 @@ test('endpoint: call summary goes to the calls log and Telegram', async () => {
   assert.equal(db.tables.calls[0].outcome, 'quote_requested');
   assert.equal(db.tables.calls[0].phone, '9285550100');
   assert.match(sent[0].text, /Call from Sam \(928-555-0100\) · 2 min/);
+});
+
+test('call log email: whole transcript, escaped, Arizona time, to the owner', () => {
+  const m = callLogEmail({ phone: '+19285550100', name: 'Sam', outcome: 'quote_requested', summary: 'Brakes', seconds: 95, transcript: '0:00  Josh: Hi\n0:03  Caller: <b>brakes</b>' }, new Date('2026-12-12T01:05:00Z'));
+  assert.equal(m.to[0].email, 'info@gidgarage.com');
+  assert.match(m.subject, /^Josh call: Sam - quote requested - Fri, Dec 11.*6:05/);
+  assert.match(m.htmlContent, /length 1:35/);
+  assert.match(m.htmlContent, /Caller: &lt;b&gt;brakes&lt;\/b&gt;/);
 });
 
 function button(data, chatId = 4242) {

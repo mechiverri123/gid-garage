@@ -44,7 +44,8 @@ export const PHONE_ANSWERS = {
   own_parts: 'Yes, they can supply their own parts. Please make sure they are the right ones for the vehicle: if they aren\'t, there is an extra mobile charge for a parts run, plus the cost of the parts. We don\'t warranty parts the customer supplies.',
   // His invoices split these prices, e.g. $25 mobile fee + $74.99 = the $99.99 diagnostic, and the website says the fee is included.
   mobile_fee: 'There is a standard $25 mobile service fee on every visit. It is already included in the $79.99 oil change and the $99.99 diagnostic, so never add it to those. Repair quotes include it too.',
-  outside_30_miles: 'We can usually still come. Past 30 miles there is an extra $3 for each mile over 30, on top of the normal price. Don\'t work out a total.',
+  // Owner, 2026-12-11: 50 miles is the hard limit.
+  outside_30_miles: "Every town listed in area is inside 30 miles, with no extra charge. Between 30 and 50 miles from Flagstaff we still come, for an extra $3 for each mile over 30, on top of the normal price; don't work out a total. More than 50 miles is a hard no: Phoenix, Prescott, Winslow, the Grand Canyon, Page, Payson, Kingman, Holbrook, Show Low. If you aren't sure how far a place is (Cottonwood, Camp Verde, Cameron), say the mechanic will check the distance and get back to them.",
   same_day: 'Only if find_openings lists a time for today. Otherwise say we don\'t have anything left today and offer the next openings.',
   experience: 'Fully licensed and insured, with 8 years of experience.',
 };
@@ -83,7 +84,7 @@ export const PHONE_NOT_OFFERED = [
   'Wheel alignment',
   'Tire mounting and balancing',
   'Immobilizer, key and theft-lock programming',
-  'Heavy-duty commercial trucks and RVs, for any service',
+  'RVs, for any service',
   'Pre-purchase inspections on exotic or classic cars, or on vehicles sold by a dealership',
   'Welding',
   'Towing (we have no tow truck and no shop to tow a vehicle to; we come to where it is parked, and a tow company is the right call if it has to be moved)',
@@ -94,6 +95,9 @@ export const PHONE_ASK_OWNER = [
   'Water pump (depends on the vehicle; if it is leaking, treat it as a leak)',
   'Fuel pump or fuel tank removal (some fuel pumps can be reached from the top without dropping the tank)',
   'Transmission problems that may not need the transmission opened',
+  // Owner, 2026-12-11
+  'Any job on a diesel: yes, we work on diesels, and the mechanic will reach out about it',
+  "Any job on a heavy-duty truck (3500, F-350 and bigger, commercial trucks, semis): we don't specialize in heavy-duty trucks, but the mechanic can take a look and see if it's something we can do",
   'Any other repair not listed under services or not_offered',
 ];
 // A plain yes, with the limits that go with it.
@@ -240,6 +244,19 @@ export const urgentFollowupText = ({ phone, reason, asked }) => [
   clean(asked, 160) ? `Asked: ${clean(asked, 160)}` : null,
   `Caller: ${clean(reason, 600)}`,
 ].filter(Boolean).join('\n');
+
+export function callLogEmail({ phone, name, outcome, summary, seconds, transcript }, now = new Date()) {
+  const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const when = now.toLocaleString('en-US', { timeZone: 'America/Phoenix', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const who = clean(name, 80) || fmtPhone(phone);
+  const length = seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : 'unknown';
+  return {
+    sender: { name: 'Josh Call Log', email: 'bookings@gidgarage.com' },
+    to: [{ email: 'info@gidgarage.com', name: 'GID Garage' }],
+    subject: `Josh call: ${who} - ${outcome.replace(/_/g, ' ')} - ${when}`,
+    htmlContent: `<div style="font-family:sans-serif;font-size:15px;line-height:1.5;color:#111"><p><b>${esc(who)}</b> · ${esc(fmtPhone(phone))}<br>${esc(when)} · length ${length} · ${esc(outcome.replace(/_/g, ' '))}</p><p>${esc(summary)}</p><hr><div style="white-space:pre-wrap">${esc(String(transcript).slice(0, 60000))}</div></div>`,
+  };
+}
 
 export function callSummaryText({ phone, name, outcome, summary, transferred, seconds }) {
   const mins = seconds ? ` · ${Math.max(1, Math.round(seconds / 60))} min` : '';

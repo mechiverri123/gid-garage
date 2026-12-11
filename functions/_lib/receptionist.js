@@ -11,18 +11,19 @@
 //   hold         { name, phone, vehicle, address, problem, service, date, time }
 //                                          -> { held: true, id, spoken } | { held: false, reason }
 //   urgent       { phone, reason, emergency?, followup?, asked? } -> { alerted: true } (Telegram to the owner during the call)
-//   call_summary { phone, name?, outcome, summary, transferred?, seconds? } -> { logged: true }
+//   call_summary { phone, name?, outcome, summary, transferred?, seconds?, transcript? } -> { logged: true }
+//                                             (transcript is emailed to info@gidgarage.com, never stored in the database)
 //   heartbeat    { checks, events }        -> his server reporting in every 2 minutes (_lib/alerts.js)
 // Rules: shared/phone-receptionist.js. Tests: tests/phone-receptionist.test.js
 
 import { safeEqual } from './access-auth.js';
-import { joshHeartbeat } from './alerts.js';
+import { alertFailure, joshHeartbeat } from './alerts.js';
 import { phoenixToday } from '../../shared/business-rules.js';
 import { addDays, phoenixHour, WEEKDAY_SLOTS, WEEKEND_SLOTS } from '../../shared/booking-slots.js';
 import { SERVICE_PAGES, AREAS, HOW_IT_WORKS, PHONE } from '../../shared/site-pages.js';
 import { WARRANTY_SUMMARY } from '../../shared/warranty-policy.js';
 import {
-  CALL_OUTCOMES, MAX_HOLDS_PER_PHONE_PER_DAY, callSummaryText, digits, holdAlert, holdBookingRow, holdLeadRow,
+  CALL_OUTCOMES, MAX_HOLDS_PER_PHONE_PER_DAY, callLogEmail, callSummaryText, digits, holdAlert, holdBookingRow, holdLeadRow,
   PHONE_ALSO_OFFERED, PHONE_ANSWERS, PHONE_ASK_OWNER, PHONE_NOT_OFFERED, isPhoneSlot, callStartedText, parseBusy, parseEta, parseJoin, phoneOpenings, spokenName, spokenSlot, urgentCallText, urgentFollowupText, validateHold,
 } from '../../shared/phone-receptionist.js';
 
@@ -143,6 +144,14 @@ export async function handleReceptionist({ request, env }) {
           duration_seconds: seconds, notes: `AI receptionist: ${String(a.summary || '').slice(0, 1500)}`,
         });
         await telegram({ text: callSummaryText({ phone: a.phone, name: a.name, outcome, summary: a.summary, transferred: a.transferred === true, seconds }) });
+        // Owner, 2026-12-11: every call word for word, to review what Josh gets wrong.
+        if (a.transcript && env.BREVO_API_KEY) {
+          const mail = await fetch('https://api.brevo.com/v3/smtp/email', {
+            method: 'POST', headers: { 'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify(callLogEmail({ ...a, outcome, seconds })),
+          }).catch(e => ({ ok: false, status: e.name, text: async () => e.message }));
+          if (!mail.ok) await alertFailure(env, { where: 'email', code: mail.status, detail: `Call log: ${await mail.text()}` });
+        }
         return json({ ok: true, result: { logged: true } });
       }
 
