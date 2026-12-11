@@ -30,6 +30,7 @@ from livekit.agents import (
     room_io,
 )
 from livekit.agents import cli
+from google.protobuf.duration_pb2 import Duration
 
 load_dotenv()
 
@@ -167,12 +168,14 @@ class Receptionist(Agent):
                 self.alerted = bool((await backend("urgent", {"phone": self.caller, "reason": reason, "emergency": emergency})).get("alerted"))
             except Exception as exc:
                 print(f"GID_PHONE urgent alert failed: {exc}")
-        if TRANSFERS_ON:
+        # Live transfer only for emergencies, in hours he'd pick up; asking for a person gets a message (owner, 2026-12-10).
+        if TRANSFERS_ON and emergency and awake(datetime.now(ARIZONA)):
             await context.wait_for_playout()
             try:
                 res = await self.ctx.api.sip.transfer_sip_participant(api.TransferSIPParticipantRequest(
                     room_name=self.ctx.room.name, participant_identity=self.caller_identity,
                     transfer_to=f"tel:{OWNER_NUMBER}", play_dialtone=True,
+                    ringing_timeout=Duration(seconds=18),  # give up before his voicemail answers, so the caller comes back to us
                 ))
                 # A failed transfer can come back without an exception.
                 self.transferred = res.status == api.SIPTransferStatus.STS_TRANSFER_SUCCESSFUL
