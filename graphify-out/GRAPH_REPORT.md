@@ -1,7 +1,7 @@
 # Graph Report - gid-garage  (2026-12-10)
 
 ## Corpus Check
-- 370 files · ~675,055 words
+- 370 files · ~675,113 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 11 file(s) not represented in the graph (top: (none) 7, .example 1, .toml 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 150,524 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6a44410f`
+- Built from commit: `c2e9d216`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -259,16 +259,16 @@
 10. `App()` - 46 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Other tables` --references--> `ownerPaySettings()`  [INFERRED]
-  JARVIS_DATA_COVERAGE_AUDIT.md → shared/business-metrics.js
-- `Rules` --references--> `verifyAccess()`  [INFERRED]
-  FLEET_PLAN.md → functions/_lib/access-auth.js
 - `Summary table` --references--> `jobRevenue()`  [INFERRED]
   JARVIS_CONSISTENCY_AUDIT.md → functions/admin-api-data.js
+- `Rules` --references--> `verifyAccess()`  [INFERRED]
+  FLEET_PLAN.md → functions/_lib/access-auth.js
+- `Other tables` --references--> `ownerPaySettings()`  [INFERRED]
+  JARVIS_DATA_COVERAGE_AUDIT.md → shared/business-metrics.js
 - `How it fits together` --references--> `isInsideServiceArea()`  [INFERRED]
   SEO_SETUP.md → shared/seo/service-area.js
-- `Summary table` --references--> `collectedRevenue()`  [INFERRED]
-  JARVIS_CONSISTENCY_AUDIT.md → shared/business-metrics.js
+- `Outside-world monitors (search engine changes, competitors, AI assistants)` --references--> `sendOutreach()`  [INFERRED]
+  SEO_SETUP.md → functions/_lib/seo/outreach.js
 
 ## Import Cycles
 - 2-file cycle: `src/JobAISummary.tsx -> src/JobOps.tsx -> src/JobAISummary.tsx`
@@ -949,7 +949,7 @@ Nodes (4): apply, headers, linked, ops
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `react` connect `SeoPanels.tsx` to `App.tsx`, `JobOps.tsx`, `Game2048.tsx`, `TechApp.tsx`, `CommandCenterPage.tsx`, `SeoPanels.tsx`, `BookingWidget.tsx`, `PaymentPanel`, `BusinessSections.tsx`, `next-visit.js`, `PromptGenerator.tsx`, `Blackjack`, `JarvisWorkspace.tsx`, `JobFocus.tsx`, `FleetApp`, `devDependencies`, `package.json`, `motion.tsx`, `FleetApp.tsx`, `VocabularySettings.tsx`, `ServicePages.tsx`, `useDirectVoice.ts`, `maplibre-gl`, `NextVisitCheck.tsx`, `next-visit.test.js`, `TodayRoute.tsx`, `JarvisPage.tsx`, `AdminSchedule.tsx`, `Trivia.tsx`, `GamesPage.tsx`, `phoenixYmd`, `AnalyticsView.tsx`, `SlotMachine.tsx`, `Snake.tsx`, `Memory.tsx`?**
-  _High betweenness centrality (0.083) - this node is a cross-community bridge._
+  _High betweenness centrality (0.078) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `onRequestPost()` (e.g. with `sbGet()` and `sbInsert()`) actually correct?**
   _`onRequestPost()` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `BUSINESS_TZ`, `PPI_TERMS`, `NEC_THRESHOLD` to the rest of the system?**
@@ -957,7 +957,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `App.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.06349206349206349 - nodes in this community are weakly interconnected._
 - **Why does `phoenixYmd` connect `jarvis-feeds.js` to `JobOps.tsx`, `voice.js`, `jobFromRow`, `api-customer.js`, `business-metrics.js`, `CommandCenterPage.tsx`, `adminPost`, `next-visit.test.js`, `BusinessSections.tsx`, `phoenixYmd`, `JobFocus.tsx`, `customer-charge.js`, `monitors.js`, `createBusinessOps`?**
-  _High betweenness centrality (0.034) - this node is a cross-community bridge._
+  _High betweenness centrality (0.028) - this node is a cross-community bridge._
 - **Are the 21 inferred relationships involving `createBusinessOps()` (e.g. with `actionCenter()` and `applyNoteLinks()`) actually correct?**
   _`createBusinessOps()` has 21 INFERRED edges - model-reasoned connections that need verification._
 - **Should `JobOps.tsx` be split into smaller, more focused modules?**
