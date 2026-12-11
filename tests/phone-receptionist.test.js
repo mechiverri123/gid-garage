@@ -79,7 +79,8 @@ test('endpoint: info is public site wording only', async () => {
   wire(fakeSupabase({}));
   const { body } = await call('info');
   assert.ok(body.result.services.some(s => /Oil/.test(s.name)));
-  assert.match(body.result.warranty, /30-day/);
+  assert.match(body.result.warranty, /30-day/i);
+  assert.match(body.result.warranty, /does not warrant customer-supplied parts/);
   assert.ok(body.result.not_offered.includes('Wheel alignment'));
   const { not_offered: no, ask_owner: ask, also_offered: yes } = body.result;
   for (const w of [/timing belt/, /caliper/, /Body work/, /Windshield/, /Engine replacement/, /head gasket/, /clutch/, /Air conditioning/, /Tire mounting/, /key/, /RVs/, /exotic/, /dealership/, /hydraulic lift/, /^Towing/]) assert.ok(no.some(s => w.test(s)), `should be turned down: ${w}`);
@@ -109,6 +110,17 @@ test('endpoint: hold books the slot, logs a phone lead, sends Telegram buttons; 
   assert.equal((await call('hold', args)).body.result.reason, 'slot_unavailable'); // same slot now taken
   await call('hold', { ...args, time: '5:30 PM' });
   assert.equal((await call('hold', { ...args, time: '6:00 PM' })).body.result.reason, 'limit_reached');
+});
+
+test('endpoint: urgent alerts the owner mid-call, and says so if Telegram refuses it', async () => {
+  const sent = wire(fakeSupabase({ jarvis_text_messages: [] }));
+  const r = await call('urgent', { phone: '+19285550100', reason: 'Stranded on I-17.' });
+  assert.equal(r.body.result.alerted, true);
+  assert.equal(sent[0].chat_id, '4242');
+  assert.match(sent[0].text, /URGENT[\s\S]*928-555-0100[\s\S]*I-17/);
+  const inner = globalThis.fetch;
+  globalThis.fetch = async (u, i) => (new URL(u).hostname === 'api.telegram.org' ? new Response('{}', { status: 500 }) : inner(u, i));
+  assert.equal((await call('urgent', { phone: '+19285550100', reason: 'x' })).body.result.alerted, false);
 });
 
 test('endpoint: call summary goes to the calls log and Telegram', async () => {

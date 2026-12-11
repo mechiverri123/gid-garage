@@ -7,7 +7,7 @@ On a call it:
 - answers questions using the website's own wording (services, prices, area, hours, warranty);
 - offers real open times, using the same rules as the website booking calendar;
 - holds one slot: it creates a BOOKED job and sends you a Telegram message with **Confirm / Decline**;
-- transfers the call to your cell if the caller is stranded, it's an emergency, or they insist;
+- sends you an urgent Telegram during the call if the caller is stranded, it's an emergency, or they insist (live transfer only with `RECEPTIONIST_TRANSFERS=1` on a SIP trunk with REFER; LiveKit's own numbers can't transfer);
 - sends you a Telegram summary of every call and saves it in the calls log.
 
 The agent can only reach `POST /hooks/receptionist`, using its own secret. It cannot see jobs, customers or money. Code: `agent.py`, `functions/_lib/receptionist.js`, `shared/phone-receptionist.js`. Tests: `tests/phone-receptionist.test.js`.

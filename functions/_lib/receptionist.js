@@ -9,6 +9,7 @@
 //   openings     { from? }                 -> [{ date, time, spoken }]
 //   hold         { name, phone, vehicle, address, problem, service, date, time }
 //                                          -> { held: true, id, spoken } | { held: false, reason }
+//   urgent       { phone, reason }         -> { alerted: true } (Telegram to the owner during the call)
 //   call_summary { phone, name?, outcome, summary, transferred?, seconds? } -> { logged: true }
 // Rules: shared/phone-receptionist.js. Tests: tests/phone-receptionist.test.js
 
@@ -16,10 +17,10 @@ import { safeEqual } from './access-auth.js';
 import { phoenixToday } from '../../shared/business-rules.js';
 import { addDays, WEEKDAY_SLOTS, WEEKEND_SLOTS } from '../../shared/booking-slots.js';
 import { SERVICE_PAGES, AREAS, HOW_IT_WORKS, PHONE } from '../../shared/site-pages.js';
-import { WARRANTY_FAQ } from '../../shared/warranty-policy.js';
+import { WARRANTY_SUMMARY } from '../../shared/warranty-policy.js';
 import {
   CALL_OUTCOMES, MAX_HOLDS_PER_PHONE_PER_DAY, callSummaryText, digits, holdAlert, holdBookingRow, holdLeadRow,
-  PHONE_ALSO_OFFERED, PHONE_ASK_OWNER, PHONE_NOT_OFFERED, isPhoneSlot, phoneOpenings, spokenName, spokenSlot, validateHold,
+  PHONE_ALSO_OFFERED, PHONE_ASK_OWNER, PHONE_NOT_OFFERED, isPhoneSlot, phoneOpenings, spokenName, spokenSlot, urgentCallText, validateHold,
 } from '../../shared/phone-receptionist.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -36,7 +37,7 @@ export function receptionistInfo() {
     ask_owner: PHONE_ASK_OWNER,
     area: `Within about 30 miles of Flagstaff: ${AREAS.map(a => a.name).join(', ')}.`,
     how_it_works: HOW_IT_WORKS.map(h => `${h.title}: ${h.text}`),
-    warranty: WARRANTY_FAQ,
+    warranty: WARRANTY_SUMMARY,
   })));
 }
 
@@ -54,7 +55,7 @@ export async function handleReceptionist({ request, env }) {
   const get = async (path) => { const r = await fetch(`${base}/${path}`, { headers }); if (!r.ok) throw new Error(`${path.split('?')[0]}: ${r.status}`); return r.json(); };
   const insert = (table, row) => fetch(`${base}/${table}`, { method: 'POST', headers: { ...headers, Prefer: 'return=representation' }, body: JSON.stringify(row) });
   const telegram = async (msg) => {
-    if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_OWNER_CHAT_ID) return;
+    if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_OWNER_CHAT_ID) return false;
     const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: env.TELEGRAM_OWNER_CHAT_ID, disable_web_page_preview: true, ...msg }),
@@ -62,6 +63,7 @@ export async function handleReceptionist({ request, env }) {
     if (!r.ok) console.error('receptionist telegram failed:', r.status);
     // Same history table Telegram Jarvis reads, so a reply like "move it to 3" has context.
     await insert('jarvis_text_messages', { chat_id: String(env.TELEGRAM_OWNER_CHAT_ID), role: 'assistant', content: msg.text.slice(0, 3900), telegram_message_id: null }).catch(() => {});
+    return r.ok;
   };
   const today = phoenixToday();
   const blackoutDates = async () => (await get(`blackout_dates?select=date&date=gte.${today}`).catch(() => [])).map(b => b.date);
@@ -111,6 +113,9 @@ export async function handleReceptionist({ request, env }) {
         return json({ ok: true, result: { held: true, id, spoken: spokenSlot(h.date, h.time) } });
       }
 
+      case 'urgent':
+        return json({ ok: true, result: { alerted: await telegram({ text: urgentCallText(a) }) } });
+
       case 'call_summary': {
         const outcome = CALL_OUTCOMES.includes(a.outcome) ? a.outcome : 'other';
         const seconds = Number.isFinite(Number(a.seconds)) ? Math.round(Number(a.seconds)) : null;
@@ -123,7 +128,7 @@ export async function handleReceptionist({ request, env }) {
       }
 
       default:
-        return json({ ok: false, error: 'Unsupported action. Use info, openings, hold or call_summary.' }, 400);
+        return json({ ok: false, error: 'Unsupported action. Use info, openings, hold, urgent or call_summary.' }, 400);
     }
   } catch (e) {
     console.error('receptionist error:', e.message);

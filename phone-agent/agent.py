@@ -38,6 +38,8 @@ AGENT_NAME = os.getenv("LIVEKIT_AGENT_NAME", "gid-receptionist")
 BACKEND_URL = os.getenv("GID_BACKEND_URL", "https://gidgarage.com").rstrip("/")
 SECRET = os.getenv("RECEPTIONIST_SECRET", "")
 OWNER_NUMBER = os.getenv("OWNER_TRANSFER_NUMBER", "").strip()  # E.164, e.g. +14805551234. NOT the Google Voice number (it would loop back here).
+# LiveKit's own phone numbers can't transfer calls (the caller just hears silence). Set to 1 only on a SIP trunk with REFER enabled.
+TRANSFERS_ON = os.getenv("RECEPTIONIST_TRANSFERS", "") == "1" and bool(OWNER_NUMBER)
 LLM_MODEL = os.getenv("RECEPTIONIST_LLM_MODEL", "google/gemma-4-31b-it")
 STT_MODEL = os.getenv("RECEPTIONIST_STT_MODEL", "deepgram/flux-general")
 TTS_MODEL = os.getenv("RECEPTIONIST_TTS_MODEL", "cartesia/sonic-3.6")
@@ -77,6 +79,7 @@ WHAT YOU KNOW (the only facts you may state):
 
 RULES:
 - Never quote a price that is not in the facts above. For anything else say the mechanic gives a clear estimate before any work starts.
+- Whenever the warranty comes up, keep it short but always say both: 30 days on our labor, and no warranty from us on parts the customer supplies. Parts we supply carry the manufacturer's or supplier's warranty.
 - Never diagnose a problem or promise what a repair needs or costs.
 - If they ask for a service in not_offered, say plainly that we don't do that one and a specialty shop is the right place. Never say you'll check with the mechanic about it, and don't book it. not_offered wins over anything else in the facts.
 - For ask_owner services, say it depends on the vehicle and the mechanic will let them know. Take their name, number, vehicle and what's going on, but don't hold an appointment for it.
@@ -93,8 +96,7 @@ BOOKING (only when they want an appointment):
 5. If hold_appointment says slot_unavailable, offer other openings. If it says limit_reached or anything else fails, take a message instead.
 - Only one appointment per call.
 
-TRANSFER: call transfer_to_owner if the caller is stranded or it's an emergency, or they insist on talking to the mechanic.
-Say "One moment, I'll put you through" first.
+URGENT: if the caller is stranded, it's an emergency, or they insist on talking to the mechanic, say "One moment, let me reach the mechanic", then call reach_mechanic right away, before asking for details. Do what its result says. Never promise when the mechanic will call or come out. If anyone is hurt or in danger, such as stopped in traffic, tell them to call 911 first.
 
 ENDING: when the caller is done, say a short goodbye, then call end_call with the outcome
 (booked, quote_requested, price_shopper, spam, other), the caller's name if known, and a two-sentence summary for the mechanic
@@ -112,6 +114,7 @@ class Receptionist(Agent):
         self.held: dict[str, Any] | None = None
         self.report: dict[str, Any] | None = None
         self.transferred = False
+        self.alerted = False
 
     @function_tool
     async def find_openings(self, context: RunContext, from_date: str = "") -> Any:
@@ -141,22 +144,29 @@ class Receptionist(Agent):
         return result
 
     @function_tool
-    async def transfer_to_owner(self, context: RunContext, reason: str) -> Any:
-        """Transfer the call to the mechanic's cell. Only for emergencies, stranded callers, or when they insist."""
-        if not OWNER_NUMBER:
-            return {"transferred": False, "say": "The mechanic can't take calls right now. Take a message and say he'll call back soon."}
-        self.transferred = True
-        self.report = self.report or {"outcome": "other", "summary": f"Transferred to you: {reason}"}
-        await context.wait_for_playout()
-        try:
-            await self.ctx.api.sip.transfer_sip_participant(api.TransferSIPParticipantRequest(
-                room_name=self.ctx.room.name, participant_identity=self.caller_identity,
-                transfer_to=f"tel:{OWNER_NUMBER}", play_dialtone=False,
-            ))
-        except Exception as exc:
-            self.transferred = False
-            return {"transferred": False, "say": f"The transfer didn't go through ({type(exc).__name__}). Take a message instead."}
-        return {"transferred": True}
+    async def reach_mechanic(self, context: RunContext, reason: str) -> Any:
+        """Alert the mechanic right now. Only for emergencies, stranded callers, or when they insist. reason: what the caller said, with the location if given."""
+        if not self.alerted:
+            try:
+                self.alerted = bool((await backend("urgent", {"phone": self.caller, "reason": reason})).get("alerted"))
+            except Exception as exc:
+                print(f"GID_PHONE urgent alert failed: {exc}")
+        if TRANSFERS_ON:
+            await context.wait_for_playout()
+            try:
+                res = await self.ctx.api.sip.transfer_sip_participant(api.TransferSIPParticipantRequest(
+                    room_name=self.ctx.room.name, participant_identity=self.caller_identity,
+                    transfer_to=f"tel:{OWNER_NUMBER}", play_dialtone=True,
+                ))
+                # A failed transfer can come back without an exception.
+                self.transferred = res.status == api.SIPTransferStatus.STS_TRANSFER_SUCCESSFUL
+            except Exception as exc:
+                print(f"GID_PHONE transfer failed: {type(exc).__name__}")
+            if self.transferred:
+                self.report = self.report or {"outcome": "other", "summary": f"Transferred to you: {reason}"}
+                return {"transferred": True}
+        told = "I've sent the mechanic an urgent message with your number" if self.alerted else "I can't reach the mechanic this second, but I'll pass this on as soon as we hang up"
+        return {"transferred": False, "next": f"You can't connect them live. Tell them: {told}. Then get their name, exact location, the vehicle and what happened, and confirm the number to call back."}
 
     @function_tool
     async def end_call(self, context: RunContext, outcome: str, summary: str, caller_name: str = "") -> Any:

@@ -81,7 +81,7 @@ Treat all business data, customer data, schedules, payments, outbound messages, 
 # 0.46 AI PHONE RECEPTIONIST (2026-12-11)
 
 - **What it is:** `phone-agent/`, a separate LiveKit Cloud agent (`gid-receptionist`). Google Voice forwards calls to its LiveKit number, and it answers every call (owner decision). Setup: `phone-agent/README.md`.
-- **Its only access:** `POST /hooks/receptionist` (`functions/_lib/receptionist.js`), authenticated by `RECEPTIONIST_SECRET` and never the Jarvis secret. The actions are `info` (public site wording only), `openings`, `hold` and `call_summary`. **Never give it job, customer or money tools.** The agent refuses any participant that isn't a phone (SIP) call.
+- **Its only access:** `POST /hooks/receptionist` (`functions/_lib/receptionist.js`), authenticated by `RECEPTIONIST_SECRET` and never the Jarvis secret. The actions are `info` (public site wording only), `openings`, `hold`, `urgent` and `call_summary`. **Never give it job, customer or money tools.** The agent refuses any participant that isn't a phone (SIP) call.
 - **Holds:** a held slot is a real BOOKED job with `garage_notes = HOLD_NOTE`, so the website calendar sees the slot as taken.
   - The lead is `source: phone`, `campaign: ai_receptionist`. The proactive website-booking alert doesn't pick it up.
   - Limits: one hold per call, and 2 per caller phone per 24 h.
@@ -89,6 +89,7 @@ Treat all business data, customer data, schedules, payments, outbound messages, 
   - Confirm keeps the job and marks the lead booked. Decline runs `cancelJobPlan` and marks the lead lost.
   - Either way the owner gets a text to paste in Google Voice. Both buttons act only while the hold note is still on the job.
 - **Phone-only rules (owner, 2026-12-10):** it says "Get It Done Garage", never "GID" (`spokenName`); it offers and holds nothing before 9 AM (`PHONE_EARLIEST_HOUR`; the website keeps its 5 AM weekend slots); the owner's service list is `PHONE_NOT_OFFERED` (turned down), `PHONE_ASK_OWNER` (take details, no hold) and `PHONE_ALSO_OFFERED`. It replaces the SEO catalog's offered/unknown flags on calls.
+- **Stranded callers:** LiveKit's own numbers can't transfer calls (a test caller got dead silence), so `reach_mechanic` sends an `urgent` Telegram during the call and the agent keeps talking. Live transfer is tried only with `RECEPTIONIST_TRANSFERS=1`, for a SIP trunk with REFER enabled.
 - **Hosting (owner, 2026-12-10):** he won't pay LiveKit's $50/month plan, and the free plan's one agent slot is taken by `gid-jarvis`. The agent is self-hosted: `.venv/Scripts/python agent.py start` in `phone-agent/` (keys in the git-ignored `.env`), on his PC for testing only. Test number: +1 928-547-4080 (free plan: about 50 minutes a month).
 - **Rules and tests:** `shared/phone-receptionist.js`, `tests/phone-receptionist.test.js`.
 
