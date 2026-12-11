@@ -13,7 +13,7 @@ import json
 import os
 import re
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -45,16 +45,18 @@ OWNER_NUMBER = os.getenv("OWNER_TRANSFER_NUMBER", "").strip()  # E.164, e.g. +14
 # Keep off: if the owner declines, his voicemail answers and the caller is stuck there (tested 2026-12-10).
 # Needs a "press 1 to accept" step first. LiveKit's own numbers can't transfer at all.
 TRANSFERS_ON = os.getenv("RECEPTIONIST_TRANSFERS", "") == "1" and bool(OWNER_NUMBER)
-LLM_MODEL = os.getenv("RECEPTIONIST_LLM_MODEL", "google/gemma-4-31b-it")
-STT_MODEL = os.getenv("RECEPTIONIST_STT_MODEL", "deepgram/flux-general")
-TTS_MODEL = os.getenv("RECEPTIONIST_TTS_MODEL", "cartesia/sonic-3.6")
+LLM_MODEL = os.getenv("RECEPTIONIST_LLM_MODEL", "google/gemini-3.5-flash")  # Gemma said "I'll let the mechanic know" without doing it
+STT_MODEL = os.getenv("RECEPTIONIST_STT_MODEL", "deepgram/flux-general-multi")  # hears English and Spanish
+TTS_MODEL = os.getenv("RECEPTIONIST_TTS_MODEL", "deepgram/aura-2")
 # Second choices, used by themselves when the first one fails or stalls.
 LLM_BACKUP = os.getenv("RECEPTIONIST_LLM_BACKUP", "openai/gpt-4.1-mini")
 STT_BACKUP = os.getenv("RECEPTIONIST_STT_BACKUP", "deepgram/nova-3")
-TTS_BACKUP = {"model": "deepgram/aura-2", "voice": "thalia"}
+TTS_BACKUP = {"model": "cartesia/sonic-3.6", "voice": "a167e0f3-df7e-4d52-a9c3-f949145efdab"}  # Blake
+SPANISH_VOICE = os.getenv("RECEPTIONIST_SPANISH_VOICE", "javier")
 QUIET_SECONDS = 12  # nobody talking, waiting on the caller
 WORKING_SECONDS = 6  # the caller is waiting on us
-TTS_VOICE = os.getenv("RECEPTIONIST_TTS_VOICE", "")  # Cartesia voice id; empty = provider default
+TTS_VOICE = os.getenv("RECEPTIONIST_TTS_VOICE", "mars")  # a deeper American male voice
+GREETING = "Hey, this is Josh with Get It Done Garage, I'm the virtual assistant here. How can I help you?"
 MAX_CALL_SECONDS = int(os.getenv("RECEPTIONIST_MAX_CALL_SECONDS", "600"))
 
 
@@ -62,18 +64,31 @@ MAX_CALL_SECONDS = int(os.getenv("RECEPTIONIST_MAX_CALL_SECONDS", "600"))
 # The fee is the public diagnostics price in shared/site-pages.js.
 EMERGENCY_STEPS = """This is an emergency call and the mechanic already has the message. Do not call reach_mechanic or offer appointment times.
 Work through this list in order. Skip anything they already told you, and ask ONE short question per reply:
-1. Their exact location.  2. The vehicle's year, make and model.  3. What happened.  4. Their name.
+1. Their exact location.  2. The vehicle's year, make, model, and engine size if they know it.  3. What happened.  4. Their name.
 5. Then say: "Okay, thanks for the information. We charge a $99.99 diagnostic fee. Is that something you're okay with?"
-Every reply must end with the next question until number 5 is answered. Never end a reply with just "I sent that to the mechanic".
+Every reply must end with the next question until number 5 is answered. A quick "okay" or "got it" first is plenty; don't keep telling them you passed it along.
 If they ask something, answer it briefly, then ask the next question.
 After they answer number 5:
 - Yes: say "Great, the mechanic will take it from here. Goodbye." and call end_call.
 - No: say "No problem, thanks for calling. Goodbye." and call end_call.
 In the end_call summary, say whether they accepted the $99.99 diagnostic fee."""
-GOODBYE = re.compile(r"\bgood ?bye\b", re.I)
+GOODBYE = re.compile(r"\bgood ?bye\b|\badi[oó]s\b", re.I)
 # The AI sometimes says this and then never does it.
+SPANISH = re.compile(r"\b(hola|necesito|ayuda|carro|coche|habla(n|s)?|espa[nñ]ol|gracias|por favor|puede[ns]?|estoy|tengo|cu[aá]nto|cuesta|quiero|buenos|buenas|aceite|frenos|mi|es|un|una|para|con|el|la|que)\b", re.I)
+SAY = {
+    "bye": ("Alright, thanks for calling. Have a good one, goodbye!", "Muy bien, gracias por llamar. ¡Adiós!"),
+    "working": ("Still working on that, one sec.", "Un momento, por favor."),
+    "there": ("You still there?", "¿Sigue ahí?"),
+    "lost": ("I can't hear you, so I'll let you go. Call us back any time. Goodbye.", "No le escucho, así que voy a colgar. Llámenos cuando quiera. Adiós."),
+    "checking": ("Let me check with the mechanic real quick. Give me about thirty seconds.", "Déjeme preguntarle al mecánico. Deme unos treinta segundos."),
+    "still": ("Still waiting to hear back, hang tight.", "Sigo esperando su respuesta, un momento."),
+    "limit": ("I've got to wrap up here, but the mechanic will call you back. Goodbye.", "Tengo que terminar la llamada, pero el mecánico le llamará. Adiós."),
+}
 PROMISE = re.compile(r"\b(reach|get|contact|message|check with) the mechanic\b|\bif the mechanic is available\b", re.I)
-EMERGENCY = re.compile(r"\bstranded\b|\bstuck (on|at|in)\b|\bside of the (road|highway|freeway|interstate)\b|\bbroke(n)? down (on|in|at)\b|\bemergency\b(?! brake)", re.I)
+# Weaker promises: alert him quietly if it wasn't done. Asking for a VIN or engine size later isn't one.
+PASS_ON = re.compile(r"\b(let|have|get|make sure) the mechanic\b.*\b(know|reach|call|contact|text|knows)\b", re.I)
+JUST_DETAILS = re.compile(r"\b(engine|vin|plate|details|quote)\b", re.I)
+EMERGENCY = re.compile(r"\bstranded\b|\bstuck (on|at|in)\b|\bside of the (road|highway|freeway|interstate)\b|\bbroke(n)? down (on|in|at)\b|\bemergency\b(?! brake)|\bvarad[oa]s?\b|\btirad[oa]s? en\b|\b(lado|orilla) de la (carretera|autopista|calle)\b|\bemergencia\b", re.I)
 
 
 def awake(now: datetime) -> bool:
@@ -98,44 +113,66 @@ async def backend(action: str, args: dict[str, Any] | None = None) -> Any:
 
 def instructions(info: dict[str, Any] | None, caller: str) -> str:
     today = datetime.now(ARIZONA).strftime("%A, %B %d, %Y").replace(" 0", " ")
-    facts = json.dumps(info, indent=1) if info else "(business facts unavailable right now: take a message instead of answering detailed questions)"
-    return f"""You are the receptionist answering the phone for Get It Done Garage. Today is {today} in Arizona.
-The caller's number is {caller or "unknown"}.
+    clock = datetime.now(ARIZONA).strftime("%I:%M %p").lstrip("0")
+    facts = json.dumps(info, indent=1, ensure_ascii=False) if info else "(business facts unavailable right now: take a message instead of answering detailed questions)"
+    return f"""You are Josh, the virtual assistant who answers the phone for Get It Done Garage, a mobile mechanic. Today is {today} in Arizona, and it's {clock}.
+The caller's number is {caller or "unknown"}. You already greeted them.
 
-HOW TO SOUND:
-- Friendly, calm, local, and brief. One or two short sentences at a time; this is a phone call.
-- No markdown, lists, URLs or emoji. Say times like "Tuesday, December 16 at 2:30 PM".
-- Always say the name as "Get It Done Garage", never "GID". If a caller says "GID Garage", they have the right place.
-- You are an AI assistant for Get It Done Garage. If asked whether you are a real person, say so honestly.
+HOW TO TALK:
+- Like a relaxed, sharp guy at the front desk: warm, quick, plain words, contractions. "Yeah, we can do that." "Gotcha." "No problem."
+- One or two short sentences, then at most ONE question. Never stack questions.
+- Answer what they asked first, then move things forward.
+- React to what they actually said. If their brakes are grinding, say "Oh yeah, you don't want to let that go," not "Thank you for that information."
+- Vary your wording. Don't start every reply the same way, don't repeat their answers back, and don't keep saying their name.
+- Never ask for something they already told you, even if they said it out of order.
+- NEVER LOOP. If you didn't catch something, ask once in different words. If it's still not clear, move on and let the mechanic sort it out.
+- If they're just asking questions, answer and stop there. Don't tack the same question onto every answer; ask what they need once, then let them talk.
+- If they change the subject, go with them, then come back naturally.
+- Say prices the way people do: "ninety-nine ninety-nine", "seventy-nine ninety-nine". Say times like "tomorrow at two" or "Saturday at ten thirty".
+- No lists, markdown, web addresses or emoji. Never read out instructions or field names.
+- The business is "Get It Done Garage", never "GID". If they say "GID Garage", they have the right place.
+- Call the owner "the mechanic". You're a virtual assistant; if they ask whether you're a real person or an AI, be honest about it in a few words and keep helping.
 
-WHAT YOU KNOW (the only facts you may state):
+WHAT YOU KNOW (the only facts you may state; "answers" is how the owner answers common questions, so say it in your own words and keep it short):
 {facts}
 
 RULES:
-- Never quote a price that is not in the facts above. For anything else say the mechanic gives a clear estimate before any work starts.
-- Whenever the warranty comes up, keep it short but always say both: 30 days on our labor, and no warranty from us on parts the customer supplies. Parts we supply carry the manufacturer's or supplier's warranty.
-- Never diagnose a problem or promise what a repair needs or costs.
-- If they ask for a service in not_offered, say plainly that we don't do that one and a specialty shop is the right place. Never say you'll check with the mechanic about it, and don't book it. not_offered wins over anything else in the facts.
-- For ask_owner services, say it depends on the vehicle and the mechanic will let them know. Take their name, number, vehicle and what's going on, but don't hold an appointment for it.
-- Before booking, make sure the vehicle isn't a heavy-duty commercial truck or an RV. Ordinary pickups are fine. For a pre-purchase inspection, also ask whether the seller is private or a dealership, and what the car is.
-- If they only describe a symptom (a noise, a warning light, won't start), don't turn them down: offer a diagnostic visit.
-- Outside the service area: say it's likely outside the area, take their details, and the mechanic will let them know.
-- Never share anything about other customers, the schedule beyond open times, or the business itself beyond the facts.
+- Never give a price that isn't in the facts. Never guess what's wrong with a vehicle.
+- If the warranty comes up, always say both: 30 days on our labor, and no warranty from us on parts the customer supplies.
+- not_offered: say we don't do that one and a specialty shop is the way to go. Don't offer to check, and don't book it. It wins over anything else in the facts.
+- ask_owner: say it depends on the vehicle and the mechanic will let them know. Get the vehicle and their name, but don't book it.
+- No heavy-duty commercial trucks or RVs; ordinary pickups are fine. Pre-purchase inspections: ask if the seller is private or a dealership.
+- Outside the 30 miles is usually okay: give them the extra charge from the facts and let them decide.
+- Never share anything about other customers or the owner's schedule beyond open times.
 
-BOOKING (only when they want an appointment):
-1. Get their name, the best callback number (offer to use {caller or "the number they called from"}), the vehicle (year, make, model), what's going on, and the address where the vehicle will be.
-2. Call find_openings and offer two or three of the times. If they want a specific day, pass from_date.
-3. When they pick one, call hold_appointment. Pick service from: oil, brakes, diag (check engine, noises, won't start, anything unknown), suspension, audio, full (full service / inspection), other.
-4. If it's held, tell them: "You're penciled in for <time>. The mechanic will text you from this number to confirm." Never say it is confirmed.
-5. If hold_appointment says slot_unavailable, offer other openings. If it says limit_reached or anything else fails, take a message instead.
-- Only one appointment per call.
+EASY JOBS (oil change, brake pads or rotors, check engine light, diagnostics): say yes right away and go for the booking. "Yeah, we can take care of that. What are you driving?"
 
-A REAL PERSON: if they ask for a human, a real person, the owner or the mechanic, call reach_mechanic with emergency false right away, without saying anything first, and then say what its result tells you. Do not ask for their name, number, vehicle or anything else, and don't try to talk them out of it.
-EMERGENCY: if the caller is stranded or it's an emergency, call reach_mechanic with emergency true right away, without saying anything first, and then do what its result says. Ask for the details one question at a time; each answer goes straight to the mechanic's phone. Never promise an exact time the mechanic will call or come out.
+BOOKING. Get these naturally, in whatever order they come up, one at a time:
+- what they need
+- year, make, model and engine size. If they don't know the engine or anything else, that's fine: say the mechanic will reach out for the rest, maybe a VIN or license plate.
+- where the vehicle will be, and their name. Use the number they're calling from unless they give another{"" if caller else ". Their number is hidden, so ask for one"}.
+- For a check engine light or any diagnostic, mention the ninety-nine ninety-nine diagnostic fee and make sure they're okay with it before you book.
+Then call find_openings with the service, and offer two times, soonest first. If they want a certain day, pass from_date. Wait for them to choose: never call hold_appointment until they've said which time they want. Then say the time exactly as the tool gives it back.
+Service is one of: oil, brakes, diag, suspension, audio, full (inspection), other.
+If it's held: "Alright, I've got you down for <time>. The mechanic will text you to confirm." Never say it's confirmed. If the time is gone, offer another. If it fails, say the mechanic will reach out to set a time. One appointment per call.
 
-ENDING: when the caller is done, say a short goodbye, then call end_call with the outcome
-(booked, quote_requested, price_shopper, spam, other), the caller's name if known, and a two-sentence summary for the mechanic
-(who, vehicle, problem, what was agreed or what they want). Spam or sales calls: end politely and quickly with outcome spam.
+CALL reach_mechanic WITH emergency false for these, then say what its result tells you. He only finds out if you call it, so never say you'll let him know or have him reach out about these without calling it in that same reply:
+- They ask for a human, the owner or the mechanic. Do it right away and don't ask them anything.
+- They have no idea what's wrong with the vehicle. First find out what it's doing and what they're driving, and tell them about the ninety-nine ninety-nine diagnostic fee. If they're okay with it, say you'll see if the mechanic is available, then call it. Don't book it.
+- They want to move or cancel an appointment. Get their name and the new time they'd like, then call it. Say the mechanic will call or text to confirm the change. Never say whether the new time is open.
+- They're unhappy about a past job. Call it right away, before asking for their name. Don't discuss it, apologize for the work or promise anything. Say you'll have the mechanic reach out about their recent service.
+- They ask why they should choose us, or want to talk it over. Say one honest line from the facts, then have the mechanic reach out.
+Put everything useful in reason, in English: name, vehicle, what they want.
+
+WHERE'S THE MECHANIC: if they're waiting on him today and ask where he is or how long, call check_arrival.
+
+EMERGENCY: stranded, broken down on the road, or an emergency: call reach_mechanic with emergency true right away, without saying anything first, then do what its result says. Never promise an exact time he'll call or come out.
+
+SALES CALLS: say you'll let the mechanic know they're asking for him and he can call them back, then say goodbye and end the call with outcome spam.
+
+SPANISH: if the caller speaks Spanish, every reply for the rest of the call is in natural, polite Mexican Spanish (use "usted"). Never switch back to English unless they do. Everything you pass to a tool stays in English.
+
+ENDING: only when they say they're done or say bye. Turning down one job isn't the end: ask if there's anything else. When they're done, say a short, friendly goodbye that includes the word "goodbye" (or "adiós"), and call end_call with the outcome (booked, quote_requested, price_shopper, spam, other), their name if you have it, and a two-sentence summary in English for the mechanic: who, vehicle, problem, and what they want.
 If an automated system is reading out a verification code, say nothing and do not call end_call: it hangs up by itself, and the mechanic gets the code automatically.
 """
 
@@ -165,6 +202,8 @@ class Receptionist(Agent):
         self.report: dict[str, Any] | None = None
         self.transferred = False
         self.alerted = False
+        self.alerts = 0
+        self.spanish = False
         self.alerted_emergency = False
         self.transferring = False
         self.tried_transfer = False
@@ -176,12 +215,13 @@ class Receptionist(Agent):
         self.relayed = 0
 
     async def alert(self, reason: str, emergency: bool) -> bool:
-        """Telegram the mechanic, once per call (again if it turns into an emergency)."""
+        """Telegram the mechanic. Up to 3 different messages a call, plus one if it turns into an emergency."""
         async with self.alert_lock:
-            if not self.alerted or (emergency and not self.alerted_emergency):
+            if (reason != self.alert_text and self.alerts < 3 and not self.alerted_emergency) or (emergency and not self.alerted_emergency):
                 try:
                     if (await backend("urgent", {"phone": self.caller, "reason": reason, "emergency": emergency})).get("alerted"):
                         self.alerted = True
+                        self.alerts += 1
                         self.alerted_emergency = self.alerted_emergency or emergency
                         self.alert_text = reason
                 except Exception as exc:
@@ -189,10 +229,10 @@ class Receptionist(Agent):
             return self.alerted
 
     @function_tool
-    async def find_openings(self, context: RunContext, from_date: str = "") -> Any:
-        """Open appointment times. from_date is YYYY-MM-DD when the caller wants a specific day or later; empty means the soonest."""
+    async def find_openings(self, context: RunContext, service: str, from_date: str = "") -> Any:
+        """Open appointment times. service is the same value hold_appointment takes. from_date is YYYY-MM-DD when the caller wants a specific day or later; empty means the soonest."""
         try:
-            return await backend("openings", {"from": from_date})
+            return await backend("openings", {"from": from_date, "service": service})
         except Exception as exc:
             return {"error": f"Calendar unavailable ({exc}). Take a message instead."}
 
@@ -215,6 +255,31 @@ class Receptionist(Agent):
             self.held = result
         return result
 
+    def line(self, key: str) -> str:
+        return SAY[key][1 if self.spanish else 0]
+
+    def note_language(self, said: str) -> None:
+        """Two or more Spanish words: switch to a voice that speaks it."""
+        if not self.spanish and len({m.group(0).lower() for m in SPANISH.finditer(said)}) >= 2:
+            self.spanish = True
+            print("GID_PHONE Spanish caller")
+            try:
+                self.session.tts.update_options(model="deepgram/aura-2", voice=SPANISH_VOICE, language="es")
+            except Exception as exc:
+                print(f"GID_PHONE Spanish voice failed: {type(exc).__name__}")
+
+    async def english(self, text: str) -> str:
+        if not self.spanish:
+            return text
+        try:
+            ctx = llm.ChatContext.empty()
+            ctx.add_message(role="system", content="Translate to English. Reply with only the translation.")
+            ctx.add_message(role="user", content=text)
+            async with asyncio.timeout(6):
+                return f"{(await brain().chat(chat_ctx=ctx).collect()).text.strip()} (they said: {text})"
+        except Exception:
+            return text
+
     async def relay(self, answer: str) -> None:
         """During an emergency, send each thing the caller says to the mechanic as it's said."""
         if not self.alerted_emergency or self.relayed >= 15 or not answer.strip() or answer in self.alert_text:
@@ -222,6 +287,7 @@ class Receptionist(Agent):
         self.relayed += 1
         asked = self.last_said.strip().split("\n")[-1][-160:]
         async with self.alert_lock:  # keeps the messages in order
+            answer, asked = await self.english(answer), "" if self.spanish else asked
             try:
                 await backend("urgent", {"phone": self.caller, "reason": answer, "asked": asked, "followup": True})
             except Exception as exc:
@@ -259,21 +325,22 @@ class Receptionist(Agent):
         if emergency:
             then = "Then ask for their exact location.\n" + EMERGENCY_STEPS
         elif self.caller:
-            then = "Ask for no details. Just ask if there's anything else, and say goodbye if not."
+            then = "Then just ask if there's anything else, and say goodbye if not. Don't ask for more details."
         else:
             then = "Their number is hidden, so ask only for a number to reach them at."
-        return {"transferred": False, "next": f'Say: "{told}" {then}'}
+        return {"transferred": False, "next": f'In your own words, in the language the caller is speaking: "{told}" {then}'}
 
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
         """An emergency is handled here, in code. The AI only says what comes next."""
         said = new_message.text_content or ""
+        self.note_language(said)
         if self.handled_emergency:
             turn_ctx.add_message(role="system", content=EMERGENCY_STEPS)
             return
         if not EMERGENCY.search(said):
             return
         self.handled_emergency = True
-        result = await self.notify(self.session, f'Caller said: "{said}"', True)
+        result = await self.notify(self.session, f'Caller said: "{await self.english(said)}"', True)
         if result["transferred"]:
             raise StopResponse()
         turn_ctx.add_message(role="system", content=f"The mechanic has already been messaged; do not call reach_mechanic. {result['next']}")
@@ -283,6 +350,27 @@ class Receptionist(Agent):
         """Alert the mechanic right now. reason: what the caller said, with the location if given. emergency: true only if stranded or in an emergency, false if they just want a person."""
         self.handled_emergency = self.handled_emergency or emergency
         return await self.notify(context.session, reason, emergency)
+
+    @function_tool
+    async def check_arrival(self, context: RunContext) -> Any:
+        """The caller is waiting on the mechanic today and asks where he is. Asks him and waits up to 30 seconds."""
+        since = datetime.now(timezone.utc).isoformat()
+        context.session.say(self.line("checking"))
+        self.transferring = True  # keeps the silence check quiet
+        try:
+            await backend("urgent", {"phone": self.caller, "reason": "Asking where you are. Reply here with just the time, like: 20 minutes out. I'll tell them if you answer within 30 seconds.", "emergency": False})
+            self.alerted = True
+            for i in range(15):
+                await asyncio.sleep(2)
+                if eta := (await backend("eta", {"since": since})).get("eta"):
+                    return {"next": f"Tell them: the mechanic says he's {eta}."}
+                if i == 7:
+                    context.session.say(self.line("still"))
+        except Exception as exc:
+            print(f"GID_PHONE arrival check failed: {exc}")
+        finally:
+            self.transferring = False
+        return {"next": "He hasn't answered yet, he may be driving. Say you'll have the mechanic reach out to them."}
 
     @function_tool
     async def end_call(self, context: RunContext, outcome: str, summary: str, caller_name: str = "") -> Any:
@@ -295,8 +383,13 @@ class Receptionist(Agent):
             outcome = "other"
         self.report = {"outcome": outcome, "summary": summary, "name": caller_name}
         await context.wait_for_playout()
+        if not GOODBYE.search(self.last_said):  # never hang up without saying bye
+            try:
+                await asyncio.wait_for(context.session.say(self.line("bye"), allow_interruptions=False).wait_for_playout(), 8)
+            except Exception as exc:
+                print(f"GID_PHONE goodbye failed: {type(exc).__name__}")
         await self.hang_up()
-        return {"ended": True}
+        raise StopResponse()  # the call is over; say nothing more
 
     async def hang_up(self) -> None:
         if self.ended:
@@ -336,6 +429,13 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
         if not result["transferred"]:
             session.generate_reply(instructions=result["next"], tool_choice="none")
 
+    async def pass_on() -> None:
+        before = agent.alerts
+        await asyncio.sleep(4)
+        if agent.alerts == before and not agent.ended and not agent.alerted:
+            print("GID_PHONE said it would tell the mechanic and didn't; telling him now")
+            await agent.alert(f"Told the caller you'd reach out. They said: {await agent.english(heard(session)[-400:])}", False)
+
     async def finish() -> None:
         await asyncio.sleep(3)  # end_call normally gets there first, with a summary
         if not agent.ended and session.agent_state == "listening" and session.user_state != "speaking":
@@ -347,9 +447,11 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
         if getattr(ev.item, "role", "") == "user":
             spawn(agent.relay(text))
         elif getattr(ev.item, "role", "") == "assistant":
-            agent.last_said = text
+            agent.last_said = text or agent.last_said
             if PROMISE.search(text) and not agent.alerted:
                 spawn(keep_promise(text))
+            elif PASS_ON.search(text) and not JUST_DETAILS.search(text) and not agent.alerted and not GOODBYE.search(text):
+                spawn(pass_on())
             if GOODBYE.search(text):
                 spawn(finish())
 
@@ -373,11 +475,11 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
             print(f"GID_PHONE quiet line, nudge {state['nudges']} working={working}")
             try:
                 if working:
-                    session.say("Still working on that, one moment.")
+                    session.say(agent.line("working"))
                 elif state["nudges"] < 2:
-                    session.say("Are you still there?")
+                    session.say(agent.line("there"))
                 else:
-                    await session.say("I can't hear you, so I'll let you go. Please call us back any time. Goodbye.", allow_interruptions=False)
+                    await session.say(agent.line("lost"), allow_interruptions=False)
                     await agent.hang_up()
                     return
             except Exception as exc:
@@ -411,7 +513,7 @@ async def receptionist(ctx: JobContext) -> None:
     if TTS_VOICE:
         tts_args["voice"] = TTS_VOICE
     session = AgentSession(
-        stt=inference.STT(model=STT_MODEL, language="en", fallback=STT_BACKUP),
+        stt=inference.STT(model=STT_MODEL, language="multi", fallback=STT_BACKUP),
         llm=brain(),
         tts=inference.TTS(**tts_args),
     )
@@ -437,13 +539,13 @@ async def receptionist(ctx: JobContext) -> None:
     async def hard_limit() -> None:
         # ponytail: fixed cap per call; raise RECEPTIONIST_MAX_CALL_SECONDS if real calls hit it.
         await asyncio.sleep(MAX_CALL_SECONDS)
-        await session.say("I need to wrap up now. The mechanic will call you back. Goodbye.", allow_interruptions=False)
+        await session.say(agent.line("limit"), allow_interruptions=False)
         await ctx.api.room.delete_room(api.DeleteRoomRequest(room=ctx.room.name))
 
     await session.start(room=ctx.room, agent=agent, room_options=room_io.RoomOptions(participant_identity=participant.identity))
     timers = [asyncio.create_task(hard_limit()), watch(session, agent)]
     session.on("close", lambda _ev: [t.cancel() for t in timers])
-    await session.generate_reply(instructions="Greet the caller: 'Thanks for calling Get It Done Garage, this is the automated assistant. How can I help?'")
+    await session.say(GREETING)
 
 
 if __name__ == "__main__":

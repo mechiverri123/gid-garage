@@ -6,7 +6,8 @@
 //
 // Body: { action, args }
 //   info                                   -> services, area, hours, warranty, FAQ (public site text)
-//   openings     { from? }                 -> [{ date, time, spoken }]
+//   eta          { since }                 -> { eta: "about 20 minutes away" | null } (the owner's Telegram reply, minutes only)
+//   openings     { from?, service? }                 -> [{ date, time, spoken }]
 //   hold         { name, phone, vehicle, address, problem, service, date, time }
 //                                          -> { held: true, id, spoken } | { held: false, reason }
 //   urgent       { phone, reason, emergency?, followup?, asked? } -> { alerted: true } (Telegram to the owner during the call)
@@ -15,12 +16,12 @@
 
 import { safeEqual } from './access-auth.js';
 import { phoenixToday } from '../../shared/business-rules.js';
-import { addDays, WEEKDAY_SLOTS, WEEKEND_SLOTS } from '../../shared/booking-slots.js';
+import { addDays, phoenixHour, WEEKDAY_SLOTS, WEEKEND_SLOTS } from '../../shared/booking-slots.js';
 import { SERVICE_PAGES, AREAS, HOW_IT_WORKS, PHONE } from '../../shared/site-pages.js';
 import { WARRANTY_SUMMARY } from '../../shared/warranty-policy.js';
 import {
   CALL_OUTCOMES, MAX_HOLDS_PER_PHONE_PER_DAY, callSummaryText, digits, holdAlert, holdBookingRow, holdLeadRow,
-  PHONE_ALSO_OFFERED, PHONE_ASK_OWNER, PHONE_NOT_OFFERED, isPhoneSlot, phoneOpenings, spokenName, spokenSlot, urgentCallText, urgentFollowupText, validateHold,
+  PHONE_ALSO_OFFERED, PHONE_ANSWERS, PHONE_ASK_OWNER, PHONE_NOT_OFFERED, isPhoneSlot, parseEta, phoneOpenings, spokenName, spokenSlot, urgentCallText, urgentFollowupText, validateHold,
 } from '../../shared/phone-receptionist.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -30,8 +31,9 @@ export function receptionistInfo() {
   return JSON.parse(spokenName(JSON.stringify({
     business: 'GID Garage, a mobile mechanic in Flagstaff, Arizona. We come to the customer: home, work or wherever the vehicle is parked.',
     phone: PHONE,
-    hours: `Appointments Monday to Friday ${range(WEEKDAY_SLOTS)}, Saturday and Sunday ${range(WEEKEND_SLOTS)}. Bookings start tomorrow; no same-day appointments.`,
+    hours: `Appointments Monday to Friday ${range(WEEKDAY_SLOTS)}, Saturday and Sunday ${range(WEEKEND_SLOTS)}. Same-day only when the call comes in before noon.`,
     services: SERVICE_PAGES.map(p => ({ name: p.label, about: p.description.replace(/\s*Call [\d-]+\.?$/, ''), pricing: (p.pricing || []).map(x => `${x.label}: ${x.detail}`) })),
+    answers: PHONE_ANSWERS,
     also_offered: PHONE_ALSO_OFFERED,
     not_offered: PHONE_NOT_OFFERED,
     ask_owner: PHONE_ASK_OWNER,
@@ -81,16 +83,16 @@ export async function handleReceptionist({ request, env }) {
 
       case 'openings': {
         const from = /^\d{4}-\d{2}-\d{2}$/.test(String(a.from || '')) ? a.from : null;
-        const start = from && from > today ? from : addDays(today, 1);
+        const start = from && from > today ? from : today;
         const [taken, blackout] = await Promise.all([takenByDate(start, addDays(start, 14)), blackoutDates()]);
-        return json({ ok: true, result: phoneOpenings({ today, takenByDate: taken, blackout, from }) });
+        return json({ ok: true, result: phoneOpenings({ today, nowHour: phoenixHour(), service: a.service, takenByDate: taken, blackout, from }) });
       }
 
       case 'hold': {
         const date = String(a.date || '');
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json({ ok: true, result: { held: false, reason: 'Pick a date from the openings first.' } });
         const [taken, blackout] = await Promise.all([takenByDate(date, date), blackoutDates()]);
-        const v = validateHold(a, { today, taken: taken[date] || [], blackout });
+        const v = validateHold(a, { today, nowHour: phoenixHour(), taken: taken[date] || [], blackout });
         if (v.error) return json({ ok: true, result: { held: false, reason: v.error } });
         const h = v.hold;
 
@@ -113,6 +115,13 @@ export async function handleReceptionist({ request, env }) {
         return json({ ok: true, result: { held: true, id, spoken: spokenSlot(h.date, h.time) } });
       }
 
+      case 'eta': {
+        const since = new Date(a.since || NaN);
+        if (Number.isNaN(since.getTime()) || Date.now() - since.getTime() > 5 * 60000) return json({ ok: true, result: { eta: null } });
+        const rows = await get(`jarvis_text_messages?select=content&role=eq.user&chat_id=eq.${encodeURIComponent(env.TELEGRAM_OWNER_CHAT_ID || '')}&created_at=gte.${since.toISOString()}&order=created_at.desc&limit=5`);
+        return json({ ok: true, result: { eta: rows.map(r => parseEta(r.content)).find(Boolean) || null } });
+      }
+
       case 'urgent':
         return json({ ok: true, result: { alerted: await telegram({ text: a.followup === true ? urgentFollowupText(a) : urgentCallText(a) }) } });
 
@@ -128,7 +137,7 @@ export async function handleReceptionist({ request, env }) {
       }
 
       default:
-        return json({ ok: false, error: 'Unsupported action. Use info, openings, hold, urgent or call_summary.' }, 400);
+        return json({ ok: false, error: 'Unsupported action. Use info, openings, hold, eta, urgent or call_summary.' }, 400);
     }
   } catch (e) {
     console.error('receptionist error:', e.message);

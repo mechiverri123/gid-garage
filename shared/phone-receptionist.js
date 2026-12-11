@@ -4,7 +4,7 @@
 // Slots come from shared/booking-slots.js, the same rules as the website form.
 // Tests: tests/phone-receptionist.test.js
 
-import { addDays, isBookableSlot, slotHour, slotsForDate } from './booking-slots.js';
+import { addDays, isBookableSlot, slotHour, slotMinutes, slotsForDate } from './booking-slots.js';
 
 // Canonical bookings.service values (see the admin service picker).
 export const PHONE_SERVICES = ['oil', 'brakes', 'diag', 'suspension', 'audio', 'full', 'other'];
@@ -17,6 +17,44 @@ export const MAX_HOLDS_PER_PHONE_PER_DAY = 2;
 // It offered a 5 AM Saturday: calls only get slots from 9 AM on.
 export const PHONE_EARLIEST_HOUR = 9;
 export const isPhoneSlot = t => slotHour(t) >= PHONE_EARLIEST_HOUR;
+// Same-day visits, phone only (owner, 2026-12-10; the website stays next-day):
+// the call has to come in before noon, and the job has to be done by about 5 PM,
+// so longer jobs need an earlier start. Two hours' notice.
+const LATEST_TODAY = { oil: 16 * 60, brakes: 14 * 60 };
+export function isPhoneBookable(date, time, { today, nowHour = 24, taken = [], blackout = [], service = 'other' }) {
+  if (!isPhoneSlot(time)) return false;
+  if (date !== today) return isBookableSlot(date, time, { today, taken, blackout });
+  const at = slotMinutes(time);
+  return nowHour < 12 && at >= (nowHour + 2) * 60 && at <= (LATEST_TODAY[service] ?? 15 * 60)
+    && !blackout.includes(date) && slotsForDate(date).includes(time) && !taken.includes(time);
+}
+
+// How the owner answers these himself (2026-12-10), reworded as "we".
+export const PHONE_ANSWERS = {
+  price_of_brakes_or_any_job_without_a_listed_price: "The mechanic will text or call with a quote for their exact vehicle, and he'll reach out if he has other questions. Never give a number.",
+  why_the_diagnostic_fee: 'It is $99.99. We bring the knowledge and the diagnostic tools to them, and that takes time and resources. It covers stranded calls, check engine lights, and "something is wrong and I don\'t know what".',
+  does_the_fee_go_toward_the_repair: 'Not decided here: the mechanic can go over that with them.',
+  another_shop_is_cheaper: "Totally fair to compare. With a regular shop you still have to get the car there, wait around, and cover any extra fees they add once it's on the lift. Our price covers bringing everything to your driveway, quality parts, and a 30-day workmanship warranty.",
+  how_to_pay: 'Cash or card. Most people just tap to pay on the mechanic\'s terminal when the job is done, or we can send a payment link.',
+  how_long: 'Depends on the vehicle. Oil change: about an hour. Brake pads only: about an hour and a half. Pads and rotors: two to four hours.',
+  where_we_can_work: 'Driveways, apartments, parking lots and street parking are all okay. They don\'t have to be there as long as we can get to the keys. If a spot looks unsafe, we tell them before starting.',
+  own_parts: 'Yes, they can supply their own parts. Please make sure they are the right ones for the vehicle: if they aren\'t, there is an extra mobile charge for a parts run, plus the cost of the parts. We don\'t warranty parts the customer supplies.',
+  outside_30_miles: 'We can usually still come. Past 30 miles it is $3 for each mile over 30, on top of a $25 mobile service fee. Don\'t work out a total.',
+  same_day: 'Only if find_openings lists a time for today. Otherwise say we don\'t have anything left today and offer the next openings.',
+  experience: 'Fully licensed and insured, with 8 years of experience.',
+};
+
+// The owner's reply to "where's the mechanic?", e.g. "20 minutes out". Strict on
+// purpose: nothing else he types to Jarvis may ever be read to a caller.
+export function parseEta(text) {
+  const t = String(text ?? '').trim().toLowerCase().replace(/[’]/g, "'");
+  if (/^(i'?m |i am )?(here|outside|pulling up|almost there|right around the corner)[.!]?$/.test(t)) return 'just about there';
+  if (/^(i'?m |i am |about |like |maybe |in )*(half an hour|30)( out| away)?[.!]?$/.test(t)) return 'about 30 minutes away';
+  if (/^(i'?m |i am |about |like |maybe |in )*(an|1|one) hour( out| away)?[.!]?$/.test(t)) return 'about an hour away';
+  const m = t.match(/^(?:tell (?:them|him|her) )?(?:i'?ll be there in |be there in |i'?m |i am |about |like |around |maybe |in )*(\d{1,3})\s*(?:m|mins?|minutes?)?(?: (?:out|away))?[.!]?$/);
+  return m && Number(m[1]) >= 1 && Number(m[1]) <= 180 ? `about ${Number(m[1])} minutes away` : null;
+}
+
 // The owner's own service list (2026-12-10). Turned down on the call:
 export const PHONE_NOT_OFFERED = [
   'Anything with engine timing: timing belts, timing chains, timing components',
@@ -54,15 +92,17 @@ export const spokenName = s => String(s).replace(/\bGID\b( Garage)?/g, 'Get It D
 
 export const digits = s => String(s ?? '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
 
-// Up to `limit` open slots from `from` (default tomorrow) on, at most
+// Up to `limit` open slots from `from` (default today) on, at most
 // `perDay` per day so the caller hears a spread of days, not one afternoon.
-export function phoneOpenings({ today, takenByDate = {}, blackout = [], from = null, days = 14, limit = 6, perDay = 2 }) {
+export function phoneOpenings({ today, nowHour = 24, service = 'other', takenByDate = {}, blackout = [], from = null, days = 14, limit = 6, perDay = 2 }) {
   const out = [];
-  const start = from && from > today ? from : addDays(today, 1);
+  const start = from && from > today ? from : today;
   for (let i = 0; i < days && out.length < limit; i++) {
     const date = addDays(start, i);
     const taken = takenByDate[date] || [];
-    const open = slotsForDate(date).filter(t => isPhoneSlot(t) && isBookableSlot(date, t, { today, taken, blackout }));
+    // Leave two hours around booked jobs, so a caller isn't offered a time he's still working.
+    const clear = t => !taken.some(b => Math.abs(slotMinutes(b) - slotMinutes(t)) < 120);
+    const open = slotsForDate(date).filter(t => clear(t) && isPhoneBookable(date, t, { today, nowHour, taken, blackout, service }));
     // Spread: first opening of the day and one later in the day.
     const picks = open.length <= perDay ? open : [open[0], open[Math.floor(open.length / 2)]].slice(0, perDay);
     for (const time of picks) if (out.length < limit) out.push({ date, time, spoken: spokenSlot(date, time) });
@@ -81,7 +121,7 @@ export function spokenSlot(ymd, time) {
 const clean = (v, max = 300) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
 // Checks a hold request from the agent. Returns { error } or { hold }.
-export function validateHold(input, { today, taken = [], blackout = [] }) {
+export function validateHold(input, { today, nowHour = 24, taken = [], blackout = [] }) {
   const name = clean(input?.name, 80);
   const phone = digits(input?.phone);
   const date = clean(input?.date, 10);
@@ -90,7 +130,7 @@ export function validateHold(input, { today, taken = [], blackout = [] }) {
   if (!name) return { error: 'Missing the caller name.' };
   if (phone.length !== 10) return { error: 'Need a 10-digit callback number.' };
   if (!clean(input?.address)) return { error: 'Missing the service address.' };
-  if (!isPhoneSlot(time) || !isBookableSlot(date, time, { today, taken, blackout })) return { error: 'slot_unavailable' };
+  if (!isPhoneBookable(date, time, { today, nowHour, taken, blackout, service })) return { error: 'slot_unavailable' };
   const [fname, ...rest] = name.split(' ');
   return {
     hold: {

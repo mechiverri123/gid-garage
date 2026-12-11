@@ -2,7 +2,7 @@
 // Telegram Confirm/Decline buttons. Supabase and Telegram are faked.
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { phoneOpenings, validateHold, parseReceptionistCallback, HOLD_NOTE, spokenSlot } from '../shared/phone-receptionist.js';
+import { phoneOpenings, validateHold, parseEta, isPhoneBookable, parseReceptionistCallback, HOLD_NOTE, spokenSlot } from '../shared/phone-receptionist.js';
 import { handleReceptionist } from '../functions/_lib/receptionist.js';
 import { onRequestPost as telegramHook } from '../functions/jarvis-telegram.js';
 import { fakeSupabase, fakeFetch } from './fake-supabase.js';
@@ -63,6 +63,40 @@ test('phone never offers or holds a slot before 9 AM, weekends included', () => 
   assert.ok(validateHold({ ...early, time: '9:00 AM' }, ctx).hold);
 });
 
+test('same-day: only on calls before noon, with notice, and done by about 5', () => {
+  const today = '2026-12-14'; // Monday, slots start 1:30 PM
+  const at = (time, nowHour, service) => isPhoneBookable(today, time, { today, nowHour, service });
+  assert.ok(at('1:30 PM', 9, 'brakes'));
+  assert.ok(at('4:00 PM', 11, 'oil'));
+  assert.ok(!at('4:00 PM', 11, 'brakes'));
+  assert.ok(!at('1:30 PM', 12, 'oil'));
+  assert.ok(!isPhoneBookable('2026-12-12', '12:30 PM', { today: '2026-12-12', nowHour: 11 })); // under two hours' notice
+  assert.equal(phoneOpenings({ today, nowHour: 9, service: 'oil' })[0].date, today);
+  assert.ok(phoneOpenings({ today, nowHour: 13, service: 'oil' }).every(o => o.date > today));
+  const gap = phoneOpenings({ today, takenByDate: { '2026-12-15': ['3:00 PM'] } }).filter(o => o.date === '2026-12-15');
+  assert.ok(gap.length && gap.every(o => ['5:00 PM', '5:30 PM', '6:00 PM', '6:30 PM', '7:00 PM'].includes(o.time)));
+});
+
+test('ETA replies: only a plain arrival time is ever read to a caller', () => {
+  assert.equal(parseEta("I'm 20 minutes out"), 'about 20 minutes away');
+  assert.equal(parseEta('20'), 'about 20 minutes away');
+  assert.equal(parseEta('be there in 15 min'), 'about 15 minutes away');
+  assert.equal(parseEta('half an hour'), 'about 30 minutes away');
+  assert.equal(parseEta('outside'), 'just about there');
+  for (const t of ['remind me in 20 minutes to call Jake', 'John owes me 300', "what's my revenue", '4805551234', '20 minutes late because Sam is annoying', '']) assert.equal(parseEta(t), null, t);
+});
+
+test('endpoint: eta reads only the owner\'s recent reply', async () => {
+  const now = new Date().toISOString();
+  const row = (content, chat_id = '4242', role = 'user') => ({ chat_id, role, content, created_at: now });
+  const since = new Date(Date.now() - 30000).toISOString();
+  wire(fakeSupabase({ jarvis_text_messages: [row('15', '999'), row('25', '4242', 'assistant')] }));
+  assert.equal((await call('eta', { since })).body.result.eta, null);
+  wire(fakeSupabase({ jarvis_text_messages: [row('20 minutes out')] }));
+  assert.equal((await call('eta', { since })).body.result.eta, 'about 20 minutes away');
+  assert.equal((await call('eta', { since: '2020-01-01T00:00:00Z' })).body.result.eta, null);
+});
+
 test('callback data: only our exact format parses', () => {
   assert.deepEqual(parseReceptionistCallback('rcpt:ok:GID-123'), { decision: 'ok', bookingId: 'GID-123' });
   assert.equal(parseReceptionistCallback('rcpt:ok:GID-1;drop'), null);
@@ -88,6 +122,7 @@ test('endpoint: info is public site wording only', async () => {
   for (const w of [/Batteries/, /Stuck shifter/, /private seller.*Marketplace/]) assert.ok(yes.some(s => w.test(s)));
   assert.match(body.result.hours, /Sunday 9:00 AM to/);
   assert.match(body.result.business, /^Get It Done Garage/);
+  assert.match(body.result.answers.outside_30_miles, /\$3 for each mile over 30/);
   assert.ok(!/\bGID\b/.test(JSON.stringify(body.result)));
 });
 
