@@ -1,3 +1,6 @@
+import { alertFailure } from './alerts.js';
+
+// Every reported error also goes to the owner's Telegram (alerts.js).
 // Minimal Sentry error reporter — no SDK dependency, just a raw envelope POST.
 // Works identically in Cloudflare Functions (this file) and the browser
 // (see reportError() near the top of src/JobOps.tsx).
@@ -10,6 +13,7 @@
 //   4. Also add VITE_SENTRY_DSN (same value) for the client build to pick up
 //      via import.meta.env — see JobOps.tsx.
 export async function reportError(env, error, extra = {}) {
+  await alertFailure(env, { where: extra.source || 'website', detail: error?.message ?? String(error) });
   try {
     const dsn = env?.SENTRY_DSN;
     if (!dsn) return; // not configured — silently no-op

@@ -1,3 +1,4 @@
+import { alertFailure } from './_lib/alerts.js';
 // Cloudflare Pages Function — runs server-side
 // POST /save-card  { token, bookingId, name, email }
 // → Creates Stripe Customer + saves to Supabase
@@ -72,7 +73,7 @@ export async function onRequestPost({ request, env }) {
 
     const sbBody = await sbRes.text();
     if (!sbRes.ok) {
-      console.error('Supabase patch failed:', sbRes.status, sbBody);
+      await alertFailure(env, { where: 'save-card', code: sbRes.status, detail: `The card saved but the booking was not confirmed: ${sbBody}` });
     }
 
     // Owner alert fires here, server-side, the moment the booking is
@@ -87,7 +88,7 @@ export async function onRequestPost({ request, env }) {
         const rows = JSON.parse(sbBody);
         const row = rows[0];
         if (row) {
-          await fetch('https://api.brevo.com/v3/smtp/email', {
+          const mail = await fetch('https://api.brevo.com/v3/smtp/email', {
             method: 'POST',
             headers: { 'api-key': brevoKey, 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -97,6 +98,7 @@ export async function onRequestPost({ request, env }) {
               htmlContent: `<div style="font-family:sans-serif;padding:24px;background:#0f0f0f;color:#fff;"><h2 style="color:#ef4444;">New Booking</h2><p><strong>${escapeHtml(row.fname)} ${escapeHtml(row.lname)}</strong><br>${escapeHtml(row.phone)}<br>${escapeHtml(row.email || '')}</p><p><strong>${escapeHtml(row.service)}</strong><br>${escapeHtml(row.date)} at ${escapeHtml(row.time)}<br>${escapeHtml(row.vehicle || '')}</p>${row.notes ? `<p>Notes: ${escapeHtml(row.notes)}</p>` : ''}</div>`,
             }),
           });
+          if (!mail.ok) await alertFailure(env, { where: 'email', code: mail.status, detail: await mail.text() });
         }
       } catch (e) { console.error('Owner notification (save-card) failed:', e.message); }
     }

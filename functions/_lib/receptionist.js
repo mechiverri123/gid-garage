@@ -12,9 +12,11 @@
 //                                          -> { held: true, id, spoken } | { held: false, reason }
 //   urgent       { phone, reason, emergency?, followup?, asked? } -> { alerted: true } (Telegram to the owner during the call)
 //   call_summary { phone, name?, outcome, summary, transferred?, seconds? } -> { logged: true }
+//   heartbeat    { checks, events }        -> his server reporting in every 2 minutes (_lib/alerts.js)
 // Rules: shared/phone-receptionist.js. Tests: tests/phone-receptionist.test.js
 
 import { safeEqual } from './access-auth.js';
+import { joshHeartbeat } from './alerts.js';
 import { phoenixToday } from '../../shared/business-rules.js';
 import { addDays, phoenixHour, WEEKDAY_SLOTS, WEEKEND_SLOTS } from '../../shared/booking-slots.js';
 import { SERVICE_PAGES, AREAS, HOW_IT_WORKS, PHONE } from '../../shared/site-pages.js';
@@ -78,6 +80,9 @@ export async function handleReceptionist({ request, env }) {
 
   try {
     switch (body?.action) {
+      case 'heartbeat':
+        return json({ ok: true, result: await joshHeartbeat(env, a) });
+
       case 'info':
         return json({ ok: true, result: receptionistInfo() });
 

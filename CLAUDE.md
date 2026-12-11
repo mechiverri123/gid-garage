@@ -107,6 +107,14 @@ Treat all business data, customer data, schedules, payments, outbound messages, 
 - **Hosting (2026-12-11):** DigitalOcean server 134.199.227.95 ($16/month, SFO3), systemd service `josh`, runs as a restricted user, restarts itself after a crash or reboot, keys in `/opt/josh/.env`. After changing `agent.py`, run `bash phone-agent/deploy.sh` (pushing to GitHub does not update him). Never also run `agent.py start` on the owner's PC: LiveKit would split calls between the two copies. Phone number: Twilio +1 928-437-0557.
 - **Rules and tests:** `shared/phone-receptionist.js`, `tests/phone-receptionist.test.js`.
 
+# 0.47 FAILURE ALERTS (2026-12-11)
+
+- **What it is:** when any part breaks, the owner gets a Telegram with the error code, plus "FIXED" when a standing problem clears. Code: `functions/_lib/alerts.js`; tests `tests/alerts.test.js`. Silent from 10 PM to 7 AM.
+- **Website functions:** `functions/_middleware.js` reports every 5xx or crash and never changes the response. **Every new function needs a line in `public/_routes.json`**, or it is unreachable (a test checks). Never list a page there: it would skip `_redirects`.
+- **Failures that still answer 200** (an email that didn't send, a booking not confirmed after the card saved) call `alertFailure()` themselves. Do the same for new ones; `reportError()` also does it. The same problem is sent once per 6 hours, 12 an hour at most, with keys, links and customer contact details removed.
+- **Standing checks:** `runHealth` in the every-minute worker (Josh's server every 5 min; Brevo, Stripe, Claude, Cartesia, Deepgram, Telegram, backup age, Facebook leads and SEO sources hourly). State is in R2 so a Supabase outage can still be reported.
+- **Josh's server:** `phone-agent/watch.py` (service `josh-watch`, its own keys in `/opt/josh-watch/.env`, readable only by root) checks Josh, the website, his AI accounts, Twilio's balance (under $5) and error log, and posts `heartbeat` to `/hooks/receptionist` every 2 minutes. Each side reports the other going quiet. If the website is down 10 minutes it phones the owner (7 AM to 10 PM).
+
 # 0.44 WARRANTY AND SIGNED TERMS (permanent, 2026-11-06)
 
 - **The warranty is a 30-day limited workmanship warranty. Never lengthen it** (owner decision).

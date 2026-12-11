@@ -27,6 +27,7 @@ import { resolvePeriodWindow, collectedRevenue, jobFromRow } from '../shared/bus
 import { leadFollowUpReason, unpaidJobs, isCancelled, reminderRepeatDays, nextRepeatDue } from '../shared/business-rules.js';
 import { createSeoStore } from './_lib/seo/store.js';
 import { createSeoOps } from './_lib/seo/ops.js';
+import { runHealth } from './_lib/alerts.js';
 import { pollMetaLeads, newLeadAlert, readJson, writeJson } from './_lib/jarvis-feeds.js';
 
 const TZ = 'America/Phoenix';
@@ -614,6 +615,16 @@ export async function onRequestPost({ request, env }) {
   } catch (error) {
     console.error('jarvis-proactive reminder error:', error);
     errors.push(`reminders: ${String(error?.message || error)}`);
+  }
+
+  // Is everything still working? Josh's server every 5 minutes, outside services hourly.
+  if (Number(parts.minute) % 5 === 2 && env.GID_PHOTOS) {
+    try {
+      const sent = await runHealth(env, (table, params) => sbGet(env, table, params), { hourly: Number(parts.minute) === 7 });
+      if (sent) actions.push(`health_alert:${sent}`);
+    } catch (error) {
+      errors.push(`health: ${String(error?.message || error)}`);
+    }
   }
 
   // Facebook/Instagram lead forms -> leads, every 5 minutes, 6 a.m.–10 p.m.

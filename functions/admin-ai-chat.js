@@ -26,6 +26,7 @@
 //   { type: 'error', message: string }
 // A conversation with no tool calls just streams a single 'final' line.
 
+import { alertFailure } from './_lib/alerts.js';
 import { loadVocabulary, vocabularyPrompt } from './_lib/vocabulary.js';
 import { createBusinessOps, cleanSearchText, writeResult } from './_lib/business-data.js';
 import { verifyAccess } from './_lib/access-auth.js';
@@ -1770,6 +1771,7 @@ export async function onRequestPost({ request, env }) {
           const detail = await res.text();
           const quota = res.status === 429 || res.status === 402 || /credit|quota|billing/i.test(detail);
           console.warn(`GID_AI_ERROR provider=anthropic status=${res.status} quota=${quota}`);
+          await alertFailure(env, { where: 'claude', code: res.status, detail });
           await send({ type: 'error', message: quota ? 'Claude is unavailable right now (Anthropic rate limit or billing). Screen commands still work.' : `Claude API error: ${detail.slice(0, 300)}` });
           break;
         }

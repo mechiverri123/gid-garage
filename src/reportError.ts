@@ -6,6 +6,12 @@ export const SENTRY_DSN = (import.meta as any).env?.VITE_SENTRY_DSN as string | 
 
 export async function reportError(error: unknown, extra: Record<string, any> = {}) {
   try {
+    // A page that crashed for someone goes to the owner's Telegram. Not the missing-file
+    // error an open tab gets after an update; a reload fixes that one.
+    const message = error instanceof Error ? error.message : String(error);
+    if (extra.source === 'ErrorBoundary' && import.meta.env.PROD && !/dynamically imported module|Importing a module script|preload CSS/i.test(message)) {
+      fetch('/hooks/page-error', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: message.slice(0, 300), page: location.pathname }) }).catch(() => {});
+    }
     if (!SENTRY_DSN) return;
     const m = SENTRY_DSN.match(/^https:\/\/([^@]+)@([^/]+)\/(.+)$/);
     if (!m) return;

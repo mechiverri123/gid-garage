@@ -4,6 +4,7 @@ import { isBookableSlot, phoenixHour } from '../shared/booking-slots.js';
 import { phoenixYmd } from '../shared/business-metrics.js';
 import { rowIsCancelled, rowWorkStarted } from '../shared/business-rules.js';
 import { vehicleRecalls } from './_lib/recalls.js';
+import { alertFailure } from './_lib/alerts.js';
 import { quickQuoteVehicle } from './_lib/quick-quote.js';
 // Cloudflare Pages Function — POST /api/customer
 // PUBLIC customer operations that legitimately need DB access, now that the
@@ -108,7 +109,7 @@ export async function onRequestPost({ request, env }) {
       headers: { 'api-key': brevoKey, 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    if (!r.ok) console.error('Brevo send failed:', r.status, await r.text());
+    if (!r.ok) await alertFailure(env, { where: 'email', code: r.status, detail: await r.text() });
   }
 
   // Sends a text via Brevo's transactional SMS API. Requires a Brevo account
