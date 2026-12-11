@@ -23,13 +23,14 @@ const MAX_PER_HOUR = 12;
 
 // What it means for him, by check name or function path.
 const MEANS = {
-  josh: 'Josh may not be answering calls. If his server is down, Twilio should ring your cell instead.',
+  josh: 'Josh may not be answering calls. Check your missed calls.',
   'josh-line': 'Josh isn\'t connected to the phone line. Calls may not be answered.',
   site: 'Customers may not be able to open the website.',
   brain: "Josh's main AI isn't answering. His backup should be handling calls.",
   'brain-backup': "Josh's backup AI and his voice run on this account (xAI).",
   hearing: "Josh's hearing (Deepgram) isn't working. His backup should be handling calls.",
   twilio: 'Twilio carries the phone line. If the balance runs out, calls stop.',
+  'missed-call': 'Your cell rang instead. If you missed it too, check your recent calls and call them back.',
   scheduled: 'Reminders, lead alerts and the morning brief have stopped.',
   email: 'Booking confirmations, invoices and receipts may not be sending.',
   stripe: 'Card payments may not be working.',
@@ -55,7 +56,7 @@ const LABEL = {
   'jarvis-hearing': 'Jarvis hearing (Deepgram)', telegram: 'Telegram', backup: 'Database backup', leads: 'Facebook leads',
   'api-customer': 'Customer pages', 'admin-api-data': 'Admin', 'admin-ai-chat': 'Jarvis chat', 'save-card': 'Saving a card', 'customer-charge': 'Customer payment', 'admin-charge': 'Charging a card',
   'hooks/receptionist': 'Josh\'s link to the website', 'hooks/proactive': 'Reminders and alerts', 'cron-backup-database': 'Database backup', 'cron-review-followups': 'Review request emails', 'lead-capture': 'Lead capture',
-  'josh-log': 'Josh', page: 'A website page crashed',
+  'josh-log': 'Josh', 'missed-call': 'Josh missed a call', page: 'A website page crashed',
 };
 const label = name => LABEL[name] || (name.startsWith('seo:') ? `SEO: ${name.slice(4).replace(/_/g, ' ')}` : name);
 

@@ -93,3 +93,21 @@ test('a broken store or Telegram never throws into the request', async () => {
     assert.equal(await alertFailure({}, { where: 'x', detail: 'y' }), false);
   } finally { r.done(); }
 });
+
+test('a call Josh misses rings the owner, and only Twilio can use the route', async () => {
+  const { onRequestPost, phoneSignature } = await import('../functions/hooks/phone.js');
+  const r = rig(); const waits = []; r.env.RECEPTIONIST_SECRET = 's';
+  const call = async (form, sig) => {
+    const u = `https://gidgarage.com/hooks/phone?cell=%2B19285550100&sig=${sig ?? await phoneSignature('s', '+19285550100')}`;
+    return onRequestPost({ request: new Request(u, { method: 'POST', body: new URLSearchParams(form) }), env: r.env, waitUntil: p => waits.push(p) });
+  };
+  try {
+    assert.equal((await call({}, 'nope')).status, 403);
+    assert.match(await (await call({ CallSid: 'x' })).text(), /timeout="12".*<Sip>sip:\+19284370557@/);
+    assert.match(await (await call({ DialCallStatus: 'completed' })).text(), /<Hangup\/>/);
+    assert.equal(waits.length, 0);
+    assert.match(await (await call({ DialCallStatus: 'no-answer' })).text(), /\+19285550100<\/Dial><Say>/);
+    await Promise.all(waits);
+    assert.match(r.sent[0], /Josh missed a call/);
+  } finally { r.done(); }
+});

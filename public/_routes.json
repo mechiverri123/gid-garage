@@ -21,6 +21,7 @@
     "/google-reviews",
     "/hooks/business",
     "/hooks/page-error",
+    "/hooks/phone",
     "/hooks/proactive",
     "/hooks/receptionist",
     "/hooks/telegram",
