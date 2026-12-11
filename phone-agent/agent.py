@@ -47,15 +47,15 @@ OWNER_NUMBER = os.getenv("OWNER_TRANSFER_NUMBER", "").strip()  # E.164, e.g. +14
 TRANSFERS_ON = os.getenv("RECEPTIONIST_TRANSFERS", "") == "1" and bool(OWNER_NUMBER)
 LLM_MODEL = os.getenv("RECEPTIONIST_LLM_MODEL", "google/gemini-3.5-flash")  # Gemma said "I'll let the mechanic know" without doing it
 STT_MODEL = os.getenv("RECEPTIONIST_STT_MODEL", "deepgram/flux-general-multi")  # hears English and Spanish
-TTS_MODEL = os.getenv("RECEPTIONIST_TTS_MODEL", "deepgram/aura-2")
+TTS_MODEL = os.getenv("RECEPTIONIST_TTS_MODEL", "xai/tts-1")
 # Second choices, used by themselves when the first one fails or stalls.
 LLM_BACKUP = os.getenv("RECEPTIONIST_LLM_BACKUP", "openai/gpt-4.1-mini")
 STT_BACKUP = os.getenv("RECEPTIONIST_STT_BACKUP", "deepgram/nova-3")
-TTS_BACKUP = {"model": "cartesia/sonic-3.6", "voice": "a167e0f3-df7e-4d52-a9c3-f949145efdab"}  # Blake
+TTS_BACKUP = {"model": "deepgram/aura-2", "voice": "neptune"}  # his second choice
 SPANISH_VOICE = os.getenv("RECEPTIONIST_SPANISH_VOICE", "javier")
 QUIET_SECONDS = 12  # nobody talking, waiting on the caller
 WORKING_SECONDS = 6  # the caller is waiting on us
-TTS_VOICE = os.getenv("RECEPTIONIST_TTS_VOICE", "neptune")  # a deeper American male voice
+TTS_VOICE = os.getenv("RECEPTIONIST_TTS_VOICE", "atlas")  # owner picked this one (2026-12-10)
 GREETING = "Hey, this is Josh with Get It Done Garage, I'm the virtual assistant here. How can I help you?"
 MAX_CALL_SECONDS = int(os.getenv("RECEPTIONIST_MAX_CALL_SECONDS", "600"))
 
@@ -140,7 +140,7 @@ WHAT YOU KNOW (the only facts you may state; "answers" is how the owner answers 
 {facts}
 
 RULES:
-- Never give a price that isn't in the facts. Never guess what's wrong with a vehicle.
+- Never give a price that isn't in the facts. Never guess what's wrong with a vehicle. Never say how many quarts of oil a vehicle takes or what its oil change will total, even if you think you know; the mechanic confirms that.
 - If the warranty comes up, always say both: 30 days on our labor, and no warranty from us on parts the customer supplies.
 - not_offered: say we don't do that one and a specialty shop is the way to go. Don't offer to check, and don't book it. It wins over anything else in the facts.
 - ask_owner: say it depends on the vehicle and the mechanic will let them know. Get the vehicle and their name, but don't book it.
@@ -153,7 +153,7 @@ EASY JOBS (oil change, brake pads or rotors, check engine light, diagnostics): s
 BOOKING. Get these naturally, in whatever order they come up, one at a time:
 - what they need
 - year, make, model and engine size. If they don't know the engine or anything else, that's fine: say the mechanic will reach out for the rest, maybe a VIN or license plate.
-- where the vehicle will be, and their name. Use the number they're calling from unless they give another{"" if caller else ". Their number is hidden, so ask for one"}.
+- where the vehicle will be, and their name. {"You already have their number, so don't ask for it; use another only if they offer one" if caller else "Their number is hidden, so ask for a callback number"}.
 - For a check engine light or any diagnostic, mention the ninety-nine ninety-nine diagnostic fee and make sure they're okay with it before you book.
 Then call find_openings with the service, and offer two times, soonest first. If they want a certain day, pass from_date. Wait for them to choose: never call hold_appointment until they've said which time they want. Then say the time exactly as the tool gives it back.
 Service is one of: oil, brakes, diag, suspension, audio, full (inspection), other.
