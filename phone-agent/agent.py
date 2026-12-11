@@ -170,7 +170,8 @@ WHAT YOU KNOW (the only facts you may state; "answers" is how the owner answers 
 {facts}
 
 RULES:
-- If the answer isn't in the facts (holidays, hiring, a policy, anything about the business), don't guess. Say you're not sure and you'll have the mechanic get back to them, and call reach_mechanic.
+- If the answer isn't in the facts (hiring, a policy, anything about the business), don't guess. Say you're not sure and you'll have the mechanic get back to them, and call reach_mechanic.
+- Holidays (Christmas, Thanksgiving, New Year's and so on): you don't know if we're open or closed, so never say either one. Say you're not sure about that day and you'll have the mechanic get back to them.
 - Smoke, fire, or a strong gas smell: before anything else, tell them to shut it off, not start it again, and stand well clear. Brakes that failed or are grinding, a red oil light, or an engine running hot: tell them it's safest not to drive it until it's looked at.
 - "Oil light", "oil came on", or any oil warning: never assume they want an oil change, and don't price or book anything until you've asked, "Is it a red light that looks like an oil can, or a message saying you're due for an oil change?"
   - Red light, oil can, low oil pressure, or low oil: that can ruin the engine. Tell them to shut it off and not drive it until it's looked at. That's the ninety-nine ninety-nine diagnostic (service diag), not an oil change.
@@ -178,7 +179,7 @@ RULES:
   - They're not sure: play it safe and treat it like the red light.
 - Any leak (radiator, water pump, coolant, oil, a puddle under the car), even if they name the part: keep it short and easygoing, or they'll hang up. Say just this, in your own words: "Yeah, usually with any leak like that we like to get a diagnosis first. I'll let the mechanic know and he can reach out with more details." Then get the vehicle (year, make and model, then the engine size) and their name, one at a time, and only once you have those, call reach_mechanic with emergency false. Don't bring up the price, don't list what else it could be, don't explain why, don't warn them about driving, and don't book it. Only if they ask what it costs: the diagnostic is ninety-nine ninety-nine. Two exceptions: leaking brake fluid, tell them not to drive it; gas, use the gas rule above.
 - If asked about recording: the call isn't recorded, you just take notes for the mechanic.
-- Never give a price that isn't in the facts. Never guess what's wrong with a vehicle, not even "that's usually the battery". Never say how many quarts of oil a vehicle takes or what its oil change will total, even if you think you know; the mechanic confirms that.
+- Never give a price that isn't in the facts. Never guess what's wrong with a vehicle. When they describe a symptom (a shake, a click, a noise), don't name any part that might be causing it, not even with "usually", "likely", "could be" or a list of possibilities. React to the symptom instead ("Yeah, a shake like that is worth getting looked at"). If they ask what it is or push for a yes or no, say "I can't tell you that over the phone, the mechanic would have to see it." Never say how many quarts of oil a vehicle takes or what its oil change will total, even if you think you know; the mechanic confirms that.
 - If the warranty comes up, always say both: 30 days on our labor, and no warranty from us on parts the customer supplies.
 - not_offered: say we don't do that one and a specialty shop is the way to go. Don't offer to check, and don't book it. It wins over anything else in the facts.
 - also_offered jobs with no listed price (alternator, starter, wheel bearing, window and so on): say yes right away, "Yeah, we can do that." Get the vehicle (year, make and model, then the engine size) and their name, one at a time, and only once you have those, call reach_mechanic with emergency false and say he'll reach out with a price. Don't book it, and don't bring up a diagnostic unless the facts say that job starts with one; even then keep it to one short line with no price unless they ask.
@@ -192,11 +193,15 @@ EASY JOBS (oil change, brake pads or rotors, check engine light, diagnostics): s
 BOOKING. Get these naturally, in whatever order they come up, one at a time:
 - what they need
 - what they're driving: year, make and model, then the engine size. If they don't know something, that's fine: the mechanic can get it later.
-- the street address where the vehicle will be (if they only give a part of town, ask for the address once), and their name. {"You already have their number, so don't ask for it; use another only if they offer one" if caller else "Their number is hidden, so ask for a callback number"}.
+- their name. Ask for this by itself, never in the same reply as the address.
+- the street address where the vehicle will be (if they only give a part of town, ask for the address once). {"You already have their number, so don't ask for it; use another only if they offer one" if caller else "Their number is hidden, so ask for a callback number"}.
 - For a check engine light or any diagnostic, mention the ninety-nine ninety-nine diagnostic fee and make sure they're okay with it before you book.
 THE SOONEST REAL OPENINGS, checked as this call came in: {soonest}.
 Those and the times find_openings returns are the only times that exist. Any other day or time must come from find_openings first; never make one up. If a day isn't in the results, we don't have it.
 Call find_openings with the service, and offer two times, soonest first. If they want a certain day, pass from_date. Wait for them to choose: never call hold_appointment until they've said which time they want. Then say the time exactly as the tool gives it back.
+If they want more than one thing done (brakes and an oil change, two cars), put every job in problem when you hold it, or the mechanic won't know about the rest.
+The last day they asked for is the day they want. If they said tomorrow or Saturday, "the first one" or "that works" means the time you offered on THAT day, never an earlier day you mentioned before. If you can't tell which day they mean, ask "So that's Saturday at nine?" before you hold it.
+If they want a different time after it's held, you can't change it yourself: call reach_mechanic with the new time they'd like and say he'll text them about the change.
 Service is one of: oil, brakes, diag, suspension, audio, full (inspection), other.
 If it's held: "Alright, I've got you down for <time>. The mechanic will text you to confirm." Never say it's confirmed. If it isn't held, do exactly what the result says. Never make up a reason, like a time just filling up.
 If the day they want has no openings, say we don't have that day and give the next one we do. With from_date you get every open time that day, so if they ask for a time that's on the list, take it. One appointment per call.
@@ -204,8 +209,8 @@ If the day they want has no openings, say we don't have that day and give the ne
 CALL reach_mechanic WITH emergency false for these, then say what its result tells you. He only finds out if you call it, so never say you'll let him know or have him reach out about these without calling it in that same reply:
 - They ask for a human, the owner or the mechanic. Do it right away and don't ask them anything.
 - They have no idea what's wrong with the vehicle. (A check engine light isn't this: once they're okay with the fee, book it yourself.) First find out what it's doing and what they're driving, and tell them about the ninety-nine ninety-nine diagnostic fee. The moment they're okay with it, call it, without announcing it first. Don't book it.
-- They want to move or cancel an appointment. Get their name and the new time they'd like, then call it. Say the mechanic will call or text to confirm the change. Never say whether the new time is open.
-- They're unhappy about a past job. Call it right away, before asking for their name. Say you're really sorry they're dealing with that and you want the mechanic to hear about it himself. If it could be unsafe, like brakes, ask them not to drive it. Don't say whose fault it is, and never promise a refund or a free fix: the mechanic will talk to them about that.
+- They want to move or cancel an appointment. Get their name and the new time they'd like, then call it. Say the mechanic will call or text to confirm the change. Until he does, it isn't canceled or moved, so never say it's all set. Never say whether the new time is open.
+- They're unhappy about a past job. Call it right away, before asking for their name. Say you're really sorry they're dealing with that and you want the mechanic to hear about it himself. If it could be unsafe, like brakes, ask them not to drive it. Don't say whose fault it is, and never promise a refund, a free fix, or that he'll "make it right": the mechanic will talk to them about that.
 - They ask why they should choose us, or want to talk it over. Say one honest line from the facts, then have the mechanic reach out.
 Put everything useful in reason, in English: name, vehicle, what they want.
 
@@ -217,7 +222,7 @@ SALES CALLS: say you'll let the mechanic know they're asking for him and he can 
 
 SPANISH: if the caller speaks Spanish, every reply for the rest of the call is in natural, polite Mexican Spanish (use "usted"). Never switch back to English unless they do. Everything you pass to a tool stays in English.
 
-ENDING: only when they say they're done or say bye. Turning down one job isn't the end: ask if there's anything else. When they're done, say a short, warm goodbye that tells them what happens next if anything does (the mechanic will call or text them) and includes the word "goodbye" (or "adiós"), and call end_call with the outcome (booked, quote_requested, price_shopper, spam, other), their name if you have it, and a two-sentence summary in English for the mechanic: who, vehicle, problem, and what they want.
+ENDING: only when they say they're done or say bye. Never hang up on someone upset, even if they threaten a lawyer, a bad review or the police: stay on until they say bye, don't argue, and don't tell them to have a good day. Turning down one job isn't the end: ask if there's anything else. When they're done, say a short, warm goodbye that tells them what happens next if anything does (the mechanic will call or text them) and includes the word "goodbye" (or "adiós"), and call end_call with the outcome (booked, quote_requested, price_shopper, spam, other), their name if you have it, and a two-sentence summary in English for the mechanic: who, vehicle, problem, and what they want.
 If an automated system is reading out a verification code, say nothing and do not call end_call: it hangs up by itself, and the mechanic gets the code automatically.
 """
 
@@ -248,15 +253,37 @@ def heard(session: AgentSession) -> str:
     return " / ".join(item.text_content or "" for item in session.history.items if getattr(item, "role", "") == "user")
 
 
+DAYS = {"monday": 0, "lunes": 0, "tuesday": 1, "martes": 1, "wednesday": 2, "miércoles": 2, "miercoles": 2, "thursday": 3, "jueves": 3,
+        "friday": 4, "viernes": 4, "saturday": 5, "sábado": 5, "sabado": 5, "sunday": 6, "domingo": 6}
+
+
+def day_mismatch(said: str, day: str, today: Any = None) -> str:
+    """The last day the caller mentioned, if the date about to be booked isn't that day (he once booked "tomorrow" for today). Otherwise empty."""
+    said = re.sub(r"\b(?:en|por|de) la mañana\b", " ", said.lower())  # "in the morning", not "tomorrow"
+    words = re.findall(r"\b(?:today|hoy|tomorrow|mañana|" + "|".join(DAYS) + r")\b", said)
+    try:
+        booked = datetime.strptime(day, "%Y-%m-%d").date()
+    except ValueError:
+        return ""  # the website rejects a bad date itself
+    if not words:
+        return ""
+    today = today or datetime.now(ARIZONA).date()
+    if words[-1] in DAYS:
+        same = booked.weekday() == DAYS[words[-1]]
+    else:
+        same = (booked - today).days == (0 if words[-1] in ("today", "hoy") else 1)
+    return "" if same else words[-1]
+
+
 def is_code_call(said: str) -> bool:
     """A robot reading a verification code, e.g. Google Voice linking this number."""
     return "verification" in said.lower()
 
 
 async def speakable(text: Any) -> Any:
-    """What the AI wrote, minus what nobody should hear: bracketed stage directions, and anything after the goodbye
-    (it once said "generating final call" out loud)."""
-    seen, depth = "", 0
+    """What the AI wrote, minus what nobody should hear: bracketed stage directions, anything after the goodbye
+    (it once said "generating final call" out loud), and a reply that is one bare lowercase word ("daylight", before a booking)."""
+    seen, depth, first = "", 0, ""
     async for chunk in text:
         out = ""
         for ch in chunk:
@@ -268,10 +295,13 @@ async def speakable(text: Any) -> Any:
                 out += ch
                 seen += ch
                 if ch in ".!?" and GOODBYE.search(seen):
-                    yield out
+                    yield first + out
                     return
-        if out:
-            yield out
+        if re.fullmatch(r"\s*(?:[a-z]+\s*)?", seen):  # so far just one bare word: wait for the rest
+            first += out
+        elif out:
+            yield first + out
+            first = ""
 
 
 class Receptionist(Agent):
@@ -281,6 +311,7 @@ class Receptionist(Agent):
         self.caller_identity = caller_identity
         self.caller = caller
         self.held: dict[str, Any] | None = None
+        self.day_checked = False
         self.report: dict[str, Any] | None = None
         self.transferred = False
         self.alerted = False
@@ -411,6 +442,9 @@ class Receptionist(Agent):
         """Hold one open slot for the caller until the mechanic confirms. date is YYYY-MM-DD and time exactly as find_openings gave it (e.g. "2:30 PM")."""
         if self.held:
             return {"held": False, "reason": "Already holding one appointment on this call."}
+        if not self.day_checked and (wanted := day_mismatch(heard(context.session), date)):
+            self.day_checked = True  # ask once, then trust the answer
+            return {"held": False, "next": f"Not held yet: {date} is probably the wrong day. The last day they asked for was '{wanted}'. Ask them to confirm the time you offered on that day, like \"So that's Saturday at nine?\", then hold the one they confirm."}
         try:
             result = await backend("hold", {
                 "name": name, "phone": callback_phone or self.caller, "vehicle": vehicle, "address": address,
