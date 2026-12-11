@@ -78,6 +78,18 @@ Treat all business data, customer data, schedules, payments, outbound messages, 
 **Incident that established this rule (2026-10-01):** `bookings.paid_at`, `signed_at`, and `created_at` were `timestamp without time zone` even though the app wrote UTC ISO timestamps. PostgreSQL/Supabase discarded the timezone semantics. This made Sep 30 Arizona payments appear as Oct 1 to some calculations, caused Revenue and Net Profit to disagree, and displayed a 1:27 PM Arizona signature as 8:27 PM. These columns were migrated to `timestamptz`. Do not reintroduce this class of bug.
 
 ---
+# 0.46 AI PHONE RECEPTIONIST (2026-12-11)
+
+- **What it is:** `phone-agent/`, a separate LiveKit Cloud agent (`gid-receptionist`). Google Voice forwards calls to its LiveKit number, and it answers every call (owner decision). Setup: `phone-agent/README.md`.
+- **Its only access:** `POST /hooks/receptionist` (`functions/_lib/receptionist.js`), authenticated by `RECEPTIONIST_SECRET` and never the Jarvis secret. The actions are `info` (public site wording only), `openings`, `hold` and `call_summary`. **Never give it job, customer or money tools.** The agent refuses any participant that isn't a phone (SIP) call.
+- **Holds:** a held slot is a real BOOKED job with `garage_notes = HOLD_NOTE`, so the website calendar sees the slot as taken.
+  - The lead is `source: phone`, `campaign: ai_receptionist`. The proactive website-booking alert doesn't pick it up.
+  - Limits: one hold per call, and 2 per caller phone per 24 h.
+  - The owner gets a Telegram message with Confirm / Decline (`rcpt:ok|no:<id>`, handled in `jarvis-telegram.js`).
+  - Confirm keeps the job and marks the lead booked. Decline runs `cancelJobPlan` and marks the lead lost.
+  - Either way the owner gets a text to paste in Google Voice. Both buttons act only while the hold note is still on the job.
+- **Rules and tests:** `shared/phone-receptionist.js`, `tests/phone-receptionist.test.js`.
+
 # 0.44 WARRANTY AND SIGNED TERMS (permanent, 2026-11-06)
 
 - **The warranty is a 30-day limited workmanship warranty. Never lengthen it** (owner decision).

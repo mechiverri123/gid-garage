@@ -14,6 +14,9 @@
 // as the Command Center. It does NOT route through LiveKit or alter voice.
 
 import { onRequestPost as runAdminAI } from './admin-ai-chat.js';
+import { cancelJobPlan, leadStatusUpdate } from '../shared/business-rules.js';
+import { jobFromRow } from '../shared/business-metrics.js';
+import { HOLD_NOTE, customerText, parseReceptionistCallback } from '../shared/phone-receptionist.js';
 
 const HISTORY_LIMIT = 12;
 const TELEGRAM_TEXT_LIMIT = 3900;
@@ -192,6 +195,35 @@ async function extractFinalText(response) {
   return { finalText: finalText || 'I did not get a text response. Nothing was changed unless I explicitly confirmed it.', context };
 }
 
+// Confirm / Decline on an AI phone booking (shared/phone-receptionist.js).
+// Confirm keeps the job and marks the lead booked; Decline cancels the job
+// exactly like the admin button and marks the lead lost. Either way the owner
+// gets a ready-to-paste text for the customer. Only acts once per booking.
+async function handleReceptionistButton(env, botToken, ownerChatId, cq) {
+  const answer = text => telegramRequest(botToken, 'answerCallbackQuery', { callback_query_id: cq.id, text });
+  if (normalizeId(cq.message?.chat?.id) !== ownerChatId || normalizeId(cq.from?.id) !== ownerChatId) return; // owner only
+  const parsed = parseReceptionistCallback(cq.data);
+  if (!parsed) return answer('Unknown button.');
+  const { url, key } = supabaseConfig(env);
+  const headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
+  const id = encodeURIComponent(parsed.bookingId);
+  const rows = await fetch(`${url}/rest/v1/bookings?select=*&id=eq.${id}`, { headers }).then(r => (r.ok ? r.json() : []));
+  const b = rows[0];
+  if (!b) return answer('That booking is gone.');
+  if (b.garage_notes !== HOLD_NOTE) return answer('Already handled.');
+  const patch = (path, fields) => fetch(`${url}/rest/v1/${path}`, { method: 'PATCH', headers: { ...headers, Prefer: 'return=representation' }, body: JSON.stringify(fields) });
+  const ok = parsed.decision === 'ok';
+  const fields = ok ? { garage_notes: '📞 Booked by the AI phone line. Confirmed by you.' } : { ...cancelJobPlan(jobFromRow(b)).fields, garage_notes: '📞 Booked by the AI phone line. Declined by you.' };
+  // Guarded on the hold note, so a double tap can't act twice.
+  const res = await patch(`bookings?id=eq.${id}&garage_notes=eq.${encodeURIComponent(HOLD_NOTE)}`, fields);
+  if (!res.ok) return answer('Could not update the booking. Try again or use admin.');
+  if (!(await res.json()).length) return answer('Already handled.');
+  await patch(`leads?booking_id=eq.${id}`, leadStatusUpdate(ok ? 'booked' : 'lost')).catch(() => {});
+  await answer(ok ? 'Confirmed.' : 'Declined and cancelled.');
+  await telegramRequest(botToken, 'editMessageReplyMarkup', { chat_id: ownerChatId, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
+  await sendTelegramText(botToken, ownerChatId, `${ok ? '✅ Confirmed' : '❌ Declined'}. Text this to ${b.phone || 'the customer'} in Google Voice:\n\n${customerText(parsed.decision, b)}`);
+}
+
 export async function onRequestPost({ request, env }) {
   const botToken = env.TELEGRAM_BOT_TOKEN;
   const webhookSecret = env.TELEGRAM_WEBHOOK_SECRET;
@@ -211,6 +243,11 @@ export async function onRequestPost({ request, env }) {
   trace('telegram_authenticated');
 
   const update = await request.json().catch(() => null);
+  if (update?.callback_query) {
+    await handleReceptionistButton(env, botToken, ownerChatId, update.callback_query)
+      .catch(e => trace('receptionist_button_failed', { error: String(e?.message || e).replace(/bot\d+:[\w-]+/g, 'bot<redacted>').slice(0, 300) }));
+    return json({ ok: true });
+  }
   const message = update?.message;
   if (!message) { trace('telegram_ignored', { reason: 'no_message' }); return json({ ok: true }); }
 

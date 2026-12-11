@@ -39,3 +39,7 @@ audit/
 graphify-out/20*/
 
 claude-continue.bat
+
+# AI phone receptionist
+phone-agent/.venv/
+phone-agent/.env*
