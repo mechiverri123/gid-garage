@@ -26,6 +26,7 @@ from livekit.agents import (
     AgentSession,
     JobContext,
     RunContext,
+    StopResponse,
     function_tool,
     inference,
     llm,
@@ -50,17 +51,20 @@ TTS_MODEL = os.getenv("RECEPTIONIST_TTS_MODEL", "cartesia/sonic-3.6")
 LLM_BACKUP = os.getenv("RECEPTIONIST_LLM_BACKUP", "openai/gpt-4.1-mini")
 STT_BACKUP = os.getenv("RECEPTIONIST_STT_BACKUP", "deepgram/nova-3")
 TTS_BACKUP = {"model": "deepgram/aura-2", "voice": "thalia"}
-QUIET_SECONDS = 7  # dead air before the agent speaks up
+QUIET_SECONDS = 12  # nobody talking, waiting on the caller
+WORKING_SECONDS = 6  # the caller is waiting on us
 TTS_VOICE = os.getenv("RECEPTIONIST_TTS_VOICE", "")  # Cartesia voice id; empty = provider default
 MAX_CALL_SECONDS = int(os.getenv("RECEPTIONIST_MAX_CALL_SECONDS", "600"))
 
 
+# The AI sometimes says this and then never does it.
+PROMISE = re.compile(r"\b(reach|get|contact|message|check with) the mechanic\b|\bif the mechanic is available\b", re.I)
 EMERGENCY = re.compile(r"\bstranded\b|\bstuck (on|at|in)\b|\bside of the (road|highway|freeway|interstate)\b|\bbroke(n)? down (on|in|at)\b|\bemergency\b(?! brake)", re.I)
 
 
 def awake(now: datetime) -> bool:
-    """Hours when a caller can expect the mechanic to call back soon: 8 AM to 8 PM Arizona."""
-    return 8 <= now.hour < 20
+    """Hours when a caller can expect the mechanic to call back soon: 8 AM to 10 PM Arizona."""
+    return 8 <= now.hour < 22
 
 
 async def backend(action: str, args: dict[str, Any] | None = None) -> Any:
@@ -112,8 +116,8 @@ BOOKING (only when they want an appointment):
 5. If hold_appointment says slot_unavailable, offer other openings. If it says limit_reached or anything else fails, take a message instead.
 - Only one appointment per call.
 
-A REAL PERSON: if they ask for a human, a real person, the owner or the mechanic, say "I'll see if the mechanic is available", call reach_mechanic with emergency false right away, and then say what its result tells you. Do not ask for their name, number, vehicle or anything else, and don't try to talk them out of it.
-EMERGENCY: if the caller is stranded or it's an emergency, say "One moment, let me reach the mechanic", then call reach_mechanic with emergency true right away, before asking for details. Do what its result says. Never promise an exact time the mechanic will call or come out. If anyone is hurt or in danger, such as stopped in traffic, tell them to call 911 first.
+A REAL PERSON: if they ask for a human, a real person, the owner or the mechanic, call reach_mechanic with emergency false right away, without saying anything first, and then say what its result tells you. Do not ask for their name, number, vehicle or anything else, and don't try to talk them out of it.
+EMERGENCY: if the caller is stranded or it's an emergency, call reach_mechanic with emergency true right away, without saying anything first, and then do what its result says. Ask for the details one question at a time; each answer goes straight to the mechanic's phone. Never promise an exact time the mechanic will call or come out. If anyone is hurt or in danger, such as stopped in traffic, tell them to call 911 first.
 
 ENDING: when the caller is done, say a short goodbye, then call end_call with the outcome
 (booked, quote_requested, price_shopper, spam, other), the caller's name if known, and a two-sentence summary for the mechanic
@@ -149,7 +153,12 @@ class Receptionist(Agent):
         self.alerted = False
         self.alerted_emergency = False
         self.transferring = False
+        self.tried_transfer = False
+        self.handled_emergency = False
         self.alert_lock = asyncio.Lock()
+        self.alert_text = ""
+        self.last_said = ""
+        self.relayed = 0
 
     async def alert(self, reason: str, emergency: bool) -> bool:
         """Telegram the mechanic, once per call (again if it turns into an emergency)."""
@@ -159,6 +168,7 @@ class Receptionist(Agent):
                     if (await backend("urgent", {"phone": self.caller, "reason": reason, "emergency": emergency})).get("alerted"):
                         self.alerted = True
                         self.alerted_emergency = self.alerted_emergency or emergency
+                        self.alert_text = reason
                 except Exception as exc:
                     print(f"GID_PHONE urgent alert failed: {exc}")
             return self.alerted
@@ -190,15 +200,27 @@ class Receptionist(Agent):
             self.held = result
         return result
 
-    @function_tool
-    async def reach_mechanic(self, context: RunContext, reason: str, emergency: bool) -> Any:
-        """Alert the mechanic right now. reason: what the caller said, with the location if given. emergency: true only if stranded or in an emergency, false if they just want a person."""
+    async def relay(self, answer: str) -> None:
+        """During an emergency, send each thing the caller says to the mechanic as it's said."""
+        if not self.alerted_emergency or self.relayed >= 15 or not answer.strip() or answer in self.alert_text:
+            return
+        self.relayed += 1
+        asked = self.last_said.strip().split("\n")[-1][-160:]
+        async with self.alert_lock:  # keeps the messages in order
+            try:
+                await backend("urgent", {"phone": self.caller, "reason": answer, "asked": asked, "followup": True})
+            except Exception as exc:
+                print(f"GID_PHONE relay failed: {exc}")
+
+    async def notify(self, session: AgentSession, reason: str, emergency: bool) -> dict[str, Any]:
+        """Message the mechanic, ring him too for a daytime emergency, and return what to tell the caller."""
+        day = awake(datetime.now(ARIZONA))
         await self.alert(reason, emergency)
         # Live transfer only for emergencies, in hours he'd pick up; asking for a person gets a message (owner, 2026-12-10).
-        if TRANSFERS_ON and emergency and awake(datetime.now(ARIZONA)):
-            await context.wait_for_playout()
-            self.transferring = True
+        if TRANSFERS_ON and emergency and day and not self.tried_transfer:
+            self.tried_transfer = self.transferring = True
             try:
+                await asyncio.wait_for(session.say("Let me try to get the mechanic on the line. One moment.", allow_interruptions=False).wait_for_playout(), 10)
                 res = await self.ctx.api.sip.transfer_sip_participant(api.TransferSIPParticipantRequest(
                     room_name=self.ctx.room.name, participant_identity=self.caller_identity,
                     transfer_to=f"tel:{OWNER_NUMBER}", play_dialtone=True,
@@ -213,15 +235,36 @@ class Receptionist(Agent):
             if self.transferred:
                 self.report = self.report or {"outcome": "other", "summary": f"Transferred to you: {reason}"}
                 return {"transferred": True}
-        told = "I've sent the mechanic a message" if self.alerted else "I can't reach the mechanic this second, but I'll pass this on as soon as we hang up"
-        told += ". " + ("Expect a call or text soon" if awake(datetime.now(ARIZONA)) else "It's late, so they may not be available until morning")
+        if not self.alerted:
+            told = "I can't reach the mechanic this second, but I'll pass this on as soon as we hang up."
+        elif day:
+            told = "I've reached out to the mechanic. Look out for a call or text shortly."
+        else:
+            told = "I've messaged the mechanic. It's late, so they may not be available until morning."
         if emergency:
-            then = "Then get their name, exact location, the vehicle and what happened, and confirm the number to call back."
+            then = "If they could be in danger, tell them to call 911 first. Then ask for their exact location. After that ask, one at a time: the vehicle, what happened, their name, and whether this is the best number to call."
         elif self.caller:
             then = "Ask for no details. Just ask if there's anything else, and say goodbye if not."
         else:
             then = "Their number is hidden, so ask only for a number to reach them at."
-        return {"transferred": False, "next": f"You can't connect them live. Tell them: {told}. {then}"}
+        return {"transferred": False, "next": f'Say: "{told}" {then}'}
+
+    async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
+        """An emergency is handled here, in code. The AI only says what comes next."""
+        said = new_message.text_content or ""
+        if self.alerted_emergency or self.handled_emergency or not EMERGENCY.search(said):
+            return
+        self.handled_emergency = True
+        result = await self.notify(self.session, f'Caller said: "{said}"', True)
+        if result["transferred"]:
+            raise StopResponse()
+        turn_ctx.add_message(role="system", content=f"The mechanic has already been messaged; do not call reach_mechanic. {result['next']}")
+
+    @function_tool
+    async def reach_mechanic(self, context: RunContext, reason: str, emergency: bool) -> Any:
+        """Alert the mechanic right now. reason: what the caller said, with the location if given. emergency: true only if stranded or in an emergency, false if they just want a person."""
+        self.handled_emergency = self.handled_emergency or emergency
+        return await self.notify(context.session, reason, emergency)
 
     @function_tool
     async def end_call(self, context: RunContext, outcome: str, summary: str, caller_name: str = "") -> Any:
@@ -235,10 +278,15 @@ class Receptionist(Agent):
 
 
 def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
-    """Never leave a caller in silence, and never wait on the AI to send an emergency alert."""
+    """Keeps a call from going quiet, relays emergency details live, and catches promises the AI didn't keep."""
     started = time.monotonic()
     state = {"last": started, "nudges": 0}
     tasks: set[asyncio.Task] = set()
+
+    def spawn(coro: Any) -> None:
+        t = asyncio.create_task(coro)
+        tasks.add(t)
+        t.add_done_callback(tasks.discard)
 
     def touch(who: str, ev: Any) -> None:
         state["last"] = time.monotonic()
@@ -248,14 +296,29 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
         state["last"] = time.monotonic()
         if ev.transcript.strip():
             state["nudges"] = 0
-        if ev.is_final and EMERGENCY.search(ev.transcript):
-            t = asyncio.create_task(agent.alert(f'Caller said: "{ev.transcript}"', True))
-            tasks.add(t)
-            t.add_done_callback(tasks.discard)
+
+    async def keep_promise(said: str) -> None:
+        await asyncio.sleep(1.5)  # a real tool call lands well inside this
+        if agent.alerted or agent.transferring or session.agent_state != "listening":
+            return
+        print("GID_PHONE promised the mechanic without calling the tool; doing it now")
+        result = await agent.notify(session, f"Asked for the mechanic. They said: {heard(session)[-300:]}", False)
+        if not result["transferred"]:
+            session.generate_reply(instructions=result["next"], tool_choice="none")
+
+    def on_item(ev: Any) -> None:
+        text = getattr(ev.item, "text_content", None) or ""
+        if getattr(ev.item, "role", "") == "user":
+            spawn(agent.relay(text))
+        elif getattr(ev.item, "role", "") == "assistant":
+            agent.last_said = text
+            if PROMISE.search(text) and not agent.alerted:
+                spawn(keep_promise(text))
 
     session.on("agent_state_changed", lambda ev: touch("agent", ev))
     session.on("user_state_changed", lambda ev: touch("caller", ev))
     session.on("user_input_transcribed", on_text)
+    session.on("conversation_item_added", on_item)
 
     async def loop() -> None:
         while True:
@@ -263,22 +326,22 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
             if agent.transferring or session.agent_state == "speaking" or session.user_state == "speaking":
                 state["last"] = time.monotonic()
                 continue
-            if time.monotonic() - state["last"] < QUIET_SECONDS or is_code_call(heard(session)):
+            working = session.agent_state == "thinking"
+            if time.monotonic() - state["last"] < (WORKING_SECONDS if working else QUIET_SECONDS) or is_code_call(heard(session)):
                 continue
             state["last"] = time.monotonic()
-            working = session.agent_state == "thinking"
             if not working:
                 state["nudges"] += 1
             print(f"GID_PHONE quiet line, nudge {state['nudges']} working={working}")
             try:
                 if working:
                     session.say("Still working on that, one moment.")
-                    continue
-                if state["nudges"] > 3:
+                elif state["nudges"] < 3:
+                    session.say("Are you still there?")
+                else:
                     await session.say("I can't hear you, so I'll let you go. Please call us back any time. Goodbye.", allow_interruptions=False)
                     await agent.ctx.api.room.delete_room(api.DeleteRoomRequest(room=agent.ctx.room.name))
                     return
-                session.say("I'm still here." if state["nudges"] == 1 else "I'm still here. Can you hear me okay?")
             except Exception as exc:
                 print(f"GID_PHONE nudge failed: {type(exc).__name__}")
 

@@ -9,7 +9,7 @@
 //   openings     { from? }                 -> [{ date, time, spoken }]
 //   hold         { name, phone, vehicle, address, problem, service, date, time }
 //                                          -> { held: true, id, spoken } | { held: false, reason }
-//   urgent       { phone, reason, emergency? } -> { alerted: true } (Telegram to the owner during the call)
+//   urgent       { phone, reason, emergency?, followup?, asked? } -> { alerted: true } (Telegram to the owner during the call)
 //   call_summary { phone, name?, outcome, summary, transferred?, seconds? } -> { logged: true }
 // Rules: shared/phone-receptionist.js. Tests: tests/phone-receptionist.test.js
 
@@ -20,7 +20,7 @@ import { SERVICE_PAGES, AREAS, HOW_IT_WORKS, PHONE } from '../../shared/site-pag
 import { WARRANTY_SUMMARY } from '../../shared/warranty-policy.js';
 import {
   CALL_OUTCOMES, MAX_HOLDS_PER_PHONE_PER_DAY, callSummaryText, digits, holdAlert, holdBookingRow, holdLeadRow,
-  PHONE_ALSO_OFFERED, PHONE_ASK_OWNER, PHONE_NOT_OFFERED, isPhoneSlot, phoneOpenings, spokenName, spokenSlot, urgentCallText, validateHold,
+  PHONE_ALSO_OFFERED, PHONE_ASK_OWNER, PHONE_NOT_OFFERED, isPhoneSlot, phoneOpenings, spokenName, spokenSlot, urgentCallText, urgentFollowupText, validateHold,
 } from '../../shared/phone-receptionist.js';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -114,7 +114,7 @@ export async function handleReceptionist({ request, env }) {
       }
 
       case 'urgent':
-        return json({ ok: true, result: { alerted: await telegram({ text: urgentCallText(a) }) } });
+        return json({ ok: true, result: { alerted: await telegram({ text: a.followup === true ? urgentFollowupText(a) : urgentCallText(a) }) } });
 
       case 'call_summary': {
         const outcome = CALL_OUTCOMES.includes(a.outcome) ? a.outcome : 'other';

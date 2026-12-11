@@ -171,6 +171,13 @@ export const urgentCallText = ({ phone, reason, emergency = true }) => [
   'They may still be on the phone with the AI. A summary follows when the call ends.',
 ].join('\n');
 
+// Each answer during an emergency, sent as it's said.
+export const urgentFollowupText = ({ phone, reason, asked }) => [
+  `📍 ${fmtPhone(phone)} on the line now`,
+  clean(asked, 160) ? `Asked: ${clean(asked, 160)}` : null,
+  `Caller: ${clean(reason, 600)}`,
+].filter(Boolean).join('\n');
+
 export function callSummaryText({ phone, name, outcome, summary, transferred, seconds }) {
   const mins = seconds ? ` · ${Math.max(1, Math.round(seconds / 60))} min` : '';
   return [

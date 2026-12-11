@@ -120,6 +120,8 @@ test('endpoint: urgent alerts the owner mid-call, and says so if Telegram refuse
   assert.match(sent[0].text, /URGENT[\s\S]*928-555-0100[\s\S]*I-17/);
   await call('urgent', { phone: '+19285550100', reason: 'Asked for a person.', emergency: false });
   assert.match(sent[1].text, /^🙋 A caller wants to talk to you/);
+  await call('urgent', { phone: '+19285550100', reason: 'Mile marker 320.', asked: 'Where are you?', followup: true });
+  assert.match(sent[2].text, /928-555-0100 on the line now\nAsked: Where are you\?\nCaller: Mile marker 320\./);
   const inner = globalThis.fetch;
   globalThis.fetch = async (u, i) => (new URL(u).hostname === 'api.telegram.org' ? new Response('{}', { status: 500 }) : inner(u, i));
   assert.equal((await call('urgent', { phone: '+19285550100', reason: 'x' })).body.result.alerted, false);
