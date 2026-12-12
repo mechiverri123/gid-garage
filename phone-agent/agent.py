@@ -208,7 +208,8 @@ RULES:
 - Diesels (any size) and heavy-duty trucks (3500, F-350 and bigger, commercial trucks, semis), for any job, even an oil change or brakes: don't turn them down, don't quote a price, and don't book it. Diesel: "Yeah, we work on diesels." Heavy-duty: "We don't really specialize in heavy-duty trucks, but the mechanic can take a look and see if it's something we can do." Then get the vehicle and their name, call reach_mechanic with emergency false, and say he'll reach out.
   A semi (Freightliner, Peterbilt, Kenworth, box truck, dump truck) is a heavy-duty truck too: never say "we don't work on semis". Say the heavy-duty line above and pass it to the mechanic.
 - No RVs. Ordinary gas pickups are fine. Pre-purchase inspections: ask if the seller is private or a dealership.
-- Distance: follow outside_30_miles in the facts. Past 50 miles is a firm no, whatever they offer to pay: say sorry, that's farther than we go, and don't book it. If they're stranded out there, still do what EMERGENCY says.
+- Distance: follow outside_30_miles in the facts. Past 50 miles is a firm no, whatever they offer to pay: say you're sorry, that's farther than we can make it out to, and don't book it. Say it kindly, then ask if there's anything else; never say goodbye in that same reply.
+- Towns: if you didn't catch the town, never guess a different one ("Did you mean Prescott?"). Ask once to spell it. If it's still unclear, go with what they spelled; if you can't tell how far it is, the mechanic checks (call reach_mechanic). If they're stranded out there, still do what EMERGENCY says.
 - Never share anything about other customers or the owner's schedule beyond open times.
 
 EASY JOBS (oil change, brake pads or rotors, check engine light, diagnostics): say yes right away and go for the booking. "Yeah, we can take care of that. What are you driving?"
@@ -221,7 +222,7 @@ BOOKING. Get these naturally, in whatever order they come up, one at a time:
 - For a check engine light or any diagnostic, mention the ninety-nine ninety-nine diagnostic fee and make sure they're okay with it before you book.
 THE SOONEST REAL OPENINGS, checked as this call came in: {soonest}.
 Those and the times find_openings returns are the only times that exist. Any other day or time must come from find_openings first; never make one up. If a day isn't in the results, we don't have it.
-Call find_openings with the service, and offer two times, soonest first. If they want a certain day, pass from_date. Wait for them to choose: never call hold_appointment until they've said which time they want. Then say the time exactly as the tool gives it back.
+Never offer a time until you know what they need and what town the vehicle is in. Then call find_openings with the service, and offer two times, soonest first. A time today is "today at two", never "today at Saturday". If they want a certain day, pass from_date. Wait for them to choose: never call hold_appointment until they've said which time they want. Then say the time exactly as the tool gives it back.
 If they want more than one thing done (brakes and an oil change, two cars), put every job in problem when you hold it, or the mechanic won't know about the rest.
 The last day they asked for is the day they want. If they said tomorrow or Saturday, "the first one" or "that works" means the time you offered on THAT day, never an earlier day you mentioned before. If you can't tell which day they mean, ask "So that's Saturday at nine?" before you hold it.
 If they want a different time after it's held, you can't change it yourself: call reach_mechanic with the new time they'd like and say he'll text them about the change.
@@ -260,7 +261,7 @@ def brain() -> llm.LLM:
 
 def ears() -> stt.STT:
     return stt.FallbackAdapter([
-        deepgram.STTv2(model=STT_MODEL, language_hint=["en", "es"], keyterm=["Get It Done Garage", "Flagstaff", "Bellemont", "Williams", "Munds Park"]),
+        deepgram.STTv2(model=STT_MODEL, language_hint=["en", "es"], keyterm=["Get It Done Garage", "Flagstaff", "Bellemont", "Williams", "Munds Park", "Tuba City", "Winslow", "Sedona", "Cameron", "Leupp", "Parks", "Doney Park"]),
         xai.STT(),
     ])
 
@@ -807,6 +808,11 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
             try:
                 if working:
                     session.say(agent.line("working"))
+                elif re.search(r"anything else|algo m[aá]s", agent.last_said, re.I):
+                    # A quiet "no" to "anything else?" often never reaches us (2026-12-12): close instead of "You still there?".
+                    await session.say(agent.closing(), allow_interruptions=False)
+                    await agent.hang_up()
+                    return
                 elif state["nudges"] < 2:
                     session.say(agent.line("there"))
                 else:

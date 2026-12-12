@@ -45,7 +45,7 @@ export const PHONE_ANSWERS = {
   // His invoices split these prices, e.g. $25 mobile fee + $74.99 = the $99.99 diagnostic, and the website says the fee is included.
   mobile_fee: 'There is a standard $25 mobile service fee on every visit. It is already included in the $79.99 oil change and the $99.99 diagnostic, so never add it to those. Repair quotes include it too.',
   // Owner, 2026-12-11: 50 miles is the hard limit.
-  outside_30_miles: "Every town listed in area is inside 30 miles, with no extra charge. Between 30 and 50 miles from Flagstaff we still come, for an extra $3 for each mile over 30, on top of the normal price; don't work out a total. More than 50 miles is a hard no: Phoenix, Prescott, Winslow, the Grand Canyon, Page, Payson, Kingman, Holbrook, Show Low. If you aren't sure how far a place is (Cottonwood, Camp Verde, Cameron), say the mechanic will check the distance and get back to them.",
+  outside_30_miles: "Every town listed in area is inside 30 miles, with no extra charge. Between 30 and 50 miles from Flagstaff we still come, for an extra $3 for each mile over 30, on top of the normal price; don't work out a total. More than 50 miles is a hard no: Phoenix, Prescott, Winslow, Tuba City, the Grand Canyon, Page, Payson, Kingman, Holbrook, Show Low. If you aren't sure how far a place is (Cottonwood, Camp Verde, Cameron), say the mechanic will check the distance and get back to them.",
   same_day: 'Only if find_openings lists a time for today. Otherwise say we don\'t have anything left today and offer the next openings.',
   experience: 'Fully licensed and insured, with 8 years of experience.',
 };
