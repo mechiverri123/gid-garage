@@ -813,6 +813,8 @@ async def receptionist(ctx: JobContext) -> None:
         return
 
     caller = participant.attributes.get("sip.phoneNumber", "")
+    call_sid = participant.attributes.get("sip.twilio.callSid", "")  # links the email to Twilio's recording
+    print(f"GID_PHONE twilio call {call_sid or 'unknown'}; sip attributes: {sorted(k for k in participant.attributes if k.startswith('sip.'))}")
     started = time.monotonic()
     info, openings = await asyncio.gather(backend("info"), backend("openings"), return_exceptions=True)
     if isinstance(info, BaseException):
@@ -839,7 +841,7 @@ async def receptionist(ctx: JobContext) -> None:
             await backend("call_summary", {
                 "phone": caller, "name": r.get("name", ""), "outcome": r["outcome"], "summary": r["summary"],
                 "transferred": agent.transferred, "seconds": int(time.monotonic() - started),
-                "transcript": "" if is_code_call(said) else transcript(session.history.items),
+                "transcript": "" if is_code_call(said) else transcript(session.history.items), "call_sid": call_sid,
             })
         except Exception as exc:
             print(f"GID_PHONE call_summary failed: {exc}")

@@ -245,16 +245,18 @@ export const urgentFollowupText = ({ phone, reason, asked }) => [
   `Caller: ${clean(reason, 600)}`,
 ].filter(Boolean).join('\n');
 
-export function callLogEmail({ phone, name, outcome, summary, seconds, transcript }, now = new Date()) {
+export function callLogEmail({ phone, name, outcome, summary, seconds, transcript, call_sid }, now = new Date()) {
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const when = now.toLocaleString('en-US', { timeZone: 'America/Phoenix', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const who = clean(name, 80) || fmtPhone(phone);
+  // Twilio records every call (trunk setting); this opens it in his Twilio account.
+  const listen = /^CA[0-9a-f]{32}$/.test(String(call_sid)) ? `<p><a href="https://www.twilio.com/console/voice/calls/logs/${call_sid}">Listen to the recording</a> (log in to Twilio)</p>` : '';
   const length = seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : 'unknown';
   return {
     sender: { name: 'Josh Call Log', email: 'bookings@gidgarage.com' },
     to: [{ email: 'info@gidgarage.com', name: 'GID Garage' }],
     subject: `Josh call: ${who} - ${outcome.replace(/_/g, ' ')} - ${when}`,
-    htmlContent: `<div style="font-family:sans-serif;font-size:15px;line-height:1.5;color:#111"><p><b>${esc(who)}</b> · ${esc(fmtPhone(phone))}<br>${esc(when)} · length ${length} · ${esc(outcome.replace(/_/g, ' '))}</p><p>${esc(summary)}</p><hr><div style="white-space:pre-wrap">${esc(String(transcript).slice(0, 60000))}</div></div>`,
+    htmlContent: `<div style="font-family:sans-serif;font-size:15px;line-height:1.5;color:#111"><p><b>${esc(who)}</b> · ${esc(fmtPhone(phone))}<br>${esc(when)} · length ${length} · ${esc(outcome.replace(/_/g, ' '))}</p><p>${esc(summary)}</p>${listen}<hr><div style="white-space:pre-wrap">${esc(String(transcript).slice(0, 60000))}</div></div>`,
   };
 }
 

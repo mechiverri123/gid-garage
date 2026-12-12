@@ -11,7 +11,7 @@
 //   hold         { name, phone, vehicle, address, problem, service, date, time }
 //                                          -> { held: true, id, spoken } | { held: false, reason }
 //   urgent       { phone, reason, emergency?, followup?, asked? } -> { alerted: true } (Telegram to the owner during the call)
-//   call_summary { phone, name?, outcome, summary, transferred?, seconds?, transcript? } -> { logged: true }
+//   call_summary { phone, name?, outcome, summary, transferred?, seconds?, transcript?, call_sid? } -> { logged: true }
 //                                             (transcript is emailed to info@gidgarage.com, never stored in the database)
 //   heartbeat    { checks, events }        -> his server reporting in every 2 minutes (_lib/alerts.js)
 // Rules: shared/phone-receptionist.js. Tests: tests/phone-receptionist.test.js

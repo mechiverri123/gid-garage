@@ -219,6 +219,10 @@ test('call log email: whole transcript, escaped, Arizona time, to the owner', ()
   assert.match(m.subject, /^Josh call: Sam - quote requested - Fri, Dec 11.*6:05/);
   assert.match(m.htmlContent, /length 1:35/);
   assert.match(m.htmlContent, /Caller: &lt;b&gt;brakes&lt;\/b&gt;/);
+  assert.doesNotMatch(m.htmlContent, /Listen/);
+  const sid = 'CA' + 'a1'.repeat(16);
+  assert.match(callLogEmail({ phone: '+19285550100', outcome: 'other', transcript: 'x', call_sid: sid }).htmlContent, new RegExp(`href="https://www.twilio.com/console/voice/calls/logs/${sid}">Listen`));
+  assert.doesNotMatch(callLogEmail({ phone: '+19285550100', outcome: 'other', transcript: 'x', call_sid: '"><script>' }).htmlContent, /script/);
 });
 
 function button(data, chatId = 4242) {
