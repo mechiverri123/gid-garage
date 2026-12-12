@@ -11,8 +11,9 @@
 //   hold         { name, phone, vehicle, address, problem, service, date, time }
 //                                          -> { held: true, id, spoken } | { held: false, reason }
 //   urgent       { phone, reason, emergency?, followup?, asked? } -> { alerted: true } (Telegram to the owner during the call)
-//   call_summary { phone, name?, outcome, summary, transferred?, seconds?, transcript?, call_sid? } -> { logged: true }
-//                                             (transcript is emailed to info@gidgarage.com, never stored in the database)
+//   call_summary { phone, name?, outcome, summary, transferred?, seconds? } -> { logged: true }
+//   call_log     { phone, name?, outcome, summary, seconds?, transcript, call_sid?, recording? (base64 MP3) }
+//                                          -> emailed to info@gidgarage.com, never stored in the database
 //   heartbeat    { checks, events }        -> his server reporting in every 2 minutes (_lib/alerts.js)
 // Rules: shared/phone-receptionist.js. Tests: tests/phone-receptionist.test.js
 
@@ -144,19 +145,25 @@ export async function handleReceptionist({ request, env }) {
           duration_seconds: seconds, notes: `AI receptionist: ${String(a.summary || '').slice(0, 1500)}`,
         });
         await telegram({ text: callSummaryText({ phone: a.phone, name: a.name, outcome, summary: a.summary, transferred: a.transferred === true, seconds }) });
-        // Owner, 2026-12-11: every call word for word, to review what Josh gets wrong.
-        if (a.transcript && env.BREVO_API_KEY) {
+        return json({ ok: true, result: { logged: true } });
+      }
+
+      // Owner, 2026-12-11: every call word for word, with the recording attached, to review what Josh gets wrong.
+      case 'call_log': {
+        const outcome = CALL_OUTCOMES.includes(a.outcome) ? a.outcome : 'other';
+        const seconds = Number.isFinite(Number(a.seconds)) ? Math.round(Number(a.seconds)) : null;
+        if (env.BREVO_API_KEY) {
           const mail = await fetch('https://api.brevo.com/v3/smtp/email', {
             method: 'POST', headers: { 'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json' },
             body: JSON.stringify(callLogEmail({ ...a, outcome, seconds })),
           }).catch(e => ({ ok: false, status: e.name, text: async () => e.message }));
           if (!mail.ok) await alertFailure(env, { where: 'email', code: mail.status, detail: `Call log: ${await mail.text()}` });
         }
-        return json({ ok: true, result: { logged: true } });
+        return json({ ok: true, result: { sent: true } });
       }
 
       default:
-        return json({ ok: false, error: 'Unsupported action. Use info, openings, hold, eta, urgent or call_summary.' }, 400);
+        return json({ ok: false, error: 'Unsupported action. Use info, openings, hold, eta, urgent, call_summary or call_log.' }, 400);
     }
   } catch (e) {
     console.error('receptionist error:', e.message);

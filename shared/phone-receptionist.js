@@ -245,14 +245,16 @@ export const urgentFollowupText = ({ phone, reason, asked }) => [
   `Caller: ${clean(reason, 600)}`,
 ].filter(Boolean).join('\n');
 
-export function callLogEmail({ phone, name, outcome, summary, seconds, transcript, call_sid }, now = new Date()) {
+export function callLogEmail({ phone, name, outcome, summary, seconds, transcript, call_sid, recording }, now = new Date()) {
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const when = now.toLocaleString('en-US', { timeZone: 'America/Phoenix', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const who = clean(name, 80) || fmtPhone(phone);
+  const audio = /^[A-Za-z0-9+/=]{100,}$/.test(String(recording || ''));
   // Twilio records every call (trunk setting); this opens it in his Twilio account.
-  const listen = /^CA[0-9a-f]{32}$/.test(String(call_sid)) ? `<p><a href="https://www.twilio.com/console/voice/calls/logs/${call_sid}">Listen to the recording</a> (log in to Twilio)</p>` : '';
+  const listen = /^CA[0-9a-f]{32}$/.test(String(call_sid)) ? `<p><a href="https://www.twilio.com/console/voice/calls/logs/${call_sid}">Listen to the recording</a> (log in to Twilio)${audio ? '. The recording is also attached.' : ''}</p>` : '';
   const length = seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : 'unknown';
   return {
+    ...(audio ? { attachment: [{ name: `call-${now.toLocaleString('sv-SE', { timeZone: 'America/Phoenix' }).slice(0, 16).replace(' ', '-').replace(':', '')}.mp3`, content: recording }] } : {}),
     sender: { name: 'Josh Call Log', email: 'bookings@gidgarage.com' },
     to: [{ email: 'info@gidgarage.com', name: 'GID Garage' }],
     subject: `Josh call: ${who} - ${outcome.replace(/_/g, ' ')} - ${when}`,

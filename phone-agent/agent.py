@@ -9,6 +9,7 @@ with its own secret. It has no access to jobs, customers or money.
 """
 
 import asyncio
+import base64
 import json
 import os
 import re
@@ -116,10 +117,10 @@ def awake(now: datetime) -> bool:
     return 8 <= now.hour < 22
 
 
-async def backend(action: str, args: dict[str, Any] | None = None) -> Any:
+async def backend(action: str, args: dict[str, Any] | None = None, timeout: float = 15) -> Any:
     if not SECRET:
         raise RuntimeError("RECEPTIONIST_SECRET is not set")
-    async with httpx.AsyncClient(timeout=15) as client:
+    async with httpx.AsyncClient(timeout=timeout) as client:
         r = await client.post(
             f"{BACKEND_URL}/hooks/receptionist",
             headers={"X-GID-Receptionist": SECRET},
@@ -129,6 +130,26 @@ async def backend(action: str, args: dict[str, Any] | None = None) -> Any:
     if r.status_code != 200 or not data.get("ok"):
         raise RuntimeError(data.get("error") or f"HTTP {r.status_code}")
     return data["result"]
+
+
+# A Twilio key that can only read recordings (never the account's auth token).
+RECORDINGS_KEY = (os.getenv("TWILIO_ACCOUNT_SID", ""), os.getenv("TWILIO_RECORDINGS_KEY_SID", ""), os.getenv("TWILIO_RECORDINGS_KEY_SECRET", ""))
+
+
+async def call_recording(call_sid: str, wait: float = 60) -> bytes:
+    """The call's MP3 from Twilio, once it finishes processing after hang-up. Empty if there isn't one."""
+    account, key, secret = RECORDINGS_KEY
+    if not (account and key and secret and call_sid):
+        return b""
+    base = f"https://api.twilio.com/2010-04-01/Accounts/{account}/Recordings"
+    async with httpx.AsyncClient(auth=(key, secret), timeout=30) as client:
+        for _ in range(int(wait / 4)):
+            await asyncio.sleep(4)
+            found = (await client.get(f"{base}.json", params={"CallSid": call_sid})).json().get("recordings") or []
+            if found and found[0].get("status") == "completed":
+                return (await client.get(f"{base}/{found[0]['sid']}.mp3")).content
+    print(f"GID_PHONE no recording for {call_sid}")
+    return b""
 
 
 def instructions(info: dict[str, Any] | None, caller: str, openings: list[dict[str, str]] | None = None) -> str:
@@ -800,7 +821,8 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
 
 # Always take the call. By default a busy moment (a call starting, a restart) marks him unavailable
 # for a few seconds, and there's no second server to take that caller.
-server = AgentServer(load_threshold=float("inf"))
+# 120 s at hang-up: the call log waits for Twilio's recording.
+server = AgentServer(load_threshold=float("inf"), shutdown_process_timeout=120)
 
 
 @server.rtc_session(agent_name=AGENT_NAME)
@@ -841,10 +863,26 @@ async def receptionist(ctx: JobContext) -> None:
             await backend("call_summary", {
                 "phone": caller, "name": r.get("name", ""), "outcome": r["outcome"], "summary": r["summary"],
                 "transferred": agent.transferred, "seconds": int(time.monotonic() - started),
-                "transcript": "" if is_code_call(said) else transcript(session.history.items), "call_sid": call_sid,
             })
         except Exception as exc:
             print(f"GID_PHONE call_summary failed: {exc}")
+        if is_code_call(said):
+            return
+        # The emailed call log waits for Twilio's recording, so the Telegram summary above isn't held up.
+        log = transcript(session.history.items)
+        try:
+            audio = await call_recording(call_sid)
+        except Exception as exc:
+            print(f"GID_PHONE recording download failed: {type(exc).__name__}")
+            audio = b""
+        try:
+            await backend("call_log", {
+                "phone": caller, "name": r.get("name", ""), "outcome": r["outcome"], "summary": r["summary"],
+                "seconds": int(time.monotonic() - started), "transcript": log, "call_sid": call_sid,
+                "recording": base64.b64encode(audio).decode() if len(audio) < 6_000_000 else "",
+            }, timeout=60)
+        except Exception as exc:
+            print(f"GID_PHONE call_log failed: {exc}")
 
     ctx.add_shutdown_callback(report)
 
