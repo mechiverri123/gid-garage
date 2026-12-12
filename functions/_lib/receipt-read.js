@@ -1,5 +1,6 @@
 // Read a photo (admin only, via /admin-api-data `read-photo`): a parts receipt
-// (store, date, total paid), a VIN plate or sticker, or an odometer. The photo
+// (store, date, total paid), a VIN plate or sticker, an odometer, or a screenshot of a
+// Meta lead form message (owner, 2026-12-11: every Meta form has the same questions). The photo
 // (JPEG made on the phone) or PDF goes to Claude Haiku; the owner confirms what
 // it read, nothing is saved here. Cost goes into the Jarvis AI budget, and a
 // blocked budget stops it. Tests: tests/receipt-read.test.js
@@ -48,6 +49,26 @@ export function parseOdometer(text) {
   } catch { return null; }
 }
 
+// Meta lead form screenshot -> the New Job contact fields. Nothing is guessed: missing stays empty.
+export function parseLead(text) {
+  const m = String(text || '').match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try {
+    const j = JSON.parse(m[0]);
+    const s = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+    let d = String(j.phone ?? '').replace(/\D/g, '');
+    if (d.length === 11 && d[0] === '1') d = d.slice(1);
+    const email = s(j.email, 120).toLowerCase();
+    const out = {
+      fname: s(j.first_name, 40), lname: s(j.last_name, 40),
+      phone: d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : '',
+      email: /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(email) ? email : '',
+      vehicle: s(j.vehicle, 80), issue: s(j.issue, 1000), when: s(j.when, 120),
+    };
+    return out.fname || out.phone || out.email ? out : null;
+  } catch { return null; }
+}
+
 const KINDS = {
   receipt: {
     system: 'You read store receipts for an auto mechanic. Find the final amount actually paid (the grand total including tax, after any discounts or core credits; not the subtotal). Reply with ONLY a JSON object: {"store": "store name", "address": "street address of the store, city, state as printed, or empty", "date": "YYYY-MM-DD or null", "total": number}. If this is not a receipt or the total cannot be read, reply {"total": null}.',
@@ -58,6 +79,11 @@ const KINDS = {
     system: 'You read vehicle VINs from photos (door-jamb sticker, windshield plate, title or registration, barcode label). A VIN is exactly 17 characters and never contains I, O or Q. Reply with ONLY a JSON object: {"vin": "17 characters"}. If no full VIN is readable, reply {"vin": null}.',
     ask: 'Read the VIN in this photo.', parse: parseVin,
     fail: "Couldn't read a full 17-character VIN. Get closer, avoid glare, or type it.",
+  },
+  lead: {
+    system: 'You read screenshots of a Facebook/Instagram lead form message sent to an auto mechanic. The message lists answers like "Email:", "Full name:", "What issues are you experiencing with your vehicle?:", "Phone number:", "Year/Make/Model/Engine Size?:" and "What Date/Time works best for you?:". Copy exactly what the customer wrote; never guess or fill in anything missing. Split the full name: the first word is first_name and the rest is last_name (empty if there is only one word). Write the vehicle as the customer wrote it, but in normal capitalization (e.g. "2020 Kia Soul"). Reply with ONLY a JSON object: {"first_name": "", "last_name": "", "phone": "", "email": "", "vehicle": "", "issue": "", "when": ""}. If this is not a lead form message, reply {"first_name": null}.',
+    ask: 'Read this lead form.', parse: parseLead,
+    fail: "Couldn't read a lead form in that screenshot. Make sure the whole message is on screen, or type it in.",
   },
   odometer: {
     system: 'You read car odometers from dashboard photos. Read the total odometer (the main mileage), not a trip meter (Trip A/B), range or outside temperature. Reply with ONLY a JSON object: {"reading": number, "unit": "mi" or "km"}. If the odometer cannot be read, reply {"reading": null}.',

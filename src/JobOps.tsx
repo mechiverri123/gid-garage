@@ -394,7 +394,8 @@ async function receiptForAI(file: Blob): Promise<{ mediaType: string; data: stri
 const aiError = (e: any) => { let m = e?.message || 'Could not read it'; try { m = JSON.parse(m).error || m; } catch { /* plain text */ } return m; };
 
 // 📷 next to a field: take a photo, the AI reads it (read-photo), onRead fills the field.
-export function SnapButton({ kind, label, onRead }: { kind: 'vin' | 'odometer'; label: string; onRead: (r: { vin?: string; miles?: number }) => void }) {
+export interface LeadRead { fname: string; lname: string; phone: string; email: string; vehicle: string; issue: string; when: string }
+export function SnapButton({ kind, label, onRead }: { kind: 'vin' | 'odometer' | 'lead'; label: string; onRead: (r: { vin?: string; miles?: number } & Partial<LeadRead>) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -404,7 +405,8 @@ export function SnapButton({ kind, label, onRead }: { kind: 'vin' | 'odometer'; 
         className="text-xs font-bold uppercase tracking-wider text-sky-400 hover:text-sky-300 disabled:opacity-50 transition-colors">
         {busy ? 'Reading…' : `📷 ${label}`}
       </button>
-      <input ref={ref} type="file" accept="image/*" capture="environment" className="hidden"
+      {/* A lead is a screenshot, so it opens the photo library instead of the camera. */}
+      <input ref={ref} type="file" accept="image/*" capture={kind === 'lead' ? undefined : 'environment'} className="hidden"
         onChange={async e => {
           const file = e.target.files?.[0];
           e.target.value = '';
@@ -5433,6 +5435,20 @@ export function ExternalLeadModal({ onClose, onAdded, jobs, inspection = false }
             <div className={`text-gray-500 text-xs mb-5 ${inspection ? 'hidden' : ''}`}>Yelp, Nextdoor, word of mouth — anyone who didn't book through the site. No appointment time needed yet. This always creates an Estimate — nothing's signed yet, so there's nothing to invoice.</div>
 
             <div className="space-y-3">
+              {!inspection && (
+                <div className="flex items-center justify-between gap-3 border border-gray-800 px-3 py-2">
+                  <span className="text-gray-500 text-xs">Meta lead? Screenshot the message and fill everything in.</span>
+                  <SnapButton kind="lead" label="Snap Meta lead" onRead={r => {
+                    const filled: Record<string, string> = {};
+                    for (const k of ['fname', 'lname', 'phone', 'email', 'vehicle'] as const) if (r[k]) filled[k] = r[k] as string;
+                    const note = [r.issue, r.when && `Best time: ${r.when}`].filter(Boolean).join('\n');
+                    if (note) filled.notes = note;
+                    if (filled.phone) setPhoneUnknown(false);
+                    setF(p => ({ ...p, ...filled, notes: filled.notes && p.notes ? p.notes : (filled.notes ?? p.notes) }));
+                    setFieldErr({});
+                  }} />
+                </div>
+              )}
               <div className="relative">
                 <label className="block text-xs font-bold uppercase tracking-wider mb-1 text-gray-500">Search Previous Customers</label>
                 <input

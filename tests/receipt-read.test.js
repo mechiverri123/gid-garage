@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseReceipt, readReceipt } from '../functions/_lib/receipt-read.js';
+import { parseLead, parseReceipt, readReceipt } from '../functions/_lib/receipt-read.js';
+
+test('parseLead: Meta form fields, nothing invented', () => {
+  assert.deepEqual(parseLead('{"first_name":"Rae","last_name":"Ann","phone":"(928) 405-7979","email":"Odlh2006@Yahoo.com","vehicle":"2020 Kia Soul","issue":"Fuel pump,  tries to start","when":"Anytime"}'),
+    { fname: 'Rae', lname: 'Ann', phone: '928-405-7979', email: 'odlh2006@yahoo.com', vehicle: '2020 Kia Soul', issue: 'Fuel pump, tries to start', when: 'Anytime' });
+  assert.equal(parseLead('{"first_name":"Al","phone":"+1 928 555 0100","email":"not an email"}').phone, '928-555-0100');
+  assert.equal(parseLead('{"first_name":"Al","phone":"555-0100","email":"not an email"}').email, '');
+  assert.equal(parseLead('{"first_name":"Al","phone":"555-0100"}').phone, '');
+  assert.equal(parseLead('{"first_name": null}'), null);
+});
 
 test('parseReceipt keeps the total, store and a valid date', () => {
   assert.deepEqual(parseReceipt('Here: {"store": "AutoZone 2782", "date": "2026-11-10", "total": 220.64}'), { total: 220.64, store: 'AutoZone 2782', address: '', date: '2026-11-10' });
