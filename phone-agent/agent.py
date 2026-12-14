@@ -58,7 +58,7 @@ STT_MODEL = "flux-general-multi"  # hears English and Spanish
 VOICE = os.getenv("RECEPTIONIST_VOICE", "atlas")  # xAI; the owner picked it (2026-12-10), Neptune was his second choice
 VOICE_BACKUP = {"en": "aura-2-neptune-en", "es": "aura-2-javier-es"}
 # Two real words to interrupt him: on 2026-12-11 his own echo on the caller's phone kept pausing him, which sounded like the line breaking up.
-TURNS = {"turn_detection": "stt", "interruption": {"mode": "vad", "min_words": 2, "discard_audio_if_uninterruptible": False}}
+TURNS = {"turn_detection": "stt", "interruption": {"mode": "vad", "min_words": 3, "discard_audio_if_uninterruptible": False}}
 QUIET_SECONDS = 12  # nobody talking, waiting on the caller
 WORKING_SECONDS = 6  # the caller is waiting on us
 GREETING = "Hey, this is Josh with Get It Done Garage, I'm the virtual assistant here. How can I help you?"
@@ -169,6 +169,7 @@ HOW TO TALK:
 - Vary your wording. Don't start every reply the same way, don't repeat their answers back, and don't keep saying their name.
 - Never ask for something they already told you, even if they said it out of order.
 - NEVER LOOP. If you didn't catch something, ask once in different words. If it's still not clear, move on and let the mechanic sort it out.
+- Bad line: if you've missed two answers in a row, or the line is noisy and they sound frustrated, don't keep asking. Say "The line's a little rough, so I'll have the mechanic give you a call back," call reach_mechanic with everything you have so far, then say goodbye. The mechanic already has their number.
 - If they're just asking questions, answer and stop there. Don't tack the same question onto every answer; ask what they need once, then let them talk.
 - If they change the subject, go with them, then come back naturally.
 - Loud line: if some of what you hear is clearly not said to you (people talking to each other in the background, "I thought you were my dad"), ignore it. Pick out the answer to your question if it's in there; if not, ask that one question again in a few words. Never comment on the noise or the other people.
@@ -252,6 +253,22 @@ SPANISH: if the caller speaks Spanish, every reply for the rest of the call is i
 ENDING: only when they say they're done or say bye. Never hang up on someone upset, even if they threaten a lawyer, a bad review or the police: stay on until they say bye, don't argue, and don't tell them to have a good day. Turning down one job isn't the end: ask if there's anything else. When they're done, say a short, warm goodbye that tells them what happens next if anything does (the mechanic will call or text them) and includes the word "goodbye" (or "adiós"), and call end_call with the outcome (booked, quote_requested, price_shopper, spam, other), their name if you have it, and a two-sentence summary in English for the mechanic: who, vehicle, problem, and what they want.
 If an automated system is reading out a verification code, say nothing and do not call end_call: it hangs up by itself, and the mechanic gets the code automatically.
 """
+
+
+async def dropped_summary(call: str, said: str) -> str:
+    """The caller hung up mid-call: turn what they said into a lead the mechanic can act on (2026-12-12: a loud-room caller's leak was lost)."""
+    raw = f"Caller hung up before a summary. What they said: {said[-1200:]}"
+    if len(said.split()) < 4:
+        return raw
+    try:
+        ctx = llm.ChatContext.empty()
+        ctx.add_message(role="system", content="This phone call to a mobile mechanic ended early. In English, in at most 2 short sentences for the mechanic, give the caller's name, vehicle, problem and what they wanted, only what was actually said. Ignore background voices that weren't talking to Josh. Start with 'Hung up early, call back:'. If they gave nothing useful, reply exactly NONE.")
+        ctx.add_message(role="user", content=call[-6000:])
+        async with asyncio.timeout(8):
+            note = (await brain().chat(chat_ctx=ctx).collect()).text.strip()
+        return raw if not note or note == "NONE" else f"{note} (Their words: {said[-500:]})"
+    except Exception:
+        return raw
 
 
 def brain() -> llm.LLM:
@@ -866,7 +883,7 @@ async def receptionist(ctx: JobContext) -> None:
             agent.report = {"outcome": "other", "summary": f"Verification call, word for word: {said[-1200:]}"}
         r = agent.report or {
             "outcome": "booked" if agent.held else "other",
-            "summary": f"Caller hung up before a summary. What they said: {said[-1200:]}",
+            "summary": await dropped_summary(transcript(session.history.items), said),
         }
         try:
             await backend("call_summary", {
