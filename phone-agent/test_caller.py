@@ -15,6 +15,13 @@ PERSONAS = {
 address 2700 South Lone Tree Road. Tomorrow could work. You're a little worried about cost and ask if it'll be expensive.
 Later you ask how long it usually takes, and once you ask if you can talk to the mechanic directly. When he's answered
 everything and asks if there's anything else, say "nope, that's it, thanks" and then call hang_up.""",
+    "mike": """You are Mike, calling a mobile mechanic. Facts, give each only when asked: 2016 Toyota Tacoma, brakes squealing
+and grinding when you stop, started last week. You're in Flagstaff, 4650 East Route 66. Answer the assistant's questions.
+Once he has your details (after he says he's sent them to the mechanic), say "Actually, can I speak to the mechanic?"
+After that, if you're told he'll reach out later, say "okay, I'll wait a sec" and stay on the line quietly.
+When someone says they're the mechanic (or a new person starts talking), talk with him like a normal customer: answer what
+he asks, ask him how much it'll probably cost and when he can come out, and agree to what he offers. Only call hang_up
+after HE says goodbye. Never hang up before that.""",
     "kim": """You are Kim, calling about an oil change for a 2019 Honda CR-V. You're at work, 1820 South Plaza Way in Flagstaff.
 You'd like Saturday morning if possible. You ask what oil they use. When asked if there's anything else, say no thanks, bye, then call hang_up.""",
 }
@@ -56,9 +63,9 @@ async def main(persona: str) -> None:
                if getattr(ev.item, "role", "") in ("user", "assistant") else None)
     await session.start(Customer(persona, done), room=room, room_options=room_io.RoomOptions(participant_identity="josh-line"))
     try:
-        await asyncio.wait_for(done.wait(), 300)
+        await asyncio.wait_for(done.wait(), 480)
     except asyncio.TimeoutError:
-        print("5 minutes, hanging up")
+        print("8 minutes, hanging up")
     await asyncio.sleep(2)
     await lk.room.delete_room(api.DeleteRoomRequest(room=room_name))
     await lk.aclose()

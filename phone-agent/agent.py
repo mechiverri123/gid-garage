@@ -540,7 +540,7 @@ class Receptionist(Agent):
         self.transferring = False
         self.joining = False
         self.joined: set[str] = set()
-        self.listening = False  # the owner is on the call muted (Listen on /jarvis/phone)
+        self.listening: Any = False  # (side room, close) while the owner listens from a side room (Listen on /jarvis/phone)
         self.ended = False
         self.handled_emergency = False
         self.alert_lock = asyncio.Lock()
@@ -599,46 +599,74 @@ class Receptionist(Agent):
                 print(f"GID_PHONE reply check failed: {type(exc).__name__} {exc}")
 
     async def listen_in(self) -> None:
-        """Listen (owner, 2026-12-13): ring his cell and put him on the call with no way to be heard. His mic is blocked
-        before he's moved in, and checked again after; if anything he could send is found, he's taken off the call."""
+        """Listen (owner, 2026-12-13): his cell rings into a side room, and Josh plays him the call there. He is never in the
+        call room while listening, and nothing from the side room is sent back, so he can't be heard by design."""
         if not (OUTBOUND_TRUNK and OWNER_NUMBER):
             return
         self.live("event", "Ringing your cell so you can listen (muted)")
-        side_name, me = f"{self.ctx.room.name}-listen", "listener"
-        mute = api.ParticipantPermission(can_subscribe=True, can_publish=False, can_publish_data=False)
+        side_name = f"{self.ctx.room.name}-listen"
+        url = os.environ["LIVEKIT_URL"]
+        side, tap = rtc.Room(), rtc.Room()
+        tasks: list[asyncio.Task[None]] = []
+
+        def relay(track: rtc.Track, pub: Any, who: rtc.RemoteParticipant) -> None:
+            if track.kind != rtc.TrackKind.KIND_AUDIO:
+                return
+
+            async def copy() -> None:
+                source = rtc.AudioSource(48000, 1)
+                await side.local_participant.publish_track(rtc.LocalAudioTrack.create_audio_track(f"from-{who.identity}", source))
+                async for ev in rtc.AudioStream(track, sample_rate=48000, num_channels=1):
+                    await source.capture_frame(ev.frame)
+            tasks.append(asyncio.create_task(copy()))
+
         try:
+            await side.connect(url, api.AccessToken().with_identity("josh-relay").with_grants(api.VideoGrants(room_join=True, room=side_name)).to_jwt())
             await self.ctx.api.sip.create_sip_participant(api.CreateSIPParticipantRequest(
                 sip_trunk_id=OUTBOUND_TRUNK, sip_call_to=OWNER_NUMBER, room_name=side_name,
-                participant_identity=me, wait_until_answered=True, ringing_timeout=Duration(seconds=30),
+                participant_identity="listener", wait_until_answered=True, ringing_timeout=Duration(seconds=30),
             ))
-            await self.ctx.api.room.update_participant(api.UpdateParticipantRequest(room=side_name, identity=me, permission=mute))
-            await asyncio.sleep(1)
-            if (await self.ctx.api.room.get_participant(api.RoomParticipantIdentity(room=side_name, identity=me))).tracks:
-                raise RuntimeError("his mic was still open after blocking it")
-            await self.ctx.api.room.move_participant(api.MoveParticipantRequest(room=side_name, identity=me, destination_room=self.ctx.room.name))
-            await self.ctx.api.room.update_participant(api.UpdateParticipantRequest(room=self.ctx.room.name, identity=me, permission=mute))
-            await asyncio.sleep(1)
-            if (await self.ctx.api.room.get_participant(api.RoomParticipantIdentity(room=self.ctx.room.name, identity=me))).tracks:
-                raise RuntimeError("his mic was open on the call")
-            self.listening = True
-            self.live("event", "You're listening. They can't hear you. Tap Jump in to talk.")
-            print("GID_PHONE the mechanic is listening, muted")
+            tap.on("track_subscribed", relay)
+            await tap.connect(url, api.AccessToken().with_identity("listen-tap").with_grants(api.VideoGrants(
+                room_join=True, room=self.ctx.room.name, hidden=True, can_publish=False, can_publish_data=False)).to_jwt())
+            for who in tap.remote_participants.values():
+                for pub in who.track_publications.values():
+                    if pub.track:
+                        relay(pub.track, pub, who)
         except Exception as exc:
-            print(f"GID_PHONE listen failed, taking him off: {type(exc).__name__} {exc}")
-            self.live("event", "Listen didn't work, so you were hung up")
-            for room in (self.ctx.room.name, side_name):
-                try:
-                    await self.ctx.api.room.remove_participant(api.RoomParticipantIdentity(room=room, identity=me))
-                except Exception:
-                    pass
+            print(f"GID_PHONE listen failed: {type(exc).__name__} {exc}")
+            self.live("event", "Listen didn't work")
+            for t in tasks:
+                t.cancel()
+            await tap.disconnect()
+            await side.disconnect()
+            return
+
+        async def close() -> None:
+            for t in tasks:
+                t.cancel()
+            await tap.disconnect()
+            await side.disconnect()
+        self.listening = (side_name, close)
+        self.ctx.add_shutdown_callback(lambda: self.ctx.api.room.delete_room(api.DeleteRoomRequest(room=side_name)))
+        self.live("event", "You're listening. They can't hear you. Tap Talk now to take the call.")
+        print("GID_PHONE the mechanic is listening, muted")
 
     async def unmute_listener(self) -> None:
-        """He's listening and tapped Jump in: Josh says the handoff line, then he can talk."""
+        """He's listening and tapped Jump in: Josh says the handoff line, then he's moved into the call (same as Jump in)."""
+        side_name, close = self.listening
         self.transferring = self.transferred = True  # Josh goes quiet from here
-        await self.session.interrupt(force=True)
-        await asyncio.wait_for(self.session.say(self.line("handoff"), allow_interruptions=False).wait_for_playout(), 8)
-        await self.ctx.api.room.update_participant(api.UpdateParticipantRequest(room=self.ctx.room.name, identity="listener",
-            permission=api.ParticipantPermission(can_subscribe=True, can_publish=True, can_publish_data=False)))
+        try:
+            await self.session.interrupt(force=True)
+            await asyncio.wait_for(self.session.say(self.line("handoff"), allow_interruptions=False).wait_for_playout(), 8)
+            await self.ctx.api.room.move_participant(api.MoveParticipantRequest(room=side_name, identity="listener", destination_room=self.ctx.room.name))
+        except Exception as exc:
+            print(f"GID_PHONE could not hand the call to the listener: {type(exc).__name__} {exc}")
+            self.transferring = self.transferred = False
+            self.session.say(self.line("told_day"))
+            return
+        await close()
+        self.listening = False
         self.session.input.set_audio_enabled(False)
         self.report = {"outcome": "other", "summary": f"You took this call yourself. Before that they said: {heard(self.session)[-900:]}"}
         self.live("event", "You're on the call")
