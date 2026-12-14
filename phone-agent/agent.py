@@ -62,6 +62,8 @@ VOICE_BACKUP = {"en": "aura-2-neptune-en", "es": "aura-2-javier-es"}
 TURNS = {"turn_detection": "stt", "interruption": {"mode": "vad", "min_words": 3, "discard_audio_if_uninterruptible": False},
          "user_turn_limit": {"max_duration": 9.0}}
 QUIET_SECONDS = 12
+HOLD_SECONDS = 45  # after "let me think" / "hold on" (2026-12-13: he hung up on a caller thinking it over)
+HOLD = re.compile(r"\b(let me (think|check|see|ask|look)|hold on|hang on|one (sec|second|moment|minute)|give me a (sec|second|minute|moment)|just a (sec|second|minute)|un momento|esp[eé]reme)\b", re.I)
 LONG_TURN_SECONDS = 15  # caller "talking" this long with no reply = a loud room (10 s fired on one long sentence)
 WORKING_SECONDS = 6  # the caller is waiting on us
 GREETING = "Hi, this is Josh, the virtual assistant with Get It Done Garage. Who do I have the pleasure of speaking with?"  # owner's opening (2026-12-13 roleplay)
@@ -432,9 +434,19 @@ def year(m: re.Match[str]) -> str:
     return two(n // 100) + " " + ("hundred" if n % 100 == 0 else ("oh " + ONES[n % 100]) if n % 100 < 10 else two(n % 100))
 
 
+def house(m: re.Match[str]) -> str:
+    """A 4-digit house number the way people say it: 2700 "twenty seven hundred", 4650 "forty six fifty" (Perseus read digits)."""
+    n = int(m.group(1))
+    if n % 100 == 0:
+        return two(n // 100) + " hundred" + m.group(2)
+    return two(n // 100) + " " + (("oh " + ONES[n % 100]) if n % 100 < 10 else two(n % 100)) + m.group(2)
+
+
 def tidy(sentence: str) -> str:
     """One finished sentence, fixed or dropped before he says it."""
+    sentence = re.sub(r"\b([1-9]\d{3})(\s+(?:[NSEW]\.?|North|South|East|West)\s)", house, sentence)
     sentence = re.sub(r"\b(?:19[5-9]\d|20[0-3]\d)\b(?!\s*(?:miles|dollars|quarts|%))", year, sentence)
+    sentence = re.sub(r"\b([1-9]\d{3})(\s+[A-Z][a-z]+\s+(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Way|Lane|Ln|Boulevard|Blvd|Circle|Court|Ct|Place|Trail)\b)", house, sentence)
     if GUESS.search(sentence):
         return ""
     return sentence
@@ -512,6 +524,7 @@ class Receptionist(Agent):
         self.transferring = False
         self.joining = False
         self.joined: set[str] = set()
+        self.listening = False  # the owner is on the call muted (Listen on /jarvis/phone)
         self.ended = False
         self.handled_emergency = False
         self.alert_lock = asyncio.Lock()
@@ -546,7 +559,14 @@ class Receptionist(Agent):
             try:
                 since = max(started, datetime.now(timezone.utc) - timedelta(minutes=4)).isoformat()
                 reply = await backend("eta", {"since": since, "room": self.ctx.room.name})
-                if (asked := reply.get("join")) and asked not in self.joined and not self.joining:
+                if (heard_at := reply.get("listen")) and heard_at not in self.joined and not self.joining and not self.listening:
+                    self.joined.add(heard_at)
+                    self.joining = True
+                    try:
+                        await self.listen_in()
+                    finally:
+                        self.joining = False
+                elif (asked := reply.get("join")) and asked not in self.joined and not self.joining:
                     self.joined.add(asked)
                     self.joining = True
                     try:
@@ -562,8 +582,56 @@ class Receptionist(Agent):
             except Exception as exc:
                 print(f"GID_PHONE reply check failed: {type(exc).__name__} {exc}")
 
+    async def listen_in(self) -> None:
+        """Listen (owner, 2026-12-13): ring his cell and put him on the call with no way to be heard. His mic is blocked
+        before he's moved in, and checked again after; if anything he could send is found, he's taken off the call."""
+        if not (OUTBOUND_TRUNK and OWNER_NUMBER):
+            return
+        self.live("event", "Ringing your cell so you can listen (muted)")
+        side_name, me = f"{self.ctx.room.name}-listen", "listener"
+        mute = api.ParticipantPermission(can_subscribe=True, can_publish=False, can_publish_data=False)
+        try:
+            await self.ctx.api.sip.create_sip_participant(api.CreateSIPParticipantRequest(
+                sip_trunk_id=OUTBOUND_TRUNK, sip_call_to=OWNER_NUMBER, room_name=side_name,
+                participant_identity=me, wait_until_answered=True, ringing_timeout=Duration(seconds=30),
+            ))
+            await self.ctx.api.room.update_participant(api.UpdateParticipantRequest(room=side_name, identity=me, permission=mute))
+            await asyncio.sleep(1)
+            if (await self.ctx.api.room.get_participant(api.RoomParticipantIdentity(room=side_name, identity=me))).tracks:
+                raise RuntimeError("his mic was still open after blocking it")
+            await self.ctx.api.room.move_participant(api.MoveParticipantRequest(room=side_name, identity=me, destination_room=self.ctx.room.name))
+            await self.ctx.api.room.update_participant(api.UpdateParticipantRequest(room=self.ctx.room.name, identity=me, permission=mute))
+            await asyncio.sleep(1)
+            if (await self.ctx.api.room.get_participant(api.RoomParticipantIdentity(room=self.ctx.room.name, identity=me))).tracks:
+                raise RuntimeError("his mic was open on the call")
+            self.listening = True
+            self.live("event", "You're listening. They can't hear you. Tap Jump in to talk.")
+            print("GID_PHONE the mechanic is listening, muted")
+        except Exception as exc:
+            print(f"GID_PHONE listen failed, taking him off: {type(exc).__name__} {exc}")
+            self.live("event", "Listen didn't work, so you were hung up")
+            for room in (self.ctx.room.name, side_name):
+                try:
+                    await self.ctx.api.room.remove_participant(api.RoomParticipantIdentity(room=room, identity=me))
+                except Exception:
+                    pass
+
+    async def unmute_listener(self) -> None:
+        """He's listening and tapped Jump in: Josh says the handoff line, then he can talk."""
+        self.transferring = self.transferred = True  # Josh goes quiet from here
+        await self.session.interrupt(force=True)
+        await asyncio.wait_for(self.session.say(self.line("handoff"), allow_interruptions=False).wait_for_playout(), 8)
+        await self.ctx.api.room.update_participant(api.UpdateParticipantRequest(room=self.ctx.room.name, identity="listener",
+            permission=api.ParticipantPermission(can_subscribe=True, can_publish=True, can_publish_data=False)))
+        self.session.input.set_audio_enabled(False)
+        self.report = {"outcome": "other", "summary": f"You took this call yourself. Before that they said: {heard(self.session)[-900:]}"}
+        self.live("event", "You're on the call")
+        print("GID_PHONE the listening mechanic took the call")
+
     async def bring_in_mechanic(self) -> None:
         """Ring the mechanic in a side room. Only when he presses 1 is he moved into the call; Josh keeps talking until then."""
+        if self.listening:
+            return await self.unmute_listener()
         self.live("event", "Ringing your cell so you can jump in")
         if not (OUTBOUND_TRUNK and OWNER_NUMBER):
             print("GID_PHONE jump in asked for, but no outbound trunk is set")
@@ -1008,7 +1076,9 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
                 state["last"] = time.monotonic()
                 continue
             working = session.agent_state == "thinking"
-            if time.monotonic() - state["last"] < (WORKING_SECONDS if working else QUIET_SECONDS) or is_code_call(heard(session)):
+            last_heard = ([i.text_content or "" for i in session.history.items if getattr(i, "role", "") == "user"] or [""])[-1]
+            wait = WORKING_SECONDS if working else HOLD_SECONDS if HOLD.search(last_heard) else QUIET_SECONDS
+            if time.monotonic() - state["last"] < wait or is_code_call(heard(session)):
                 continue
             state["last"] = time.monotonic()
             if not working:

@@ -28,6 +28,9 @@ async def main():
     assert unnamed("Hey Michael, how can we help you today?", names) == "Hey, how can we help you today?"
     assert unnamed("Thanks, Michael.", names) == "Thanks."
     assert caller_names("this is just a question") == set()
+    assert await spoken("2700 South Lone Tree Road, got it.") == "twenty seven hundred South Lone Tree Road, got it."
+    assert await spoken("4650 East Route 66, and 1820 Plaza Way.") == "forty six fifty East Route 66, and eighteen twenty Plaza Way."
+    assert await spoken("It's 1005 N Beaver.") == "It's ten oh five N Beaver."
     assert await spoken("2017 Chevrolet Equinox, got it.") == "twenty seventeen Chevrolet Equinox, got it."
     assert await spoken("A 2004 Jeep and a 1994 Silverado.") == "A two thousand four Jeep and a nineteen ninety four Silverado."
     assert await spoken("Our 2020 price is fine.") == "Our twenty twenty price is fine."

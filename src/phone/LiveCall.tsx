@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 type Line = { role: 'caller' | 'josh' | 'event'; text: string; at: string };
-type Call = { room: string; phone: string; started: string; ended: string | null; join?: string; lines: Line[] };
+type Call = { room: string; phone: string; started: string; ended: string | null; join?: string; listen?: string; lines: Line[] };
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { timeZone: 'America/Phoenix', hour: 'numeric', minute: '2-digit' });
 const phone = (p: string) => { const d = p.replace(/\D/g, '').slice(-10); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : p || 'Unknown number'; };
@@ -52,16 +52,25 @@ export default function LiveCall() {
         {call && <div style={{ color: '#aaa', fontSize: 14, marginTop: 4 }}>{phone(call.phone)}{!live && ' · No call right now'}</div>}
         {error && <div style={{ color: '#f87171', fontSize: 14, marginTop: 4 }}>{error}</div>}
         {live && call && (
-          <button
-            disabled={!!joining || !!call.join}
-            onClick={async () => {
-              setJoining('Asking Josh to ring your cell…');
-              const r = await fetch('/jarvis/live-call', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: call.room }) }).catch(() => null);
-              setJoining(r?.ok ? 'Your cell will ring in a few seconds. Answer and press 1 to join.' : "Couldn't reach Josh. Text \"jump in\" on Telegram instead.");
-            }}
-            style={{ marginTop: 10, width: '100%', padding: '12px 0', fontSize: 16, fontWeight: 600, border: 0, borderRadius: 10, color: '#fff', background: joining || call.join ? '#3f3f46' : '#16a34a' }}>
-            {joining || call.join ? 'Jump in requested' : 'Jump in'}
-          </button>
+          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+            {(['listen', 'join'] as const).map(kind => {
+              const done = kind === 'join' ? !!call.join : !!call.listen;
+              return (
+                <button key={kind}
+                  disabled={done}
+                  onClick={async () => {
+                    setJoining('Asking Josh to ring your cell…');
+                    const r = await fetch('/jarvis/live-call', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: call.room, kind }) }).catch(() => null);
+                    setJoining(!r?.ok ? "Couldn't reach Josh. Text \"jump in\" on Telegram instead."
+                      : kind === 'listen' ? (call.listen || call.join ? '' : "Your cell will ring. Just answer: you'll hear the call, and nobody can hear you.")
+                      : call.listen ? 'Josh will hand the call to you in a few seconds. Then they can hear you.' : 'Your cell will ring in a few seconds. Answer and press 1 to join.');
+                  }}
+                  style={{ flex: 1, padding: '12px 0', fontSize: 16, fontWeight: 600, border: 0, borderRadius: 10, color: '#fff', background: done ? '#3f3f46' : kind === 'join' ? '#16a34a' : '#2563eb' }}>
+                  {kind === 'listen' ? (done ? 'Listening' : 'Listen (muted)') : (done ? 'Jump in requested' : 'Jump in')}
+                </button>
+              );
+            })}
+          </div>
         )}
         {joining && <div style={{ color: '#aaa', fontSize: 14, marginTop: 6 }}>{joining}</div>}
       </header>

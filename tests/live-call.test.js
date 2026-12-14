@@ -40,3 +40,13 @@ test('Jump in only marks the call that is live right now', async () => {
   const ended = endCall(s, { room: 'a', at });
   assert.equal(requestJoin(ended, { room: 'a', at }, t), ended);
 });
+
+test('Listen is its own request, and nothing else can be set', async () => {
+  const { requestJoin } = await import('../shared/live-call.js');
+  const s = addLine(null, { room: 'a', role: 'josh', text: 'Hi', at });
+  const t = new Date(at).getTime();
+  const l = requestJoin(s, { room: 'a', at, kind: 'listen' }, t);
+  assert.equal(l.listen, at);
+  assert.equal(l.join, undefined);
+  assert.equal(requestJoin(s, { room: 'a', at, kind: 'lines' }, t), s);
+});

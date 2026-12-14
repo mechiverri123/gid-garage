@@ -13,7 +13,7 @@ export async function handleLiveCall({ request, env, verify = verifyAccess }) {
   if (request.method === 'POST') {
     // Jump in: Josh sees this within 3 seconds and rings the owner's cell (same as texting "jump in").
     const body = await request.json().catch(() => ({}));
-    const next = requestJoin(call, { room: String(body.room || ''), at: new Date().toISOString() });
+    const next = requestJoin(call, { room: String(body.room || ''), at: new Date().toISOString(), kind: body.kind === 'listen' ? 'listen' : 'join' });
     if (next === call) return json({ error: 'That call is no longer live.' }, 409);
     await env.GID_PHOTOS.put(LIVE_CALL_KEY, JSON.stringify(next), { httpMetadata: { contentType: 'application/json' } });
     return json({ ok: true, call: next, live: true });

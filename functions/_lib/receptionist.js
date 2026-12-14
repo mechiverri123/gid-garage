@@ -140,8 +140,8 @@ export async function handleReceptionist({ request, env }) {
         if (Number.isNaN(since.getTime()) || Date.now() - since.getTime() > 5 * 60000) return json({ ok: true, result: { eta: null } });
         const rows = await get(`jarvis_text_messages?select=content,created_at&role=eq.user&chat_id=eq.${encodeURIComponent(env.TELEGRAM_OWNER_CHAT_ID || '')}&created_at=gte.${since.toISOString()}&order=created_at.desc&limit=5`);
         const live = a.room && env.GID_PHOTOS ? await env.GID_PHOTOS.get(LIVE_CALL_KEY).then(o => o && o.json()).catch(() => null) : null;
-        const tapped = live && live.room === a.room && live.join && new Date(live.join) >= since ? live.join : null;
-        return json({ ok: true, result: { eta: rows.map(r => parseEta(r.content)).find(Boolean) || null, busy: rows.some(r => parseBusy(r.content)), join: rows.find(r => parseJoin(r.content))?.created_at || tapped } });
+        const tapped = kind => (live && live.room === a.room && live[kind] && new Date(live[kind]) >= since ? live[kind] : null);
+        return json({ ok: true, result: { eta: rows.map(r => parseEta(r.content)).find(Boolean) || null, busy: rows.some(r => parseBusy(r.content)), join: rows.find(r => parseJoin(r.content))?.created_at || tapped('join'), listen: tapped('listen') } });
       }
 
       // Silent: it's there if he wants to jump in, and doesn't buzz him for every call.
