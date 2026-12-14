@@ -55,7 +55,7 @@ OUTBOUND_TRUNK = os.getenv("RECEPTIONIST_OUTBOUND_TRUNK", "").strip()
 LLM_MODEL = os.getenv("RECEPTIONIST_LLM_MODEL", "gemini-3.5-flash")  # Gemma said "I'll let the mechanic know" without doing it
 LLM_BACKUP = "grok-4.20-0309-non-reasoning"
 STT_MODEL = "flux-general-multi"  # hears English and Spanish
-VOICE = os.getenv("RECEPTIONIST_VOICE", "atlas")  # xAI; the owner picked it (2026-12-10), Neptune was his second choice
+VOICE = os.getenv("RECEPTIONIST_VOICE", "perseus")  # xAI; owner picked Perseus 2026-12-13 (was Atlas); Neptune (Deepgram) is the backup
 VOICE_BACKUP = {"en": "aura-2-neptune-en", "es": "aura-2-javier-es"}
 # Two real words to interrupt him: on 2026-12-11 his own echo on the caller's phone kept pausing him, which sounded like the line breaking up.
 # user_turn_limit: background voices kept the caller's turn open 40 s and he said nothing (loud-room test 2026-12-13).
