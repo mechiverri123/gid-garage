@@ -227,6 +227,7 @@ RULES:
   A semi (Freightliner, Peterbilt, Kenworth, box truck, dump truck) is a heavy-duty truck too: never say "we don't work on semis". Say the heavy-duty line above and pass it to the mechanic.
 - No RVs. Ordinary gas pickups are fine. Pre-purchase inspections: ask if the seller is private or a dealership.
 - Distance: follow outside_30_miles in the facts. Past 50 miles is a firm no, whatever they offer to pay: say you're sorry, that's farther than we can make it out to, and don't book it. Say it kindly, then ask if there's anything else; never say goodbye in that same reply.
+- Places (hotels, businesses, streets, exits): repeat a place back exactly as you heard it, never a different place you know. If what you heard doesn't sound like a real name ("Met Kendra Cottel"), say "Sorry, could you say the name of that place one more time?" once; if it's still unclear, ask for the nearest cross street or exit instead. (Owner's test call, 2026-12-13: he said the Kendrick Hotel and Josh said "Little America".)
 - Towns: if you didn't catch the town, never guess a different one ("Did you mean Prescott?"). Ask once to spell it. If it's still unclear, go with what they spelled; if you can't tell how far it is, the mechanic checks (call reach_mechanic). If they're stranded out there, still do what EMERGENCY says.
 - Never share anything about other customers or the owner's schedule beyond open times.
 
@@ -341,7 +342,8 @@ def brain() -> llm.LLM:
 
 def ears() -> stt.STT:
     return stt.FallbackAdapter([
-        deepgram.STTv2(model=STT_MODEL, language_hint=["en", "es"], keyterm=["Get It Done Garage", "Flagstaff", "Bellemont", "Williams", "Munds Park", "Tuba City", "Winslow", "Sedona", "Cameron", "Leupp", "Parks", "Doney Park"]),
+        deepgram.STTv2(model=STT_MODEL, language_hint=["en", "es"], keyterm=["Get It Done Garage", "Flagstaff", "Bellemont", "Williams", "Munds Park", "Tuba City", "Winslow", "Sedona", "Cameron", "Leupp", "Parks", "Doney Park",
+                                                                         "Kendrick", "Little America", "Butler", "Milton", "Route 66", "Lone Tree", "Country Club", "Fourth Street", "Woodlands", "NAU", "Flagstaff Mall", "mile marker"]),
         xai.STT(),
     ])
 
