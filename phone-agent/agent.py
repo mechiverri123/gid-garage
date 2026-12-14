@@ -58,8 +58,11 @@ STT_MODEL = "flux-general-multi"  # hears English and Spanish
 VOICE = os.getenv("RECEPTIONIST_VOICE", "atlas")  # xAI; the owner picked it (2026-12-10), Neptune was his second choice
 VOICE_BACKUP = {"en": "aura-2-neptune-en", "es": "aura-2-javier-es"}
 # Two real words to interrupt him: on 2026-12-11 his own echo on the caller's phone kept pausing him, which sounded like the line breaking up.
-TURNS = {"turn_detection": "stt", "interruption": {"mode": "vad", "min_words": 3, "discard_audio_if_uninterruptible": False}}
-QUIET_SECONDS = 12  # nobody talking, waiting on the caller
+# user_turn_limit: background voices kept the caller's turn open 40 s and he said nothing (loud-room test 2026-12-13).
+TURNS = {"turn_detection": "stt", "interruption": {"mode": "vad", "min_words": 3, "discard_audio_if_uninterruptible": False},
+         "user_turn_limit": {"max_duration": 9.0}}
+QUIET_SECONDS = 12
+LONG_TURN_SECONDS = 10  # caller "talking" this long with no reply = a loud room, not one long sentence  # nobody talking, waiting on the caller
 WORKING_SECONDS = 6  # the caller is waiting on us
 GREETING = "Hey, this is Josh with Get It Done Garage, I'm the virtual assistant here. How can I help you?"
 MAX_CALL_SECONDS = int(os.getenv("RECEPTIONIST_MAX_CALL_SECONDS", "600"))
@@ -431,6 +434,7 @@ class Receptionist(Agent):
         self.alert_lock = asyncio.Lock()
         self.alert_text = ""
         self.last_said = ""
+        self.noisy = False
         self.relayed = 0
         self.told_busy = False
         self.broken = False
@@ -641,6 +645,21 @@ class Receptionist(Agent):
             then = "Their number is hidden, so ask only for a number to reach them at."
         return {"next": f'If they sounded upset, start with a few kind words about what they just said. Then, in your own words, in the language the caller is speaking: "{told}" {then}'}
 
+    async def on_user_turn_exceeded(self, ev: Any) -> None:
+        """The caller's turn won't end, almost always other people talking near them. Answer what he heard, and from now on
+        finish every sentence (background voices were cutting him off)."""
+        if self.ended or self.transferring:
+            return
+        if not self.noisy:
+            self.noisy = True
+            self._allow_interruptions = False
+            print("GID_PHONE loud line: answering a long turn, interruptions off")
+        await self.session.generate_reply(
+            user_input=(ev.accumulated_transcript or ev.transcript or "")[-700:],
+            instructions="The line is loud: other people are talking near the caller, so this is a jumble. Their answer to your last question may be in it; pick it out and ignore everything else. If it isn't there, say the line's a little rough and ask that one question again in a few words. One short reply. Never mention the other people.",
+            allow_interruptions=False,
+        )
+
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
         """An emergency is handled here, in code. The AI only says what comes next."""
         said = new_message.text_content or ""
@@ -736,7 +755,7 @@ class Receptionist(Agent):
 def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
     """Keeps a call from going quiet, relays emergency details live, and catches promises the AI didn't keep."""
     started = time.monotonic()
-    state = {"last": started, "nudges": 0, "blanks": 0, "checking": False}
+    state = {"last": started, "nudges": 0, "blanks": 0, "checking": False, "quiet_since": started}
     tasks: set[asyncio.Task] = set()
 
     def finished(t: asyncio.Task) -> None:
@@ -774,6 +793,10 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
 
     def touch(who: str, ev: Any) -> None:
         state["last"] = time.monotonic()
+        if who == "agent" and ev.new_state in ("speaking", "thinking"):
+            state["quiet_since"] = None
+        elif who == "agent" and ev.new_state == "listening":
+            state["quiet_since"] = time.monotonic()
         if who == "agent" and ev.new_state == "speaking":
             state["blanks"] = 0
         elif who == "agent" and ev.new_state == "listening" and ev.old_state == "thinking":
@@ -862,6 +885,17 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
     async def loop() -> None:
         while True:
             await asyncio.sleep(0.5)
+            since = state["quiet_since"]
+            if (since and session.user_state == "speaking" and session.agent_state == "listening" and not agent.ended
+                    and not agent.transferring and time.monotonic() - since > LONG_TURN_SECONDS):
+                # Other people talking near the caller keep the turn open forever: end it and answer, uninterruptible.
+                state["quiet_since"] = None
+                agent.noisy, agent._allow_interruptions = True, False
+                print("GID_PHONE loud line: ending a long turn")
+                try:
+                    session.commit_user_turn()
+                except Exception as exc:
+                    print(f"GID_PHONE commit failed: {type(exc).__name__}")
             if agent.transferring or session.agent_state == "speaking" or session.user_state == "speaking":
                 state["last"] = time.monotonic()
                 continue
