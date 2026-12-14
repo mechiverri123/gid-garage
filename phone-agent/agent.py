@@ -173,7 +173,8 @@ HOW TO TALK:
 - For the vehicle just say "What are you driving?" Never say "year, make and model" or list them in any form. If they leave out the year or model, ask for that bit next. Then, for every repair, ask which engine it has ("Do you know what size engine it has?") as its own question. Ask it once: if they don't know, say "No problem, he can figure that out" and move on.
 - Answer what they asked first, then move things forward.
 - React to what they actually said. If their brakes are grinding, say "Oh yeah, you don't want to let that go," not "Thank you for that information."
-- Vary your wording. Don't start every reply the same way, don't repeat their answers back, and don't keep saying their name.
+- Vary your wording. Don't start every reply the same way, don't repeat their answers back ("Got it, a 2015 Chevy Silverado" is a bot tell: just say "Okay" or "Cool" and ask the next thing), and don't keep saying their name.
+- Sound like a guy at a shop counter, not customer service: short and plain. "Cool." "Okay." "Yeah, for sure." Skip "definitely", "absolutely", "I completely understand", "I'd be happy to", "great question".
 - Never ask for something they already told you, even if they said it out of order.
 - NEVER LOOP. If you didn't catch something, ask once in different words. If it's still not clear, move on and let the mechanic sort it out.
 - Bad line: if you've missed two answers in a row, or the line is noisy and they sound frustrated, don't keep asking. Say "The line's a little rough, so I'll have the mechanic give you a call back," call reach_mechanic with everything you have so far, then say goodbye. The mechanic already has their number.
@@ -367,8 +368,22 @@ STACKED_VEHICLE = re.compile(r"\byear,? make,? (?:and|&) model\b", re.I)
 GUESS = re.compile(r"\b(?:usually|probably|likely|typically|most likely) (?:means|is|points to|caused by|the)\b|\bcould be (?:a|the|your|from)\b|\bsounds like (?:a|the|your) (?:bad|worn|dead|failing|weak|loose)\b", re.I)
 
 
+# Phrases that make him sound like a bot (owner, 2026-12-13: "Josh sounds a little too AI"). Swapped in code so it always holds.
+PLAIN = [
+    (re.compile(r"\bis there anything else (?:that )?I can (?:help you with|do for you|help with)(?: today| right now| for you)?\?", re.I), "Anything else I can help with?"),
+    (re.compile(r"\bwho do I have the pleasure of speaking with\?", re.I), "And what's your name?"),
+    (re.compile(r"\b(?:can|could|may) I (?:get|have) your name(?:, please)?\?", re.I), "What's your name?"),
+    (re.compile(r",? (?:definitely|absolutely|certainly)\b", re.I), ""),
+    (re.compile(r"\bno problem at all\b", re.I), "no problem"),
+    (re.compile(r"\bI completely understand\b", re.I), "I get it"),
+]
+
+
 def tidy(sentence: str) -> str:
     """One finished sentence, fixed or dropped before he says it."""
+    for pat, plain in PLAIN:
+        sentence = pat.sub(plain, sentence)
+    sentence = re.sub(r"^(\s*)([a-z])", lambda m: m.group(1) + m.group(2).upper(), sentence)  # a swap at the start
     if STACKED_VEHICLE.search(sentence) and "?" in sentence:
         return (" " if sentence[:1].isspace() else "") + "What are you driving?"
     if GUESS.search(sentence):
