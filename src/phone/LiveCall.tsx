@@ -55,9 +55,9 @@ export default function LiveCall() {
         {!call && !error && <p style={{ color: '#888', textAlign: 'center', marginTop: 40 }}>When Josh picks up a call, it shows up here as it happens.</p>}
         {call?.lines.map((l, i) => l.role === 'event'
           ? <div key={i} style={{ alignSelf: 'center', color: '#fbbf24', fontSize: 13, padding: '2px 8px' }}>{l.text} · {time(l.at)}</div>
-          : <div key={i} style={{ alignSelf: l.role === 'josh' ? 'flex-start' : 'flex-end', maxWidth: '85%' }}>
-              <div style={{ fontSize: 12, color: '#888', margin: l.role === 'josh' ? '0 0 2px 4px' : '0 4px 2px 0', textAlign: l.role === 'josh' ? 'left' : 'right' }}>{l.role === 'josh' ? 'Josh' : 'Caller'}</div>
-              <div style={{ background: l.role === 'josh' ? '#262626' : '#b91c1c', borderRadius: 14, padding: '8px 12px', lineHeight: 1.4, overflowWrap: 'anywhere' }}>{l.text}</div>
+          : <div key={i} style={{ alignSelf: l.role === 'caller' ? 'flex-start' : 'flex-end', maxWidth: '85%' }}>
+              <div style={{ fontSize: 12, color: '#888', margin: l.role === 'caller' ? '0 0 2px 4px' : '0 4px 2px 0', textAlign: l.role === 'caller' ? 'left' : 'right' }}>{l.role === 'josh' ? 'Josh' : 'Caller'}</div>
+              <div style={{ background: l.role === 'caller' ? '#262626' : '#b91c1c', borderRadius: 14, padding: '8px 12px', lineHeight: 1.4, overflowWrap: 'anywhere' }}>{l.text}</div>
             </div>)}
         <div ref={end} />
       </main>
