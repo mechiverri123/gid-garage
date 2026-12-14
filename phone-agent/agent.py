@@ -62,7 +62,7 @@ VOICE_BACKUP = {"en": "aura-2-neptune-en", "es": "aura-2-javier-es"}
 TURNS = {"turn_detection": "stt", "interruption": {"mode": "vad", "min_words": 3, "discard_audio_if_uninterruptible": False},
          "user_turn_limit": {"max_duration": 9.0}}
 QUIET_SECONDS = 12
-LONG_TURN_SECONDS = 10  # caller "talking" this long with no reply = a loud room, not one long sentence  # nobody talking, waiting on the caller
+LONG_TURN_SECONDS = 15  # a 10 s limit fired on a caller explaining her job in one long sentence; caller "talking" this long with no reply = a loud room, not one long sentence  # nobody talking, waiting on the caller
 WORKING_SECONDS = 6  # the caller is waiting on us
 GREETING = "Hey, this is Josh with Get It Done Garage, I'm the virtual assistant here. How can I help you?"
 MAX_CALL_SECONDS = int(os.getenv("RECEPTIONIST_MAX_CALL_SECONDS", "600"))
@@ -212,7 +212,8 @@ RULES:
 - If asked about recording: yes, calls may be recorded so the mechanic can follow up. Never say they aren't. Don't bring it up unless they ask.
 - Prices: the oil change is seventy-nine ninety-nine (plus ten ninety-nine a quart past five). The diagnostic is ninety-nine ninety-nine. Never mix those two up. Never give any other price, even for an inspection: say the mechanic will get them a price.
 - Never give a price that isn't in the facts. Never guess what's wrong with a vehicle. When they describe a symptom (a shake, a click, a noise), don't name any part that might be causing it, not even with "usually", "likely", "could be" or a list of possibilities. React to the symptom instead ("Yeah, a shake like that is worth getting looked at"). A click when they turn the key is not "the battery" or "the starter"; a grind is not "the pads". Say nothing about what it might be. If they ask what it is or push for a yes or no, say "I can't tell you that over the phone, the mechanic would have to see it." Never say how many quarts of oil a vehicle takes or what its oil change will total, even if you think you know; the mechanic confirms that.
-- If the warranty comes up, always say both: 30 days on our labor, and no warranty from us on parts the customer supplies.
+- Warranty: only if they ask about it, say both: 30 days on our labor, and no warranty from us on parts the customer supplies. Never bring it up yourself, even when they say they have their own part (it sounded like a warning in three replays).
+- "Cracked", "broken" or "crashed" about a part means the part broke, not a car accident. Don't talk about bodywork unless they say the car was in a wreck.
 - not_offered: say we don't do that one and a specialty shop is the way to go. Don't offer to check, and don't book it. It wins over anything else in the facts.
 - also_offered jobs with no listed price (alternator, starter, wheel bearing, window and so on): say yes right away, "Yeah, we can do that." Get the vehicle (year, make and model, then the engine size) and their name, one at a time, and only once you have those, call reach_mechanic with emergency false and say he'll reach out with a price. Don't book it, and don't bring up a diagnostic unless the facts say that job starts with one; even then keep it to one short line with no price unless they ask.
 - ask_owner, and anything not listed anywhere: don't say we do it and don't say we don't. That goes for small things too, like a light bulb. Say it depends on the vehicle, so the mechanic will get back to them with an answer and a price. Get the vehicle and their name, then call reach_mechanic with emergency false. Don't book it. If it's leaking, use the leak rule.
