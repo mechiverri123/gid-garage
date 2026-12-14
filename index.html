@@ -15,7 +15,7 @@
       // icon saved from /prompt always opens /prompt (iOS otherwise treats every
       // icon from this site as one app and reopens whatever page it last showed).
       (function () {
-        var apps = { '/admin': ['admin', 'GID Admin'], '/jarvis': ['jarvis', 'Jarvis'], '/prompt': ['prompt', 'GID Prompt'], '/jarvis/tech': ['tech', 'GID Tech'] };
+        var apps = { '/admin': ['admin', 'GID Admin'], '/jarvis': ['jarvis', 'Jarvis'], '/prompt': ['prompt', 'GID Prompt'], '/jarvis/tech': ['tech', 'GID Tech'], '/jarvis/phone': ['phone', 'Josh Live'] };
         var p = location.pathname.replace(/\/+$/, '');
         if (!apps[p]) return;
         document.getElementById('app-manifest').setAttribute('href', '/manifests/' + apps[p][0] + '.json');

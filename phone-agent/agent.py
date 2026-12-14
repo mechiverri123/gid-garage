@@ -545,7 +545,7 @@ class Receptionist(Agent):
             await asyncio.sleep(3)
             try:
                 since = max(started, datetime.now(timezone.utc) - timedelta(minutes=4)).isoformat()
-                reply = await backend("eta", {"since": since})
+                reply = await backend("eta", {"since": since, "room": self.ctx.room.name})
                 if (asked := reply.get("join")) and asked not in self.joined and not self.joining:
                     self.joined.add(asked)
                     self.joining = True

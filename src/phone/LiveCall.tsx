@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 type Line = { role: 'caller' | 'josh' | 'event'; text: string; at: string };
-type Call = { room: string; phone: string; started: string; ended: string | null; lines: Line[] };
+type Call = { room: string; phone: string; started: string; ended: string | null; join?: string; lines: Line[] };
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { timeZone: 'America/Phoenix', hour: 'numeric', minute: '2-digit' });
 const phone = (p: string) => { const d = p.replace(/\D/g, '').slice(-10); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : p || 'Unknown number'; };
@@ -14,6 +14,7 @@ export default function LiveCall() {
   const [live, setLive] = useState(false);
   const [error, setError] = useState('');
   const [now, setNow] = useState(Date.now());
+  const [joining, setJoining] = useState('');
   const end = useRef<HTMLDivElement>(null);
   const count = useRef(0);
 
@@ -50,6 +51,19 @@ export default function LiveCall() {
         </div>
         {call && <div style={{ color: '#aaa', fontSize: 14, marginTop: 4 }}>{phone(call.phone)}{!live && ' · No call right now'}</div>}
         {error && <div style={{ color: '#f87171', fontSize: 14, marginTop: 4 }}>{error}</div>}
+        {live && call && (
+          <button
+            disabled={!!joining || !!call.join}
+            onClick={async () => {
+              setJoining('Asking Josh to ring your cell…');
+              const r = await fetch('/jarvis/live-call', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: call.room }) }).catch(() => null);
+              setJoining(r?.ok ? 'Your cell will ring in a few seconds. Answer and press 1 to join.' : "Couldn't reach Josh. Text \"jump in\" on Telegram instead.");
+            }}
+            style={{ marginTop: 10, width: '100%', padding: '12px 0', fontSize: 16, fontWeight: 600, border: 0, borderRadius: 10, color: '#fff', background: joining || call.join ? '#3f3f46' : '#16a34a' }}>
+            {joining || call.join ? 'Jump in requested' : 'Jump in'}
+          </button>
+        )}
+        {joining && <div style={{ color: '#aaa', fontSize: 14, marginTop: 6 }}>{joining}</div>}
       </header>
       <main style={{ flex: 1, padding: '12px 12px 24px', display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 720, width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
         {!call && !error && <p style={{ color: '#888', textAlign: 'center', marginTop: 40 }}>When Josh picks up a call, it shows up here as it happens.</p>}

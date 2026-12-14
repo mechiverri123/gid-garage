@@ -30,3 +30,13 @@ test('a call is live until it ends, or until 20 minutes of silence', () => {
   assert.equal(isLive(endCall(s, { room: 'a', at }), t), false);
   assert.equal(endCall(s, { room: 'other', at }), s);
 });
+
+test('Jump in only marks the call that is live right now', async () => {
+  const { requestJoin, endCall } = await import('../shared/live-call.js');
+  const s = addLine(null, { room: 'a', role: 'josh', text: 'Hi', at });
+  const t = new Date(at).getTime();
+  assert.equal(requestJoin(s, { room: 'a', at }, t).join, at);
+  assert.equal(requestJoin(s, { room: 'b', at }, t), s);
+  const ended = endCall(s, { room: 'a', at });
+  assert.equal(requestJoin(ended, { room: 'a', at }, t), ended);
+});

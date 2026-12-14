@@ -18,6 +18,11 @@ export function endCall(state, { room, at }) {
   return state && state.room === room && !state.ended ? { ...state, ended: at } : state;
 }
 
+// The owner tapped Jump in on /jarvis/phone: only for the call that's live right now.
+export function requestJoin(state, { room, at }, now = Date.now()) {
+  return state && state.room === room && isLive(state, now) ? { ...state, join: at } : state;
+}
+
 // A call that never got its end (Josh's server restarted mid-call) stops showing as live after 20 minutes.
 export function isLive(state, now = Date.now()) {
   if (!state || state.ended) return false;
