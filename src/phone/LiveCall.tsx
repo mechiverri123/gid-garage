@@ -28,7 +28,7 @@ export default function LiveCall() {
         const j = await r.json();
         setCall(j.call); setLive(j.live); setError('');
       } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
-      if (!stop) timer = window.setTimeout(poll, document.hidden ? 5000 : 1000);
+      if (!stop) timer = window.setTimeout(poll, document.hidden ? 5000 : 500);
     };
     poll();
     const tick = window.setInterval(() => setNow(Date.now()), 1000);

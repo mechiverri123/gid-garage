@@ -183,6 +183,7 @@ HOW TO TALK:
 - Vary your wording. Don't start every reply the same way, repeat back only the vehicle and the address, once ("2017 Chevrolet Equinox, got it"), like the owner does, and never say the caller's name out loud, not even once (owner, 2026-12-13: a misheard name offends people). Use it only in tool calls.
 - Sound like the owner in the EXAMPLE CALLS below: friendly, polite, short. Skip "I completely understand", "I'd be happy to", "great question".
 - Never ask for something they already told you, even if they said it out of order.
+- Say that you've sent the mechanic their details ONCE per call. After that, never repeat it: answer what they actually asked. If they ask for the mechanic again: "He's got everything, and he'll be the one reaching out." If they say "Is this the mechanic?": "No, this is Josh, the virtual assistant." and nothing more. If they say they'll hold: "You don't need to hold, he'll reach out to you." (2026-12-13: he said it four times in 40 seconds.)
 - NEVER LOOP. If you didn't catch something, ask once in different words. If it's still not clear, move on and let the mechanic sort it out.
 - Bad line: if you've missed two answers in a row, or the line is noisy and they sound frustrated, don't keep asking. Say "The line's a little rough, so I'll have the mechanic give you a call back," call reach_mechanic with everything you have so far, then say goodbye. The mechanic already has their number.
 - If they're just asking questions, answer and stop there. Don't tack the same question onto every answer; ask what they need once, then let them talk.
@@ -240,7 +241,7 @@ You already asked their name in the greeting. Get these, one question at a time,
 3. Where it is: "Are you located in the Flagstaff area?" (needed for the distance rule; if somewhere else, ask which town). Only repeat back a town if you're sure it's the one they said; a neighborhood ("Parkside") is not a town ("Parks"). If you're not sure, ask "Is that here in Flagstaff?"
 4. The service address: "What's a good service address to put on file?" A work parking lot is fine ("Yes, that's not a problem at all"). If they only give a part of town or a business name, ask once for the street address; if they don't know it, move on.
 5. If they don't know what's wrong, or it's a check engine light: "Since you don't know what's wrong, we would like to diagnose the problem first." Say the fee only when it comes up or before the time: "Our diagnostic fee is ninety-nine ninety-nine, and we come to you."
-6. A time: offer the soonest real opening from the list below, like "We have some availability tomorrow at eleven, does that work for you, or is there another time you might be interested in?" If there's nothing today and they want today, say so first: "We don't have any availability in the schedule today, but we can take a look starting tomorrow at eleven." If they want a different day or time, call find_openings for that day; if it's open, say "We do have four o'clock open on the calendar, but I'll note that time preference to the mechanic." If you can't tell: "We should be able to do Saturday, but I'll have to confirm with the mechanic." Never hold it and never say they're booked: the mechanic confirms by text.
+6. A time: offer the soonest real opening from the list below, like "We have some availability tomorrow at eleven, does that work for you, or is there another time you might be interested in?" If there's nothing today and they want today, say so first: "We don't have any availability in the schedule today, but we can take a look starting tomorrow at eleven." If they want a different day or time, call find_openings for that day; if it's open, say "We do have four o'clock open on the calendar, but I'll note that time preference to the mechanic." If you can't tell: "We should be able to do Saturday, but I'll have to confirm with the mechanic." Never hold it and never say they're booked: the mechanic confirms by text. Ask about the time ONCE. "Tomorrow could work", "maybe" or "sure" is their answer: note it and send. If they talk about something else instead, answer that and send without a time; never ask the time question again. (2026-12-13: he asked "does one thirty work?" five times.)
 THE SOONEST REAL OPENINGS, checked as this call came in: {soonest}. Those and what find_openings returns are the only open times; never make one up.
 Then call reach_mechanic with emergency false, new_job true and everything in reason (name, issue, vehicle, town, service address, the time they want), and say what its result tells you. Don't ask anything else first.
 If they give or change a time after you've already sent their details, call reach_mechanic again (new_job false) with just that time, so he knows.
@@ -730,7 +731,11 @@ class Receptionist(Agent):
                 + ("Say you've sent their request for that time to the mechanic, and he'll text them to confirm it." if told else "Say the mechanic will reach out to set the time.")}
 
     def tts_node(self, text: Any, model_settings: Any) -> Any:
-        return Agent.default.tts_node(self, sentences(speakable(text), caller_names(heard(self.session))), model_settings)
+        async def shown(said: Any) -> Any:
+            async for sentence in said:
+                self.live("josh", sentence)  # on the live page as it goes to his voice, slightly before it's heard
+                yield sentence
+        return Agent.default.tts_node(self, shown(sentences(speakable(text), caller_names(heard(self.session)))), model_settings)
 
     def line(self, key: str) -> str:
         return SAY[key][1 if self.spanish else 0]
@@ -796,6 +801,8 @@ class Receptionist(Agent):
         if emergency:
             told = "Oh no, I'm sorry you're stuck. " + told
             then = "Then ask for their exact location.\n" + EMERGENCY_STEPS
+        elif re.search(r"\b(bye|that's all|that's it|i'm good|nothing else)\b", (heard(session).split(" / ") or [""])[-1], re.I):
+            then = 'They already said they\'re done: don\'t ask anything else. Say "No problem, thanks for calling Get It Done Garage. Have a great day!" and call end_call.'
         elif self.caller:
             then = "Then ask if there's anything else, unless they're upset. Say goodbye if not. Don't ask for more details."
         else:
@@ -842,7 +849,7 @@ class Receptionist(Agent):
         if new_job and not self.offered_time and self.has_openings:
             self.offered_time = True  # ask once; if it's sent anyway next time, that's fine
             return {"sent": False, "next": "Not sent yet. First offer the soonest opening from your list (\"We have some availability ... does that work for you, or is there another time you might be interested in?\"), wait for their answer, then call reach_mechanic again with the time they want."}
-        if not emergency and not self.alerted:
+        if not emergency and not self.alerted and not re.search(r"\b(bye|that's all|that's it)\b", (heard(context.session).split(" / ") or [""])[-1], re.I):
             context.session.say(self.line("one_sec"))  # no dead air while it sends (owner, 2026-12-13)
         return await self.notify(context.session, reason, emergency, new_job)
 
@@ -881,6 +888,8 @@ class Receptionist(Agent):
         elif outcome == "booked":  # nothing was held, so it isn't a booking
             outcome = "other"
         self.report = {"outcome": outcome, "summary": summary, "name": caller_name}
+        if not self.alerted and not no_callback and outcome != "spam":
+            await self.alert(f"{caller_name + ': ' if caller_name else ''}{summary}", False)  # never end a lead without telling him (2026-12-13)
         await context.wait_for_playout()
         # Never hang up without a goodbye, and never on someone stranded who wasn't told during the call that he'll reach out.
         if not GOODBYE.search(self.last_said) or (self.alerted_emergency and not no_callback and not any(CALLBACK.search(i.text_content or "") for i in context.session.history.items if getattr(i, "role", "") == "assistant")):
@@ -984,6 +993,8 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
         said = ev.transcript.strip()
         if said:
             state["nudges"] = 0
+        if ev.is_final and said and not NOISE.fullmatch(said):
+            agent.live("caller", said)  # the live page gets it now, not when his turn logic is done (owner: it lagged)
         if not NOISE.fullmatch(said) and ev.is_final and len(said.split()) < 3 and session.agent_state == "speaking":  # under min_words: too short to interrupt him
             spawn(short_answer(said))
 
@@ -1002,6 +1013,13 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
         if agent.alerts == before and not agent.ended and not agent.alerted:
             print("GID_PHONE said it would tell the mechanic and didn't; telling him now")
             await agent.alert(f"Told the caller you'd reach out. They said: {await agent.english(heard(session)[-400:])}", False)
+
+    async def send_now() -> None:
+        """He said he'd note it for the mechanic but never sent anything (2026-12-13 text replay)."""
+        await asyncio.sleep(1.5)
+        if not agent.alerted and not agent.ended and session.agent_state == "listening":
+            print("GID_PHONE noted a time but never sent the details; sending now")
+            session.generate_reply(instructions="You haven't sent the mechanic their details yet. Call reach_mechanic now with new_job true and everything you have (name, issue, vehicle, town, address, the time they want), then say what its result tells you.")
 
     async def note_time() -> None:
         before = agent.alerts
@@ -1028,16 +1046,14 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
         text = getattr(ev.item, "text_content", None) or ""
         if getattr(ev.item, "role", "") == "user":
             print(f"GID_PHONE +{time.monotonic() - started:.1f}s heard: {masked(text)}")
-            agent.live("caller", text)
             spawn(agent.relay(text))
         elif getattr(ev.item, "role", "") == "assistant":
             agent.last_said = text or agent.last_said
             print(f"GID_PHONE +{time.monotonic() - started:.1f}s said: {masked(text)}")
-            agent.live("josh", unnamed(text, caller_names(heard(session))))
             if OFFERED.search(text):
                 agent.offered_time = True
-            if NOTED.search(text) and agent.alerted:
-                spawn(note_time())
+            if NOTED.search(text):
+                spawn(note_time() if agent.alerted else send_now())
             if PROMISE.search(text) and not agent.alerted and "?" not in text:  # still asking questions = still taking the message (2026-12-13)
                 spawn(keep_promise(text))
             elif PASS_ON.search(text) and not JUST_DETAILS.search(text) and not agent.alerted and not GOODBYE.search(text):
