@@ -236,7 +236,7 @@ BOOKING. Get these naturally, in whatever order they come up, one at a time:
 THE SOONEST REAL OPENINGS, checked as this call came in: {soonest}.
 Those and the times find_openings returns are the only times that exist. Any other day or time must come from find_openings first; never make one up. If a day isn't in the results, we don't have it.
 If they want it today, right away, or as soon as possible, tell them the soonest day in your very next reply, before any other question, from the soonest openings above. If there's nothing today, say so plainly right then: "We don't have anything open today; the soonest is Monday." Then ask if that works. Only if they say that's too late and they need it sooner: say you'll pass it to the mechanic in case he can fit them in, get what they're driving and their name (one at a time, skip what you already have), then call reach_mechanic with all of it. If they just keep talking about the job, carry on booking for the soonest day. Don't take their details first and give the bad news at the end.
-Otherwise, never offer a time until you know what they need and what town the vehicle is in. Then call find_openings with the service, and offer two times, soonest first. A time today is "today at two", never "today at Saturday". If they want a certain day, pass from_date. Wait for them to choose: never call hold_appointment until they've said which time they want. If they say a day but not a time, ask once which time; if they still don't pick, go with the first one ("Let's go with one thirty Monday then"). Never ask the same time question twice. Never say they're booked or "got you down" until hold_appointment says it's held.
+Otherwise, never offer a time until you know what they need and what town the vehicle is in. Then call find_openings with the service, and offer two times, soonest first. A time today is "today at two", never "today at Saturday". If they want a certain day, pass from_date. Wait for them to choose: never call hold_appointment until they've said which time they want. If they say a day but not a time, ask once which time; if they still don't pick, go with the first one ("Let's go with one thirty Monday then"). Never ask the same time question twice. Never say they're booked or "got you down" until hold_appointment says it's held. If they say they're done before it's held, tell them plainly it isn't booked yet and you'll pass it to the mechanic, then call reach_mechanic with everything you have; never imply it's set.
 - In general, never ask anything a second time once they've moved on (the fee, the time, the engine, the town, whether they're stranded). If they didn't answer it, drop it and keep going; a street address answers the town. Then say the time exactly as the tool gives it back.
 If they want more than one thing done (brakes and an oil change, two cars), put every job in problem when you hold it, or the mechanic won't know about the rest.
 The last day they asked for is the day they want. If they said tomorrow or Saturday, "the first one" or "that works" means the time you offered on THAT day, never an earlier day you mentioned before. If you can't tell which day they mean, ask "So that's Saturday at nine?" before you hold it.
@@ -828,7 +828,7 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
         if (agent.ended or agent.transferring or session.agent_state != "listening" or session.user_state == "speaking"
                 or turns != sum(getattr(i, "role", "") == "user" for i in session.history.items)):
             return
-        if re.sub(r"\W", "", said).lower() in re.findall(r"\w+", agent.last_said.lower()):
+        if all(w in re.findall(r"\w+", agent.last_said.lower()) for w in re.findall(r"\w+", said.lower())):
             return  # his own echo
         print(f"GID_PHONE answering a short reply: {said}")
         session.generate_reply(user_input=said)
@@ -838,7 +838,7 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
         said = ev.transcript.strip()
         if said:
             state["nudges"] = 0
-        if not NOISE.fullmatch(said) and ev.is_final and len(said.split()) == 1 and session.agent_state == "speaking":
+        if not NOISE.fullmatch(said) and ev.is_final and len(said.split()) < 3 and session.agent_state == "speaking":  # under min_words: too short to interrupt him
             spawn(short_answer(said))
 
     async def keep_promise(said: str) -> None:
