@@ -4,7 +4,7 @@ from datetime import date
 
 from types import SimpleNamespace as Item
 
-from agent import day_mismatch, speakable, transcript
+from agent import day_mismatch, sentences, speakable, transcript
 
 
 async def said(*chunks):
@@ -14,7 +14,19 @@ async def said(*chunks):
     return "".join([c async for c in speakable(src())])
 
 
+async def spoken(*chunks):
+    async def src():
+        for c in chunks:
+            yield c
+    return "".join([c async for c in sentences(src())])
+
+
 async def main():
+    assert await spoken("Got it, a Versa", ". What year, make, and model is it?") == "Got it, a Versa. What are you driving?"
+    assert await spoken("Gotcha. That squealing usually means new pads. What are you driving?") == "Gotcha. What are you driving?"
+    assert await spoken("A click like that could be the starter. Do you know the engine size?") == " Do you know the engine size?"
+    assert await spoken("We're at 1.5 miles. Ok") == "We're at 1.5 miles. Ok"
+    assert await spoken("Yeah, we can do that.") == "Yeah, we can do that."
     assert await said("day", "light") == ""
     assert await said("yeah", " we can", " do that.") == "yeah we can do that."
     assert await said("Sure") == "Sure"

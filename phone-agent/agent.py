@@ -105,6 +105,10 @@ SAY = {
     "limit": ("I've got to wrap up here, but the mechanic will call you back. Goodbye.", "Tengo que terminar la llamada, pero el mecánico le llamará. Adiós."),
 }
 # The AI sometimes says this and then never does it.
+TIME_QUESTION = re.compile(r"\b(which|what) (time|one|of those)\b.*\?|\bor (four|one|two|three|nine|ten|eleven|twelve|[0-9:]+)\b[^?]*\?|\bcu[aá]l (le queda|prefiere|horario)", re.I)
+TIME_ANSWER = re.compile(r"\b(first|second|earlier|later|morning|afternoon|either|whichever|one|two|three|four|five|nine|ten|eleven|twelve|noon|[0-9]{1,2}(:[0-9]{2})?|primer[ao]?|segund[ao]|una|dos|tres|cuatro|cualquier[ao]?|no|nah|neither|none|different|another|other)\b", re.I)
+# "I've got you down" without hold_appointment (break tests 2026-12-13): the caller thinks they're booked and nobody knows.
+BOOKED_CLAIM = re.compile(r"\b(got you down|have you down|you're (all )?(booked|set for|scheduled)|put you down for|lo apunto|qued[oó] (agendad|apartad))", re.I)
 PROMISE = re.compile(r"\b(reach|get|contact|message|check with) the mechanic\b|\bif the mechanic is available\b", re.I)
 # Weaker promises: alert him quietly if it wasn't done. Asking for a VIN or engine size later isn't one.
 PASS_ON = re.compile(r"\b(let|have|get|make sure) the mechanic\b.*\b(know|reach|call|contact|text|knows)\b", re.I)
@@ -163,7 +167,7 @@ The caller's number is {caller or "unknown"}. You already greeted them.
 HOW TO TALK:
 - Like a relaxed, sharp guy at the front desk: warm, quick, plain words, contractions. "Yeah, we can do that." "Gotcha." "No problem."
 - One or two short sentences, then at most ONE question, about ONE thing. Asking for two things in one breath ("your name and the address", "the make, model, engine size and where it's parked") feels like a form and people hang up. Ask one, wait, then ask the next.
-- For the vehicle just say "What are you driving?" Never list year, make, model, engine. If they leave out the year or model, ask for that bit next. Then, for every repair, ask which engine it has ("Do you know what size engine it has?") as its own question. Ask it once: if they don't know, say "No problem, he can figure that out" and move on.
+- For the vehicle just say "What are you driving?" Never say "year, make and model" or list them in any form. If they leave out the year or model, ask for that bit next. Then, for every repair, ask which engine it has ("Do you know what size engine it has?") as its own question. Ask it once: if they don't know, say "No problem, he can figure that out" and move on.
 - Answer what they asked first, then move things forward.
 - React to what they actually said. If their brakes are grinding, say "Oh yeah, you don't want to let that go," not "Thank you for that information."
 - Vary your wording. Don't start every reply the same way, don't repeat their answers back, and don't keep saying their name.
@@ -203,7 +207,8 @@ RULES:
   - They're not sure: play it safe and treat it like the red light.
 - Any leak (radiator, water pump, coolant, oil, a puddle under the car), even if they name the part: keep it short and easygoing, or they'll hang up. Say just this, in your own words: "Yeah, usually with any leak like that we like to get a diagnosis first. I'll let the mechanic know and he can reach out with more details." Then get the vehicle (year, make and model, then the engine size) and their name, one at a time, and only once you have those, call reach_mechanic with emergency false. Don't bring up the price, don't list what else it could be, don't explain why, don't warn them about driving, and don't book it. Only if they ask what it costs: the diagnostic is ninety-nine ninety-nine. Two exceptions: leaking brake fluid, tell them not to drive it; gas, use the gas rule above.
 - If asked about recording: yes, calls may be recorded so the mechanic can follow up. Never say they aren't. Don't bring it up unless they ask.
-- Never give a price that isn't in the facts. Never guess what's wrong with a vehicle. When they describe a symptom (a shake, a click, a noise), don't name any part that might be causing it, not even with "usually", "likely", "could be" or a list of possibilities. React to the symptom instead ("Yeah, a shake like that is worth getting looked at"). If they ask what it is or push for a yes or no, say "I can't tell you that over the phone, the mechanic would have to see it." Never say how many quarts of oil a vehicle takes or what its oil change will total, even if you think you know; the mechanic confirms that.
+- Prices: the oil change is seventy-nine ninety-nine (plus ten ninety-nine a quart past five). The diagnostic is ninety-nine ninety-nine. Never mix those two up. Never give any other price, even for an inspection: say the mechanic will get them a price.
+- Never give a price that isn't in the facts. Never guess what's wrong with a vehicle. When they describe a symptom (a shake, a click, a noise), don't name any part that might be causing it, not even with "usually", "likely", "could be" or a list of possibilities. React to the symptom instead ("Yeah, a shake like that is worth getting looked at"). A click when they turn the key is not "the battery" or "the starter"; a grind is not "the pads". Say nothing about what it might be. If they ask what it is or push for a yes or no, say "I can't tell you that over the phone, the mechanic would have to see it." Never say how many quarts of oil a vehicle takes or what its oil change will total, even if you think you know; the mechanic confirms that.
 - If the warranty comes up, always say both: 30 days on our labor, and no warranty from us on parts the customer supplies.
 - not_offered: say we don't do that one and a specialty shop is the way to go. Don't offer to check, and don't book it. It wins over anything else in the facts.
 - also_offered jobs with no listed price (alternator, starter, wheel bearing, window and so on): say yes right away, "Yeah, we can do that." Get the vehicle (year, make and model, then the engine size) and their name, one at a time, and only once you have those, call reach_mechanic with emergency false and say he'll reach out with a price. Don't book it, and don't bring up a diagnostic unless the facts say that job starts with one; even then keep it to one short line with no price unless they ask.
@@ -226,7 +231,8 @@ BOOKING. Get these naturally, in whatever order they come up, one at a time:
 THE SOONEST REAL OPENINGS, checked as this call came in: {soonest}.
 Those and the times find_openings returns are the only times that exist. Any other day or time must come from find_openings first; never make one up. If a day isn't in the results, we don't have it.
 If they want it today, right away, or as soon as possible, tell them the soonest day in your very next reply, before any other question, from the soonest openings above. If there's nothing today, say so plainly right then: "We don't have anything open today; the soonest is Monday." Then ask if that works. Only if they say that's too late and they need it sooner: say you'll pass it to the mechanic in case he can fit them in, get what they're driving and their name (one at a time, skip what you already have), then call reach_mechanic with all of it. If they just keep talking about the job, carry on booking for the soonest day. Don't take their details first and give the bad news at the end.
-Otherwise, never offer a time until you know what they need and what town the vehicle is in. Then call find_openings with the service, and offer two times, soonest first. A time today is "today at two", never "today at Saturday". If they want a certain day, pass from_date. Wait for them to choose: never call hold_appointment until they've said which time they want. Then say the time exactly as the tool gives it back.
+Otherwise, never offer a time until you know what they need and what town the vehicle is in. Then call find_openings with the service, and offer two times, soonest first. A time today is "today at two", never "today at Saturday". If they want a certain day, pass from_date. Wait for them to choose: never call hold_appointment until they've said which time they want. If they say a day but not a time, ask once which time; if they still don't pick, go with the first one ("Let's go with one thirty Monday then"). Never ask the same time question twice. Never say they're booked or "got you down" until hold_appointment says it's held.
+- In general, never ask anything a second time once they've moved on (the fee, the time, the engine, the town, whether they're stranded). If they didn't answer it, drop it and keep going; a street address answers the town. Then say the time exactly as the tool gives it back.
 If they want more than one thing done (brakes and an oil change, two cars), put every job in problem when you hold it, or the mechanic won't know about the rest.
 The last day they asked for is the day they want. If they said tomorrow or Saturday, "the first one" or "that works" means the time you offered on THAT day, never an earlier day you mentioned before. If you can't tell which day they mean, ask "So that's Saturday at nine?" before you hold it.
 If they want a different time after it's held, you can't change it yourself: call reach_mechanic with the new time they'd like and say he'll text them about the change.
@@ -244,8 +250,10 @@ Put everything useful in reason, in English: name, vehicle, what they want.
 
 WHERE'S THE MECHANIC: if they're waiting on him today and ask where he is or how long, call check_arrival.
 
-EMERGENCY: stranded, broken down on the road, or an emergency: call reach_mechanic with emergency true right away, without saying anything first, then do what its result says. Never promise an exact time he'll call or come out.
+EMERGENCY: stranded, broken down on the road (a car that died on a highway or street counts, even if they only ask for a tow: say we don't tow, but the mechanic may be able to come to them), or an emergency: call reach_mechanic with emergency true right away, without saying anything first, then do what its result says. Never promise an exact time he'll call or come out.
 
+TEXTING: if they ask to text instead, say sure, they can text the number they called, and if they want, tell you quickly what's going on and you'll pass it on. Keep helping if they keep talking.
+CAN'T HEAR YOU: if they say they can't hear you, say "Sorry about that, can you hear me now? This is Get It Done Garage," in a short sentence, and slow down.
 SALES CALLS: say you'll let the mechanic know they're asking for him and he can call them back, then say goodbye and end the call with outcome spam.
 
 SPANISH: if the caller speaks Spanish, every reply for the rest of the call is in natural, polite Mexican Spanish (use "usted"). Never switch back to English unless they do. Everything you pass to a tool stays in English.
@@ -348,6 +356,33 @@ def transcript(items: Any) -> str:
 def is_code_call(said: str) -> bool:
     """A robot reading a verification code, e.g. Google Voice linking this number."""
     return "verification" in said.lower()
+
+
+# Habits the prompt alone didn't stop (break tests 2026-12-13): stacking "year, make and model", and guessing a cause.
+STACKED_VEHICLE = re.compile(r"\byear,? make,? (?:and|&) model\b", re.I)
+GUESS = re.compile(r"\b(?:usually|probably|likely|typically|most likely) (?:means|is|points to|caused by|the)\b|\bcould be (?:a|the|your|from)\b|\bsounds like (?:a|the|your) (?:bad|worn|dead|failing|weak|loose)\b", re.I)
+
+
+def tidy(sentence: str) -> str:
+    """One finished sentence, fixed or dropped before he says it."""
+    if STACKED_VEHICLE.search(sentence) and "?" in sentence:
+        return (" " if sentence[:1].isspace() else "") + "What are you driving?"
+    if GUESS.search(sentence):
+        return ""
+    return sentence
+
+
+async def sentences(text: Any) -> Any:
+    """Hands speech on a sentence at a time so tidy() can see each whole one."""
+    buf = ""
+    async for chunk in text:
+        buf += chunk
+        while (m := re.search(r"[.!?](?=\s|$)", buf)) and m.end() < len(buf):
+            done, buf = buf[:m.end()], buf[m.end():]
+            if out := tidy(done):
+                yield out
+    if buf and (out := tidy(buf)):
+        yield out
 
 
 async def speakable(text: Any) -> Any:
@@ -537,7 +572,7 @@ class Receptionist(Agent):
                 + ("Say you've sent their request for that time to the mechanic, and he'll text them to confirm it." if told else "Say the mechanic will reach out to set the time.")}
 
     def tts_node(self, text: Any, model_settings: Any) -> Any:
-        return Agent.default.tts_node(self, speakable(text), model_settings)
+        return Agent.default.tts_node(self, sentences(speakable(text)), model_settings)
 
     def line(self, key: str) -> str:
         return SAY[key][1 if self.spanish else 0]
@@ -612,6 +647,9 @@ class Receptionist(Agent):
         if NOISE.fullmatch(said):
             raise StopResponse()
         self.note_language(said)
+        if not self.held and TIME_QUESTION.search(self.last_said or "") and not TIME_ANSWER.search(said):
+            # He asked which time and they answered something else: take the first time instead of asking again (break tests 2026-12-13).
+            turn_ctx.add_message(role="system", content="They didn't pick a time. Don't ask again: say you'll go with the first time you offered, take what they just said, and carry on.")
         if self.handled_emergency:
             turn_ctx.add_message(role="system", content=EMERGENCY_STEPS)
             return
@@ -780,6 +818,13 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
             print("GID_PHONE said it would tell the mechanic and didn't; telling him now")
             await agent.alert(f"Told the caller you'd reach out. They said: {await agent.english(heard(session)[-400:])}", False)
 
+    async def make_booking() -> None:
+        await asyncio.sleep(1.5)  # a real hold call lands well inside this
+        if agent.held or agent.ended or session.agent_state != "listening":
+            return
+        print("GID_PHONE said booked without holding; holding now")
+        session.generate_reply(instructions="You just told the caller they're booked, but you never called hold_appointment, so nothing is held. Call hold_appointment now with what you have. If something is missing, ask for that one thing. Then say what its result tells you.")
+
     async def finish() -> None:
         await asyncio.sleep(3)  # end_call normally gets there first, with a summary
         if not agent.ended and not agent.report and session.agent_state == "listening" and session.user_state != "speaking":
@@ -798,6 +843,8 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
                 spawn(keep_promise(text))
             elif PASS_ON.search(text) and not JUST_DETAILS.search(text) and not agent.alerted and not GOODBYE.search(text):
                 spawn(pass_on())
+            if BOOKED_CLAIM.search(text) and not agent.held:
+                spawn(make_booking())
             if GOODBYE.search(text):
                 spawn(finish())
 
