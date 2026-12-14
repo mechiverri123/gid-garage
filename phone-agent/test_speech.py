@@ -22,6 +22,12 @@ async def spoken(*chunks):
 
 
 async def main():
+    from agent import caller_names, unnamed
+    names = caller_names("Hey. My name is Michael. / I'm located in Parkside")
+    assert names == {"Michael"}, names
+    assert unnamed("Hey Michael, how can we help you today?", names) == "Hey, how can we help you today?"
+    assert unnamed("Thanks, Michael.", names) == "Thanks."
+    assert caller_names("this is just a question") == set()
     assert await spoken("2017 Chevrolet Equinox, got it.") == "twenty seventeen Chevrolet Equinox, got it."
     assert await spoken("A 2004 Jeep and a 1994 Silverado.") == "A two thousand four Jeep and a nineteen ninety four Silverado."
     assert await spoken("Our 2020 price is fine.") == "Our twenty twenty price is fine."

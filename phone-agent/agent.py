@@ -113,6 +113,9 @@ SAY = {
 TIME_QUESTION = re.compile(r"\b(which|what) (time|one|of those)\b.*\?|\bor (four|one|two|three|nine|ten|eleven|twelve|[0-9:]+)\b[^?]*\?|\bcu[aá]l (le queda|prefiere|horario)", re.I)
 TIME_ANSWER = re.compile(r"\b(first|second|earlier|later|morning|afternoon|either|whichever|one|two|three|four|five|nine|ten|eleven|twelve|noon|[0-9]{1,2}(:[0-9]{2})?|primer[ao]?|segund[ao]|una|dos|tres|cuatro|cualquier[ao]?|no|nah|neither|none|different|another|other)\b", re.I)
 # "I've got you down" without hold_appointment (break tests 2026-12-13): the caller thinks they're booked and nobody knows.
+# He offered a time / promised to pass on a time preference (owner's test call 2026-12-13: Tuesday 4 PM never reached him).
+OFFERED = re.compile(r"\bavailability\b|\bopen on the calendar\b|\bshould be able to do\b|\bstarting (tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.I)
+NOTED = re.compile(r"\bnote (that|the|your)\b[^.]*\bpreference\b|\bnote that time\b", re.I)
 BOOKED_CLAIM = re.compile(r"\b(got you down|have you down|you're (all )?(booked|set for|scheduled)|put you down for|lo apunto|qued[oó] (agendad|apartad))", re.I)
 PROMISE = re.compile(r"\b(reach|get|contact|message|check with) the mechanic\b|\bif the mechanic is available\b", re.I)
 # Weaker promises: alert him quietly if it wasn't done. Asking for a VIN or engine size later isn't one.
@@ -230,13 +233,14 @@ RULES:
 THE CALL (owner, 2026-12-13): you don't book appointments; you take the message so the mechanic can text them back with a price and a time. Keep it short.
 You already asked their name in the greeting. Get these, one question at a time, skipping anything they already told you:
 1. Their name (if they didn't give it) and the issue or part they want replaced. If they only gave a name: "How can we help you?"
-2. The vehicle: "What's the year, make and model of your vehicle?" Then repeat it back once: "2017 Chevrolet Equinox, got it."
-3. Where it is: "Are you located in the Flagstaff area?" (needed for the distance rule; if somewhere else, ask which town).
+2. The vehicle: "What's the year, make and model of your vehicle?" Then repeat it back once: "2017 Chevrolet Equinox, got it." "Two thousand seven" is 2007 and "twenty seventeen" is 2017; never turn one into the other.
+3. Where it is: "Are you located in the Flagstaff area?" (needed for the distance rule; if somewhere else, ask which town). Only repeat back a town if you're sure it's the one they said; a neighborhood ("Parkside") is not a town ("Parks"). If you're not sure, ask "Is that here in Flagstaff?"
 4. The service address: "What's a good service address to put on file?" A work parking lot is fine ("Yes, that's not a problem at all"). If they only give a part of town or a business name, ask once for the street address; if they don't know it, move on.
 5. If they don't know what's wrong, or it's a check engine light: "Since you don't know what's wrong, we would like to diagnose the problem first." Say the fee only when it comes up or before the time: "Our diagnostic fee is ninety-nine ninety-nine, and we come to you."
 6. A time: offer the soonest real opening from the list below, like "We have some availability tomorrow at eleven, does that work for you, or is there another time you might be interested in?" If there's nothing today and they want today, say so first: "We don't have any availability in the schedule today, but we can take a look starting tomorrow at eleven." If they want a different day or time, call find_openings for that day; if it's open, say "We do have four o'clock open on the calendar, but I'll note that time preference to the mechanic." If you can't tell: "We should be able to do Saturday, but I'll have to confirm with the mechanic." Never hold it and never say they're booked: the mechanic confirms by text.
 THE SOONEST REAL OPENINGS, checked as this call came in: {soonest}. Those and what find_openings returns are the only open times; never make one up.
 Then call reach_mechanic with emergency false, new_job true and everything in reason (name, issue, vehicle, town, service address, the time they want), and say what its result tells you. Don't ask anything else first.
+If they give or change a time after you've already sent their details, call reach_mechanic again (new_job false) with just that time, so he knows.
 If they ask "am I booked?": "He will usually text to confirm the details and get you an accurate price for the service."
 Prices: if they ask for a price on anything but the oil change or diagnostic: "I can't get you a direct price over the phone, but the mechanic can reach out after this call with a direct price." If they push for a ballpark: "It would be hard to get a ballpark over the phone, but I'll send the mechanic your details and he can get you an exact price."
 Oil change, said this way: "We charge seventy-nine ninety-nine up to five quarts, and ten ninety-nine for each additional quart. We only use full synthetic oil, and we come to you."
@@ -434,16 +438,31 @@ def tidy(sentence: str) -> str:
     return sentence
 
 
-async def sentences(text: Any) -> Any:
+NAMED = re.compile(r"\b(?:my name is|this is|it's|it is|i'm|i am|me llamo|soy)\s+([A-Z][a-z]+)", re.I)
+NOT_NAMES = {"here", "just", "calling", "looking", "having", "trying", "wondering", "the", "a", "my", "about", "in", "at", "not", "so", "really", "located", "on"}
+
+
+def caller_names(said: str) -> set[str]:
+    """First names the caller gave, so he never says one back (owner, 2026-12-13: a misheard name offends people)."""
+    return {m.group(1).title() for m in NAMED.finditer(said) if m.group(1).lower() not in NOT_NAMES}
+
+
+def unnamed(sentence: str, names: set[str]) -> str:
+    for name in names:
+        sentence = re.sub(rf",?\s*\b{re.escape(name)}\b(?=\s*[,.!?])", "", sentence)
+    return sentence
+
+
+async def sentences(text: Any, names: set[str] | None = None) -> Any:
     """Hands speech on a sentence at a time so tidy() can see each whole one."""
     buf = ""
     async for chunk in text:
         buf += chunk
         while (m := re.search(r"[.!?](?=\s|$)", buf)) and m.end() < len(buf):
             done, buf = buf[:m.end()], buf[m.end():]
-            if out := tidy(done):
+            if out := tidy(unnamed(done, names or set())):
                 yield out
-    if buf and (out := tidy(buf)):
+    if buf and (out := tidy(unnamed(buf, names or set()))):
         yield out
 
 
@@ -474,6 +493,8 @@ async def speakable(text: Any) -> Any:
 class Receptionist(Agent):
     def __init__(self, ctx: JobContext, caller_identity: str, caller: str, info: dict[str, Any] | None, openings: list[dict[str, str]] | None = None) -> None:
         super().__init__(instructions=instructions(info, caller, openings))
+        self.has_openings = bool(openings)
+        self.offered_time = False
         self.ctx = ctx
         self.caller_identity = caller_identity
         self.caller = caller
@@ -635,7 +656,7 @@ class Receptionist(Agent):
                 + ("Say you've sent their request for that time to the mechanic, and he'll text them to confirm it." if told else "Say the mechanic will reach out to set the time.")}
 
     def tts_node(self, text: Any, model_settings: Any) -> Any:
-        return Agent.default.tts_node(self, sentences(speakable(text)), model_settings)
+        return Agent.default.tts_node(self, sentences(speakable(text), caller_names(heard(self.session))), model_settings)
 
     def line(self, key: str) -> str:
         return SAY[key][1 if self.spanish else 0]
@@ -744,6 +765,9 @@ class Receptionist(Agent):
     async def reach_mechanic(self, context: RunContext, reason: str, emergency: bool, new_job: bool = False) -> Any:
         """Alert the mechanic right now. reason: what the caller said, with the location if given. emergency: true only if stranded or in an emergency, false if they just want a person. new_job: true when you just took the message for a repair they want done."""
         self.handled_emergency = self.handled_emergency or emergency
+        if new_job and not self.offered_time and self.has_openings:
+            self.offered_time = True  # ask once; if it's sent anyway next time, that's fine
+            return {"sent": False, "next": "Not sent yet. First offer the soonest opening from your list (\"We have some availability ... does that work for you, or is there another time you might be interested in?\"), wait for their answer, then call reach_mechanic again with the time they want."}
         if not emergency and not self.alerted:
             context.session.say(self.line("one_sec"))  # no dead air while it sends (owner, 2026-12-13)
         return await self.notify(context.session, reason, emergency, new_job)
@@ -905,6 +929,14 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
             print("GID_PHONE said it would tell the mechanic and didn't; telling him now")
             await agent.alert(f"Told the caller you'd reach out. They said: {await agent.english(heard(session)[-400:])}", False)
 
+    async def note_time() -> None:
+        before = agent.alerts
+        await asyncio.sleep(4)
+        if agent.alerts == before and not agent.ended:
+            said = [i.text_content or "" for i in session.history.items if getattr(i, "role", "") == "user"][-2:]
+            print("GID_PHONE noted a time preference without telling him; telling him now")
+            await agent.alert(f"Time they'd like: {await agent.english(' / '.join(said))}", False)
+
     async def make_booking() -> None:
         await asyncio.sleep(1.5)  # a real hold call lands well inside this
         if agent.held or agent.ended or session.agent_state != "listening":
@@ -926,6 +958,10 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
         elif getattr(ev.item, "role", "") == "assistant":
             agent.last_said = text or agent.last_said
             print(f"GID_PHONE +{time.monotonic() - started:.1f}s said: {masked(text)}")
+            if OFFERED.search(text):
+                agent.offered_time = True
+            if NOTED.search(text) and agent.alerted:
+                spawn(note_time())
             if PROMISE.search(text) and not agent.alerted and "?" not in text:  # still asking questions = still taking the message (2026-12-13)
                 spawn(keep_promise(text))
             elif PASS_ON.search(text) and not JUST_DETAILS.search(text) and not agent.alerted and not GOODBYE.search(text):
