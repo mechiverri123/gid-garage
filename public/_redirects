@@ -11,6 +11,7 @@
 /admin/pay  /app-shell  200
 /jarvis  /app-shell  200
 /jarvis/tech  /app-shell  200
+/jarvis/phone  /app-shell  200
 /prompt  /app-shell  200
 /estimate  /app-shell  200
 /invoice  /app-shell  200

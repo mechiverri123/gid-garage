@@ -496,6 +496,7 @@ class Receptionist(Agent):
     def __init__(self, ctx: JobContext, caller_identity: str, caller: str, info: dict[str, Any] | None, openings: list[dict[str, str]] | None = None) -> None:
         super().__init__(instructions=instructions(info, caller, openings))
         self.has_openings = bool(openings)
+        self.live: Any = lambda role, text: None  # the live transcript on /jarvis/phone; set for real calls in entrypoint
         self.offered_time = False
         self.ctx = ctx
         self.caller_identity = caller_identity
@@ -532,6 +533,7 @@ class Receptionist(Agent):
                         self.alerts += 1
                         self.alerted_emergency = self.alerted_emergency or emergency
                         self.alert_text = reason
+                        self.live("event", "Emergency sent to your Telegram" if emergency else "Sent to your Telegram")
                 except Exception as exc:
                     print(f"GID_PHONE urgent alert failed: {exc}")
             return self.alerted
@@ -562,6 +564,7 @@ class Receptionist(Agent):
 
     async def bring_in_mechanic(self) -> None:
         """Ring the mechanic in a side room. Only when he presses 1 is he moved into the call; Josh keeps talking until then."""
+        self.live("event", "Ringing your cell so you can jump in")
         if not (OUTBOUND_TRUNK and OWNER_NUMBER):
             print("GID_PHONE jump in asked for, but no outbound trunk is set")
             return
@@ -620,6 +623,7 @@ class Receptionist(Agent):
     @function_tool
     async def find_openings(self, context: RunContext, service: str, from_date: str = "") -> Any:
         """Open appointment times. service is one of: oil, brakes, diag, suspension, audio, full, other. from_date is YYYY-MM-DD when the caller wants a specific day or later; empty means the soonest."""
+        self.live("event", f"Checking openings{' for ' + from_date if from_date else ''}")
         try:
             return await backend("openings", {"from": from_date, "service": service})
         except Exception as exc:
@@ -956,10 +960,12 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
         text = getattr(ev.item, "text_content", None) or ""
         if getattr(ev.item, "role", "") == "user":
             print(f"GID_PHONE +{time.monotonic() - started:.1f}s heard: {masked(text)}")
+            agent.live("caller", text)
             spawn(agent.relay(text))
         elif getattr(ev.item, "role", "") == "assistant":
             agent.last_said = text or agent.last_said
             print(f"GID_PHONE +{time.monotonic() - started:.1f}s said: {masked(text)}")
+            agent.live("josh", unnamed(text, caller_names(heard(session))))
             if OFFERED.search(text):
                 agent.offered_time = True
             if NOTED.search(text) and agent.alerted:
@@ -1061,6 +1067,8 @@ async def receptionist(ctx: JobContext) -> None:
     session = AgentSession(stt=ears(), llm=brain(), tts=voice, turn_handling=TURNS)
 
     async def report() -> None:
+        agent.live("event", "Call ended")
+        await live_flush()
         said = heard(session)
         if is_code_call(said):
             agent.report = {"outcome": "other", "summary": f"Verification call, word for word: {said[-1200:]}"}
@@ -1095,6 +1103,29 @@ async def receptionist(ctx: JobContext) -> None:
 
     ctx.add_shutdown_callback(report)
 
+    # Live transcript: one line at a time, in order, so the page never shows them shuffled.
+    live_q: asyncio.Queue[tuple[str, str]] = asyncio.Queue()
+    agent.live = lambda role, text: text and live_q.put_nowait((role, masked(text)))
+
+    async def live_send(role: str, text: str) -> None:
+        try:
+            await backend("live", {"room": ctx.room.name, "phone": caller, "role": role, "text": text}, timeout=5)
+        except Exception as exc:
+            print(f"GID_PHONE live line failed: {type(exc).__name__}")
+
+    async def live_sender() -> None:
+        while True:
+            await live_send(*(await live_q.get()))
+            live_q.task_done()
+
+    async def live_flush() -> None:
+        while not live_q.empty():
+            await live_send(*live_q.get_nowait())
+        try:
+            await backend("live_end", {"room": ctx.room.name}, timeout=5)
+        except Exception as exc:
+            print(f"GID_PHONE live end failed: {type(exc).__name__}")
+
     async def tell_owner() -> None:
         try:
             await backend("call_started", {"phone": caller})
@@ -1114,7 +1145,7 @@ async def receptionist(ctx: JobContext) -> None:
         # ponytail: NC, not voice isolation (only 100 free min/month); switch to noise_cancellation.BVCTelephony() if other voices still get through.
         audio_input=room_io.AudioInputOptions(noise_cancellation=noise_cancellation.NC())))
     timers = [asyncio.create_task(hard_limit()), watch(session, agent), asyncio.create_task(agent.listen()),
-              asyncio.create_task(tell_owner())]
+              asyncio.create_task(tell_owner()), asyncio.create_task(live_sender())]
     # Once the mechanic is on, either of them hanging up ends the call for both.
     ctx.room.on("participant_disconnected", lambda p: agent.transferred and asyncio.ensure_future(agent.hang_up()))
     session.on("close", lambda _ev: [t.cancel() for t in timers])

@@ -15,9 +15,11 @@
 //   call_log     { phone, name?, outcome, summary, seconds?, transcript, call_sid?, recording? (base64 MP3) }
 //                                          -> emailed to info@gidgarage.com, never stored in the database
 //   heartbeat    { checks, events }        -> his server reporting in every 2 minutes (_lib/alerts.js)
+//   live         { room, phone?, role, text } / live_end { room } -> the live transcript on /jarvis/phone (R2 only, one call kept)
 // Rules: shared/phone-receptionist.js. Tests: tests/phone-receptionist.test.js
 
 import { safeEqual } from './access-auth.js';
+import { LIVE_CALL_KEY, addLine, endCall } from '../../shared/live-call.js';
 import { alertFailure, joshHeartbeat } from './alerts.js';
 import { phoenixToday } from '../../shared/business-rules.js';
 import { addDays, phoenixHour, WEEKDAY_SLOTS, WEEKEND_SLOTS } from '../../shared/booking-slots.js';
@@ -84,6 +86,16 @@ export async function handleReceptionist({ request, env }) {
     switch (body?.action) {
       case 'heartbeat':
         return json({ ok: true, result: await joshHeartbeat(env, a) });
+
+      case 'live':
+      case 'live_end': {
+        if (!env.GID_PHOTOS) return json({ ok: true, result: { saved: false } });
+        const prev = await env.GID_PHOTOS.get(LIVE_CALL_KEY).then(o => o && o.json()).catch(() => null);
+        const at = new Date().toISOString();
+        const next = body.action === 'live' ? addLine(prev, { ...a, at }) : endCall(prev, { room: a.room, at });
+        if (next !== prev) await env.GID_PHOTOS.put(LIVE_CALL_KEY, JSON.stringify(next), { httpMetadata: { contentType: 'application/json' } });
+        return json({ ok: true, result: { saved: next !== prev } });
+      }
 
       case 'info':
         return json({ ok: true, result: receptionistInfo() });
