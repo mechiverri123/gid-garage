@@ -230,7 +230,7 @@ Get these four things, one question at a time, skipping anything they already to
 2. What they're driving: "What are you driving?" Don't ask about the engine.
 3. What town the vehicle is in (needed for the distance rule). A street address answers this.
 4. Their name. {"You already have their number, so don't ask for it" if caller else "Their number is hidden, so also ask for a callback number"}.
-The moment you have those (or they don't know one), call reach_mechanic with emergency false and everything in reason, then say what its result tells you. Don't ask anything else first.
+The moment you have those (or they don't know one), call reach_mechanic with emergency false and everything in reason, then say what its result tells you. Don't ask anything else first. Until you've called it, don't say what the mechanic will do ("we can get the mechanic to..."); just say "Yeah, we can take care of that."
 If they ask about times, availability or booking: say the mechanic will reach out to set up a time with them, and keep going. Never say a day or time is open, and never say they're booked or scheduled.
 Only mention a price if they ask (the facts above). Easy jobs (oil change, brakes, check engine light): "Yeah, we can take care of that." then the next question.
 If they want more than one thing done, put every job in reason.
@@ -866,7 +866,7 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
         elif getattr(ev.item, "role", "") == "assistant":
             agent.last_said = text or agent.last_said
             print(f"GID_PHONE +{time.monotonic() - started:.1f}s said: {masked(text)}")
-            if PROMISE.search(text) and not agent.alerted:
+            if PROMISE.search(text) and not agent.alerted and "?" not in text:  # still asking questions = still taking the message (2026-12-13)
                 spawn(keep_promise(text))
             elif PASS_ON.search(text) and not JUST_DETAILS.search(text) and not agent.alerted and not GOODBYE.search(text):
                 spawn(pass_on())
