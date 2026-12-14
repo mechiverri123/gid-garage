@@ -63,10 +63,10 @@ export default function LiveCall() {
                     const r = await fetch('/jarvis/live-call', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: call.room, kind }) }).catch(() => null);
                     setJoining(!r?.ok ? "Couldn't reach Josh. Text \"jump in\" on Telegram instead."
                       : kind === 'listen' ? (call.listen || call.join ? '' : "Your cell will ring. Just answer: you'll hear the call, and nobody can hear you.")
-                      : call.listen ? 'Josh will hand the call to you in a few seconds. Then they can hear you.' : 'Your cell will ring in a few seconds. Answer and press 1 to join.');
+                      : call.listen ? "No new ring: you're already on the line. Josh says he's handing it to you, then they can hear you." : 'Your cell will ring in a few seconds. Answer and press 1 to join.');
                   }}
                   style={{ flex: 1, padding: '12px 0', fontSize: 16, fontWeight: 600, border: 0, borderRadius: 10, color: '#fff', background: done ? '#3f3f46' : kind === 'join' ? '#16a34a' : '#2563eb' }}>
-                  {kind === 'listen' ? (done ? 'Listening' : 'Listen (muted)') : (done ? 'Jump in requested' : 'Jump in')}
+                  {kind === 'listen' ? (done ? 'Listening' : 'Listen (muted)') : (done ? (call.listen ? 'Talking' : 'Jump in requested') : call.listen ? 'Talk now (unmute)' : 'Jump in')}
                 </button>
               );
             })}
