@@ -23,6 +23,12 @@ async def spoken(*chunks):
 
 async def main():
     from agent import caller_names, unnamed
+    from agent import still_asking, caller_done
+    assert caller_done("Nope, that's it. Thanks.") and caller_done("alright thanks bye")
+    assert not caller_done("okay I'll hold on") and not caller_done("Hello? Is this the mechanic?")
+    assert still_asking("I'll hold on / Hello? Is this the mechanic?")
+    assert not still_asking("okay / Alright, thanks. Bye.")
+    assert not still_asking("Is that all? / Nope, that's it.")
     names = caller_names("Hey. My name is Michael. / I'm located in Parkside")
     assert names == {"Michael"}, names
     assert unnamed("Hey Michael, how can we help you today?", names) == "Hey, how can we help you today?"

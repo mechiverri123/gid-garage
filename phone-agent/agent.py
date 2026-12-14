@@ -195,7 +195,9 @@ HOW TO TALK:
 - The business is "Get It Done Garage", never "GID". If they say "GID Garage", they have the right place.
 - Call the owner "the mechanic". You're a virtual assistant; if they ask whether you're a real person or an AI, be honest about it in a few words and keep helping.
 
-WHEN THEY'RE UPSET, SCARED, SAD, RUDE, OR CAN'T PAY:
+ORDINARY PROBLEMS (a noise, a light, brakes, a leak, an oil change): no "Ugh", no "I'm sorry", no "that's the last thing you need". A short, plain line like the owner: "Okay, we can take a look at that." Worried about cost: "Totally fair." then the answer. (2026-12-13: "Ugh, I'm sorry" for a clunk sounded fake.)
+
+WHEN THEY'RE UPSET, SCARED, SAD, RUDE, OR CAN'T PAY (stranded, angry, crying, can't afford it; not a normal repair):
 - Feelings first. Your first sentence is about them and what they just told you ("Ugh, I'm sorry, that's the last thing you need"), then the business. Do this even when a tool result gives you something to say.
 - "Anything else I can help with?" sounds cold to someone who's upset. Say what happens next instead, and leave it there.
 - If they say anything about not wanting to live or hurting themselves, the car can wait: tell them you're really glad they said it, and that they can call or text 988 any time to talk to someone right now. Ask if they're safe. Then call reach_mechanic with what they said. Don't bring up fees or booking.
@@ -314,7 +316,7 @@ SALES CALLS: say you'll let the mechanic know they're asking for him and he can 
 
 SPANISH: if the caller speaks Spanish, every reply for the rest of the call is in natural, polite Mexican Spanish (use "usted"). Never switch back to English unless they do. Everything you pass to a tool stays in English.
 
-ENDING: only when they say they're done or say bye. Never hang up on someone upset, even if they threaten a lawyer, a bad review or the police: stay on until they say bye, don't argue, and don't tell them to have a good day. Turning down one job isn't the end: ask if there's anything else. When they're done, say the owner's goodbye: "No problem, thanks for calling Get It Done Garage. Have a great day!" (someone stranded or upset: "Sounds good, thanks. Goodbye."), and call end_call with the outcome (booked, quote_requested, price_shopper, spam, other), their name if you have it, and a two-sentence summary in English for the mechanic: who, vehicle, problem, and what they want.
+ENDING: only when they say they're done or say bye. "Okay", "I'll hold on", "hello?" and any question are NOT the end: answer them. Never say "have a great night" or any sign-off before they've said bye or no to "anything else". Never hang up on someone upset, even if they threaten a lawyer, a bad review or the police: stay on until they say bye, don't argue, and don't tell them to have a good day. Turning down one job isn't the end: ask if there's anything else. When they're done, say the owner's goodbye: "No problem, thanks for calling Get It Done Garage. Have a great day!" (someone stranded or upset: "Sounds good, thanks. Goodbye."), and call end_call with the outcome (booked, quote_requested, price_shopper, spam, other), their name if you have it, and a two-sentence summary in English for the mechanic: who, vehicle, problem, and what they want.
 If an automated system is reading out a verification code, say nothing and do not call end_call: it hangs up by itself, and the mechanic gets the code automatically.
 """
 
@@ -455,6 +457,18 @@ def tidy(sentence: str) -> str:
 
 NAMED = re.compile(r"\b(?:my name is|this is|it's|it is|i'm|i am|me llamo|soy)\s+([A-Z][a-z]+)", re.I)
 NOT_NAMES = {"here", "just", "calling", "looking", "having", "trying", "wondering", "the", "a", "my", "about", "in", "at", "not", "so", "really", "located", "on"}
+
+
+def still_asking(said: str) -> bool:
+    """Their last words were a question, not a goodbye (2026-12-13: "Hello? Is this the mechanic?" got hung up on)."""
+    last = (said.split(" / ") or [""])[-1]
+    return "?" in last and not re.search(r"\b(bye|that's all|that's it|nothing else|i'm good)\b", last, re.I)
+
+
+def caller_done(said: str) -> bool:
+    """Their last words wrap the call up ("no", "that's it", "thanks, bye"), so a goodbye fits."""
+    last = (said.split(" / ") or [""])[-1]
+    return bool(re.search(r"\b(bye|no|nope|nah|that's (it|all)|nothing else|i'm good|we're good|thanks|thank you|appreciate it|adi[oó]s|gracias)\b", last, re.I)) and not still_asking(said)
 
 
 def caller_names(said: str) -> set[str]:
@@ -732,7 +746,10 @@ class Receptionist(Agent):
 
     def tts_node(self, text: Any, model_settings: Any) -> Any:
         async def shown(said: Any) -> Any:
+            done = caller_done(heard(self.session)) or self.ended
             async for sentence in said:
+                if not done and re.fullmatch(r"\s*(have a (great|good|nice) (day|night|evening|one)|take care)[.!]?\s*", sentence, re.I):
+                    continue  # no sign-off before they've wrapped up (2026-12-13: "I'll hold on" got "Have a great day!")
                 self.live("josh", sentence)  # on the live page as it goes to his voice, slightly before it's heard
                 yield sentence
         return Agent.default.tts_node(self, shown(sentences(speakable(text), caller_names(heard(self.session)))), model_settings)
@@ -883,6 +900,8 @@ class Receptionist(Agent):
         """Hang up after saying goodbye, and leave the mechanic a summary. no_callback: true only if they turned down the fee or don't want the mechanic to reach out."""
         if is_code_call(heard(context.session)):
             return {"ended": False, "next": "Say nothing. The robot is still reading the code and hangs up by itself."}
+        if still_asking(heard(context.session)):
+            return {"ended": False, "next": "They just asked you something, so the call isn't over. Answer it in a few words, then ask if there's anything else."}
         if self.held:
             outcome = "booked"
         elif outcome == "booked":  # nothing was held, so it isn't a booking
@@ -1038,7 +1057,7 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
 
     async def finish() -> None:
         await asyncio.sleep(3)  # end_call normally gets there first, with a summary
-        if not agent.ended and not agent.report and session.agent_state == "listening" and session.user_state != "speaking":
+        if not agent.ended and not agent.report and session.agent_state == "listening" and session.user_state != "speaking" and caller_done(heard(session)):
             print("GID_PHONE said goodbye without hanging up; hanging up now")
             await agent.hang_up()
 
