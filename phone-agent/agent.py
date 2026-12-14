@@ -469,7 +469,7 @@ def still_asking(said: str) -> bool:
 def caller_done(said: str) -> bool:
     """Their last words wrap the call up ("no", "that's it", "thanks, bye"), so a goodbye fits."""
     last = (said.split(" / ") or [""])[-1]
-    return bool(re.search(r"\b(bye|no|nope|nah|that's (it|all)|nothing else|i'm good|we're good|thanks|thank you|appreciate it|adi[oó]s|gracias)\b", last, re.I)) and not still_asking(said)
+    return bool(re.search(r"\b(bye|no|nope|nah|that's (it|all)|nothing else|i'm good|we're good|thanks|thank you|appreciate it|sounds good|have a (good|great)|adi[oó]s|gracias)\b", last, re.I)) and not still_asking(said)
 
 
 def caller_names(said: str) -> set[str]:
@@ -903,6 +903,9 @@ class Receptionist(Agent):
             return {"ended": False, "next": "Say nothing. The robot is still reading the code and hangs up by itself."}
         if still_asking(heard(context.session)):
             return {"ended": False, "next": "They just asked you something, so the call isn't over. Answer it in a few words, then ask if there's anything else."}
+        if outcome != "spam" and (context.session.user_state == "speaking" or not caller_done(heard(context.session))):
+            # 2026-12-13: "Got it." got a goodbye and a hang-up while he was still asking for the mechanic.
+            return {"ended": False, "next": "They haven't said they're done. Don't say goodbye. If they only said okay or got it, say nothing and let them talk."}
         if self.held:
             outcome = "booked"
         elif outcome == "booked":  # nothing was held, so it isn't a booking
