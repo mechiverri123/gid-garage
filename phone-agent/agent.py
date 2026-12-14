@@ -825,7 +825,9 @@ class Receptionist(Agent):
             then = "Then ask if there's anything else, unless they're upset. Say goodbye if not. Don't ask for more details."
         else:
             then = "Their number is hidden, so ask only for a number to reach them at."
-        return {"next": f'If they sounded upset, start with a few kind words about what they just said. Then, in your own words, in the language the caller is speaking: "{told}" {then}'}
+        first = ("They also just asked you something: answer that first in a few words, then in the same reply"
+                 if still_asking(heard(session)) else "If they sounded upset, start with a few kind words about what they just said. Then,")
+        return {"next": f'{first} in your own words, in the language the caller is speaking: "{told}" {then} All of this is one reply.'}  # 2026-12-13: cost question was answered in a second turn
 
     async def on_user_turn_exceeded(self, ev: Any) -> None:
         """The caller's turn won't end, almost always other people talking near them. Answer what he heard, and from now on
