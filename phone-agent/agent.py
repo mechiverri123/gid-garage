@@ -62,7 +62,7 @@ VOICE_BACKUP = {"en": "aura-2-neptune-en", "es": "aura-2-javier-es"}
 TURNS = {"turn_detection": "stt", "interruption": {"mode": "vad", "min_words": 3, "discard_audio_if_uninterruptible": False},
          "user_turn_limit": {"max_duration": 9.0}}
 QUIET_SECONDS = 12
-LONG_TURN_SECONDS = 15  # a 10 s limit fired on a caller explaining her job in one long sentence; caller "talking" this long with no reply = a loud room, not one long sentence  # nobody talking, waiting on the caller
+LONG_TURN_SECONDS = 15  # caller "talking" this long with no reply = a loud room (10 s fired on one long sentence)
 WORKING_SECONDS = 6  # the caller is waiting on us
 GREETING = "Hey, this is Josh with Get It Done Garage, I'm the virtual assistant here. How can I help you?"
 MAX_CALL_SECONDS = int(os.getenv("RECEPTIONIST_MAX_CALL_SECONDS", "600"))
