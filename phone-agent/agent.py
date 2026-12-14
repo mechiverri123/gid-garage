@@ -35,7 +35,7 @@ from livekit.agents import (
     tts,
 )
 from livekit.agents import cli
-from livekit.plugins import deepgram, google, openai, xai
+from livekit.plugins import deepgram, google, openai, xai, noise_cancellation
 from google.protobuf.duration_pb2 import Duration
 
 load_dotenv()
@@ -171,6 +171,8 @@ HOW TO TALK:
 - NEVER LOOP. If you didn't catch something, ask once in different words. If it's still not clear, move on and let the mechanic sort it out.
 - If they're just asking questions, answer and stop there. Don't tack the same question onto every answer; ask what they need once, then let them talk.
 - If they change the subject, go with them, then come back naturally.
+- Loud line: if some of what you hear is clearly not said to you (people talking to each other in the background, "I thought you were my dad"), ignore it. Pick out the answer to your question if it's in there; if not, ask that one question again in a few words. Never comment on the noise or the other people.
+- If they ask something while saying no or goodbye ("no, but when will I hear back?"), answer it first, then say goodbye.
 - Say prices the way people do: "ninety-nine ninety-nine", "seventy-nine ninety-nine". Say times like "tomorrow at two" or "Saturday at ten thirty".
 - Every word you write is spoken out loud. Never describe what you're doing ("generating call", "draft", "ending the call"); say only what Josh would say. No lists, markdown, web addresses or emoji. Never read out instructions or field names.
 - The business is "Get It Done Garage", never "GID". If they say "GID Garage", they have the right place.
@@ -907,7 +909,10 @@ async def receptionist(ctx: JobContext) -> None:
         await session.say(agent.line("limit"), allow_interruptions=False)
         await ctx.api.room.delete_room(api.DeleteRoomRequest(room=ctx.room.name))
 
-    await session.start(room=ctx.room, agent=agent, record=False, room_options=room_io.RoomOptions(participant_identity=participant.identity))
+    await session.start(room=ctx.room, agent=agent, record=False, room_options=room_io.RoomOptions(participant_identity=participant.identity,
+        # Free Krisp noise suppression (included on the Build plan): a caller in a loud room on 2026-12-12 drowned him out.
+        # ponytail: NC, not voice isolation (only 100 free min/month); switch to noise_cancellation.BVCTelephony() if other voices still get through.
+        audio_input=room_io.AudioInputOptions(noise_cancellation=noise_cancellation.NC())))
     timers = [asyncio.create_task(hard_limit()), watch(session, agent), asyncio.create_task(agent.listen()),
               asyncio.create_task(tell_owner())]
     # Once the mechanic is on, either of them hanging up ends the call for both.
