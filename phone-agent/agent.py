@@ -410,8 +410,25 @@ def is_code_call(said: str) -> bool:
 GUESS = re.compile(r"\b(?:usually|probably|likely|typically|most likely) (?:means|is|points to|caused by|the)\b|\bcould be (?:a|the|your|from)\b|\bsounds like (?:a|the|your) (?:bad|worn|dead|failing|weak|loose)\b", re.I)
 
 
+ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
+
+
+def two(n: int) -> str:
+    return ONES[n] if n < 20 else TENS[n // 10] + ("" if n % 10 == 0 else " " + ONES[n % 10])
+
+
+def year(m: re.Match[str]) -> str:
+    """A model year in words: the Perseus voice read "2017" as "two zero seventeen" (2026-12-13)."""
+    n = int(m.group(0))
+    if 2000 <= n <= 2009:
+        return "two thousand" + ("" if n == 2000 else " " + ONES[n % 10])
+    return two(n // 100) + " " + ("hundred" if n % 100 == 0 else ("oh " + ONES[n % 100]) if n % 100 < 10 else two(n % 100))
+
+
 def tidy(sentence: str) -> str:
     """One finished sentence, fixed or dropped before he says it."""
+    sentence = re.sub(r"\b(?:19[5-9]\d|20[0-3]\d)\b(?!\s*(?:miles|dollars|quarts|%))", year, sentence)
     if GUESS.search(sentence):
         return ""
     return sentence

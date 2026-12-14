@@ -22,6 +22,9 @@ async def spoken(*chunks):
 
 
 async def main():
+    assert await spoken("2017 Chevrolet Equinox, got it.") == "twenty seventeen Chevrolet Equinox, got it."
+    assert await spoken("A 2004 Jeep and a 1994 Silverado.") == "A two thousand four Jeep and a nineteen ninety four Silverado."
+    assert await spoken("Our 2020 price is fine.") == "Our twenty twenty price is fine."
     assert await spoken("Got it, a Versa", ". What year, make, and model is it?") == "Got it, a Versa. What year, make, and model is it?"
     assert await spoken("Gotcha. That squealing usually means new pads. What are you driving?") == "Gotcha. What are you driving?"
     assert await spoken("A click like that could be the starter. Do you know the engine size?") == " Do you know the engine size?"
