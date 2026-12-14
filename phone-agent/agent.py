@@ -447,6 +447,7 @@ def house(m: re.Match[str]) -> str:
 
 def tidy(sentence: str) -> str:
     """One finished sentence, fixed or dropped before he says it."""
+    sentence = re.sub(r"^\s*(?:oof|ugh|yikes|aw+)\b[.,!]?\s*", "", sentence, flags=re.I)  # owner: sounded fake on a plain repair
     sentence = re.sub(r"\b([1-9]\d{3})(\s+(?:[NSEW]\.?|North|South|East|West)\s)", house, sentence)
     sentence = re.sub(r"\b(?:19[5-9]\d|20[0-3]\d)\b(?!\s*(?:miles|dollars|quarts|%))", year, sentence)
     sentence = re.sub(r"\b([1-9]\d{3})(\s+[A-Z][a-z]+\s+(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Way|Lane|Ln|Boulevard|Blvd|Circle|Court|Ct|Place|Trail)\b)", house, sentence)
@@ -866,7 +867,7 @@ class Receptionist(Agent):
         if new_job and not self.offered_time and self.has_openings:
             self.offered_time = True  # ask once; if it's sent anyway next time, that's fine
             return {"sent": False, "next": "Not sent yet. First offer the soonest opening from your list (\"We have some availability ... does that work for you, or is there another time you might be interested in?\"), wait for their answer, then call reach_mechanic again with the time they want."}
-        if not emergency and not self.alerted and not re.search(r"\b(bye|that's all|that's it)\b", (heard(context.session).split(" / ") or [""])[-1], re.I):
+        if not emergency and not self.alerted and not still_asking(heard(context.session)) and not re.search(r"\b(bye|that's all|that's it)\b", (heard(context.session).split(" / ") or [""])[-1], re.I):
             context.session.say(self.line("one_sec"))  # no dead air while it sends (owner, 2026-12-13)
         return await self.notify(context.session, reason, emergency, new_job)
 
@@ -1067,6 +1068,9 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
             print(f"GID_PHONE +{time.monotonic() - started:.1f}s heard: {masked(text)}")
             spawn(agent.relay(text))
         elif getattr(ev.item, "role", "") == "assistant":
+            filler = state.get("filler")
+            if filler and not filler.done() and text != agent.line("working"):
+                filler.interrupt()  # the real answer came first; a late "still working" after it sounds broken (2026-12-13)
             agent.last_said = text or agent.last_said
             print(f"GID_PHONE +{time.monotonic() - started:.1f}s said: {masked(text)}")
             if OFFERED.search(text):
@@ -1121,7 +1125,7 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
             print(f"GID_PHONE quiet line, nudge {state['nudges']} working={working}")
             try:
                 if working:
-                    session.say(agent.line("working"))
+                    state["filler"] = session.say(agent.line("working"))
                 elif re.search(r"anything else|algo m[aá]s", agent.last_said, re.I):
                     # A quiet "no" to "anything else?" often never reaches us (2026-12-12): close instead of "You still there?".
                     await session.say(agent.closing(), allow_interruptions=False)
