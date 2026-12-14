@@ -120,6 +120,17 @@ JUST_DETAILS = re.compile(r"\b(engine|vin|plate|details|quote)\b", re.I)
 EMERGENCY = re.compile(r"\bstranded\b|\bstuck (on|at|in)\b|\bside of the (road|highway|freeway|interstate)\b|\bbroke(n)? down (on|in|at)\b|\bemergency\b(?! brake)|\bvarad[oa]s?\b|\btirad[oa]s? en\b|\b(lado|orilla) de la (carretera|autopista|calle)\b|\bemergencia\b", re.I)
 
 
+def availability(openings: Any, now: datetime) -> str:
+    """What he tells a new job before letting them go (owner, 2026-12-13): today's availability, then that the mechanic will set the time."""
+    if not awake(now):
+        return "It's late, so he may not get back to you until morning, but he'll reach out to see when we can get you scheduled."
+    if not isinstance(openings, list) or not openings:
+        return "He'll reach out to see when we can get you scheduled."
+    if any(o.get("date") == now.date().isoformat() for o in openings):
+        return "We might be able to get you in today, and he'll reach out to get you scheduled."
+    return "We don't have anything open today, but he'll reach out to see when we can get you scheduled."
+
+
 def awake(now: datetime) -> bool:
     """Hours when a caller can expect the mechanic to call back soon: 8 AM to 10 PM Arizona."""
     return 8 <= now.hour < 22
@@ -226,12 +237,13 @@ RULES:
 - Never share anything about other customers or the owner's schedule beyond open times.
 
 SHORT CALLS (owner, 2026-12-13): you don't book appointments or offer times. Your whole job is to take a quick message so the mechanic can call them back. Keep the call short, about thirty seconds.
-Get these four things, one question at a time, skipping anything they already told you:
-1. What's going on with the vehicle (if they haven't said).
+The owner needs these from every call. Get them one question at a time, skipping anything they already told you:
+1. The issue, or the part they want replaced (if they haven't said).
 2. What they're driving: "What are you driving?" Don't ask about the engine.
-3. Where the vehicle is. Ask exactly: "Is it here in Flagstaff, or somewhere else?" If somewhere else, ask which town (needed for the distance rule). A street address answers this.
-4. Their name. {"You already have their number, so don't ask for it" if caller else "Their number is hidden, so also ask for a callback number"}.
-The moment you have those (or they don't know one), call reach_mechanic with emergency false and everything in reason, then say what its result tells you. Don't ask anything else first. Until you've called it, don't say what the mechanic will do ("we can get the mechanic to..."); just say "Yeah, we can take care of that."
+3. Where the vehicle is. Ask exactly: "Is it here in Flagstaff, or somewhere else?" If somewhere else, ask which town (needed for the distance rule).
+4. The service address: "What's the address where it'll be?" If they only give a part of town or a business name, ask once for the street address; if they don't know it, move on.
+5. Their name. {"You already have their number, so don't ask for it" if caller else "Their number is hidden, so also ask for a callback number"}.
+The moment you have those (or they don't know one), call reach_mechanic with emergency false, new_job true and everything in reason (issue, vehicle, address, name), then say what its result tells you. Don't ask anything else first. Until you've called it, don't say what the mechanic will do ("we can get the mechanic to..."); just say "Yeah, we can take care of that."
 If they ask about times, availability or booking: say the mechanic will reach out to set up a time with them, and keep going. Never say a day or time is open, and never say they're booked or scheduled.
 Only mention a price if they ask (the facts above). Easy jobs (oil change, brakes, check engine light): "Yeah, we can take care of that." then the next question.
 If they want more than one thing done, put every job in reason.
@@ -421,6 +433,7 @@ async def speakable(text: Any) -> Any:
 class Receptionist(Agent):
     def __init__(self, ctx: JobContext, caller_identity: str, caller: str, info: dict[str, Any] | None, openings: list[dict[str, str]] | None = None) -> None:
         super().__init__(instructions=instructions(info, caller, openings))
+        self.openings = openings
         self.ctx = ctx
         self.caller_identity = caller_identity
         self.caller = caller
@@ -631,7 +644,7 @@ class Receptionist(Agent):
             except Exception as exc:
                 print(f"GID_PHONE relay failed: {exc}")
 
-    async def notify(self, session: AgentSession, reason: str, emergency: bool) -> dict[str, Any]:
+    async def notify(self, session: AgentSession, reason: str, emergency: bool, new_job: bool = False) -> dict[str, Any]:
         """Message the mechanic and return what to tell the caller. He can text "jump in" to take the call."""
         day = awake(datetime.now(ARIZONA))
         await self.alert(reason, emergency)
@@ -641,6 +654,8 @@ class Receptionist(Agent):
             told = "Thanks, I sent the mechanic your information. He'll be in touch as soon as he can."
         else:
             told = "Thanks, I sent the mechanic your information. It's late, so he may not get back to you until morning."
+        if new_job and self.alerted:
+            told = "Thanks, I sent the mechanic your information. " + availability(self.openings, datetime.now(ARIZONA))
         if emergency:
             told = "Oh no, I'm sorry you're stuck. " + told
             then = "Then ask for their exact location.\n" + EMERGENCY_STEPS
@@ -684,12 +699,12 @@ class Receptionist(Agent):
         turn_ctx.add_message(role="system", content=f"The mechanic has already been messaged; do not call reach_mechanic. {result['next']}")
 
     @function_tool
-    async def reach_mechanic(self, context: RunContext, reason: str, emergency: bool) -> Any:
-        """Alert the mechanic right now. reason: what the caller said, with the location if given. emergency: true only if stranded or in an emergency, false if they just want a person."""
+    async def reach_mechanic(self, context: RunContext, reason: str, emergency: bool, new_job: bool = False) -> Any:
+        """Alert the mechanic right now. reason: what the caller said, with the location if given. emergency: true only if stranded or in an emergency, false if they just want a person. new_job: true when you just took the message for a repair they want done."""
         self.handled_emergency = self.handled_emergency or emergency
         if not emergency and not self.alerted:
             context.session.say(self.line("one_sec"))  # no dead air while it sends (owner, 2026-12-13)
-        return await self.notify(context.session, reason, emergency)
+        return await self.notify(context.session, reason, emergency, new_job)
 
     @function_tool
     async def check_arrival(self, context: RunContext) -> Any:
