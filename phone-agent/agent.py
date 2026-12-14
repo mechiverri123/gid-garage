@@ -648,7 +648,12 @@ class Receptionist(Agent):
             await tap.disconnect()
             await side.disconnect()
         self.listening = (side_name, close)
-        self.ctx.add_shutdown_callback(lambda: self.ctx.api.room.delete_room(api.DeleteRoomRequest(room=side_name)))
+        async def tidy_up() -> None:  # the side room is usually gone already once he took the call
+            try:
+                await self.ctx.api.room.delete_room(api.DeleteRoomRequest(room=side_name))
+            except Exception:
+                pass
+        self.ctx.add_shutdown_callback(tidy_up)
         self.live("event", "You're listening. They can't hear you. Tap Talk now to take the call.")
         print("GID_PHONE the mechanic is listening, muted")
 
