@@ -4,7 +4,6 @@ from datetime import date
 
 from types import SimpleNamespace as Item
 
-import agent
 from agent import day_mismatch, sentences, speakable, transcript
 
 
@@ -23,20 +22,11 @@ async def spoken(*chunks):
 
 
 async def main():
-    assert await spoken("Got it, a Versa", ". What year, make, and model is it?") == "Got it, a Versa. What are you driving?"
+    assert await spoken("Got it, a Versa", ". What year, make, and model is it?") == "Got it, a Versa. What year, make, and model is it?"
     assert await spoken("Gotcha. That squealing usually means new pads. What are you driving?") == "Gotcha. What are you driving?"
     assert await spoken("A click like that could be the starter. Do you know the engine size?") == " Do you know the engine size?"
     assert await spoken("We're at 1.5 miles. Ok") == "We're at 1.5 miles. Ok"
     assert await spoken("Yeah, we can do that.") == "Yeah, we can do that."
-    assert await spoken("Yeah, we can definitely do that. Is there anything else I can help you with today?") == "Yeah, we can do that. Anything else I can help with?"
-    assert await spoken("Who do I have the pleasure of speaking with?") == "And what's your name?"
-    from datetime import datetime as dt
-    noon = dt(2026, 12, 13, 12, tzinfo=agent.ARIZONA)
-    assert agent.availability([{"date": "2026-12-14"}], noon).startswith("We don't have anything open today")
-    assert agent.availability([{"date": "2026-12-13"}], noon).startswith("We might be able to get you in today")
-    assert agent.availability(None, noon) == "He'll reach out to see when we can get you scheduled."
-    assert agent.availability([{"date": "2026-12-14"}], noon.replace(hour=23)).startswith("It's late")
-    assert await spoken("No problem at all, he can look it up.") == "No problem, he can look it up."
     assert await said("day", "light") == ""
     assert await said("yeah", " we can", " do that.") == "yeah we can do that."
     assert await said("Sure") == "Sure"

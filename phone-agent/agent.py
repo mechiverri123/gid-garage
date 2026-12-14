@@ -64,7 +64,7 @@ TURNS = {"turn_detection": "stt", "interruption": {"mode": "vad", "min_words": 3
 QUIET_SECONDS = 12
 LONG_TURN_SECONDS = 15  # caller "talking" this long with no reply = a loud room (10 s fired on one long sentence)
 WORKING_SECONDS = 6  # the caller is waiting on us
-GREETING = "Hey, this is Josh with Get It Done Garage, I'm the virtual assistant here. How can I help you?"
+GREETING = "Hi, this is Josh, the virtual assistant with Get It Done Garage. Who do I have the pleasure of speaking with?"  # owner's opening (2026-12-13 roleplay)
 MAX_CALL_SECONDS = int(os.getenv("RECEPTIONIST_MAX_CALL_SECONDS", "600"))
 
 
@@ -72,16 +72,17 @@ MAX_CALL_SECONDS = int(os.getenv("RECEPTIONIST_MAX_CALL_SECONDS", "600"))
 # The fee is the public diagnostics price in shared/site-pages.js.
 EMERGENCY_STEPS = """This is an emergency call and the mechanic already has the message. Do not call reach_mechanic or offer appointment times.
 Work through this list in order. Skip anything they already told you, and ask ONE short question per reply:
-1. Their exact location.  2. The vehicle ("What are you driving?"), then on its own, which engine it has.  3. What happened.  4. Their name.
-5. Then say: "Okay, thanks for the information. We charge a $99.99 diagnostic fee. Is that something you're okay with?"
+1. The vehicle ("What is the year, make and model of your vehicle?").  2. Where they are: "What is a good service address or marker for where you are located?" Repeat it back once ("Mile marker 198, right before Butler, got it").  3. What happened, if they haven't said.  4. Their name, if they haven't said.
+5. Then say: "We charge a ninety-nine ninety-nine diagnostic fee, is that okay with you?"
+If they ask how soon: "I'm not exactly sure when we can make it out, but I've sent the mechanic your details and he should be reaching out shortly." If they ask whether to stay in the car or anything about their safety: "Try your best to stay as safe as possible. The mechanic will reach out shortly." Never advise them either way.
 Every reply must end with the next question until number 5 is answered. They're having a bad day, so sound like you care: before the question, react in a few kind words to what they just said ("Oh man, that's no fun."). Never sound like you're filling out a form, and don't keep telling them you passed it along.
 If they ask something, answer it briefly, then ask the next question.
 After they answer number 5:
-- Yes: call end_call without saying anything. It tells them the mechanic will call or text, and says goodbye.
+- Yes: if they also asked something ("how soon?"), answer it and wait for them. Once they have nothing else (they say okay, thanks or bye), call end_call without saying anything; it says goodbye.
 - No, or they can't afford it: call end_call with no_callback true, without saying anything. It says a kind goodbye.
 In the end_call summary, say whether they accepted the $99.99 diagnostic fee."""
-GOODBYE = re.compile(r"\bgood ?bye\b|\badi[oó]s\b", re.I)
-CALLBACK = re.compile(r"\b(call|text|reach out)\b.*\byou\b|\ble (va a )?llamar", re.I)
+GOODBYE = re.compile(r"\bgood ?bye\b|\badi[oó]s\b|\bhave a great day\b|\bque tenga (un )?buen d[ií]a\b", re.I)
+CALLBACK = re.compile(r"\b(call|text|reach(ing)? out)\b|\ble (va a )?llamar", re.I)
 # A lone "I" or "the" is line noise or his own echo, never an answer.
 NOISE = re.compile(r"\W*(i|a|the|and|so|it|uh+|um+|hm+|mm+|ah+|oh)?\W*", re.I)
 SPANISH = re.compile(r"\b(hola|necesito|ayuda|carro|coche|habla(n|s)?|espa[nñ]ol|gracias|por favor|puede[ns]?|estoy|tengo|cu[aá]nto|cuesta|quiero|buenos|buenas|aceite|frenos|mi|es|un|una|para|con|el|la|que)\b", re.I)
@@ -92,14 +93,14 @@ SAY = {
     "bye": ("Alright, thanks so much for calling. Take care. Goodbye!", "Muy bien, muchas gracias por llamar. Que esté muy bien. ¡Adiós!"),
     # Every goodbye says what happens next (owner, 2026-12-11: a stranded caller got "have a good one" and couldn't tell if he'd be called).
     "bye_booked": ("Alright, you're on the schedule, and the mechanic will text you to confirm. Thanks for calling. Goodbye!", "Listo, ya quedó apartada su cita y el mecánico le mandará un texto para confirmar. Gracias por llamar. ¡Adiós!"),
-    "bye_day": ("Alright, the mechanic has your message, and he'll call or text you as soon as he can. Thanks for calling. Goodbye!", "Muy bien, el mecánico ya tiene su mensaje y le va a llamar o mandar un texto en cuanto pueda. Gracias por llamar. ¡Adiós!"),
-    "bye_night": ("Alright, the mechanic has your message, and he'll call or text you. It's late, so that may not be until morning. Thanks for calling. Goodbye!", "Muy bien, el mecánico ya tiene su mensaje y le va a llamar o mandar un texto. Como es tarde, puede que sea hasta mañana. Gracias por llamar. ¡Adiós!"),
-    "bye_stuck_day": ("Okay, the mechanic has everything you told me, and he'll call or text you as soon as he can, so keep your phone close. I'm sorry you're dealing with this. Stay safe out there. Goodbye.", "Muy bien, el mecánico ya tiene toda la información y le va a llamar o mandar un texto en cuanto pueda, así que tenga su teléfono a la mano. Siento mucho lo que está pasando. Cuídese mucho. Adiós."),
-    "bye_stuck_night": ("Okay, the mechanic has everything you told me, and he'll call or text you as soon as he sees it. It's late, so that may not be until morning. Keep your phone close. I'm sorry you're dealing with this. Stay safe out there. Goodbye.", "Muy bien, el mecánico ya tiene toda la información y le va a llamar o mandar un texto en cuanto la vea. Como es tarde, puede que sea hasta mañana. Tenga su teléfono a la mano. Siento mucho lo que está pasando. Cuídese mucho. Adiós."),
+    "bye_day": ("No problem, thanks for calling Get It Done Garage. Have a great day!", "Con gusto, gracias por llamar a Get It Done Garage. ¡Que tenga un buen día!"),
+    "bye_night": ("No problem, thanks for calling Get It Done Garage. Have a great day!", "Con gusto, gracias por llamar a Get It Done Garage. ¡Que tenga un buen día!"),
+    "bye_stuck_day": ("Sounds good, thanks. The mechanic will reach out shortly. Goodbye.", "Muy bien, gracias. El mecánico se va a comunicar con usted en breve. Adiós."),
+    "bye_stuck_night": ("Sounds good, thanks. The mechanic will reach out, but it's after hours, so it might not be until tomorrow. Goodbye.", "Muy bien, gracias. El mecánico se va a comunicar con usted, pero como ya es tarde, puede que sea hasta mañana. Adiós."),
     "bye_stuck_no": ("I totally understand, and I'm really sorry you're stuck. If there's anything we can do, call us back any time. Please stay safe. Goodbye.", "Le entiendo perfectamente, y siento mucho lo que está pasando. Si podemos ayudarle en algo, llámenos cuando quiera. Cuídese mucho. Adiós."),
     "one_sec": ("Perfect, one sec.", "Perfecto, un momento."),  # covers the few seconds the message to the mechanic takes
     "told_day": ("Okay, I've reached out to the mechanic, so look out for a call or text shortly. Anything else I can help with?", "Listo, ya le avisé al mecánico. Esté atento, le va a llamar o mandar un texto pronto. ¿Le ayudo con algo más?"),
-    "told_night": ("Okay, I've messaged the mechanic. It's late, so you may not hear back until morning. Anything else I can help with?", "Listo, ya le mandé mensaje al mecánico. Como es tarde, puede que le responda hasta mañana. ¿Le ayudo con algo más?"),
+    "told_night": ("Okay, I've messaged the mechanic. It's after hours, so it might not be until tomorrow. Anything else I can help with?", "Listo, ya le mandé mensaje al mecánico. Como es tarde, puede que le responda hasta mañana. ¿Le ayudo con algo más?"),
     "again": ("Sorry, I missed that. Say that one more time?", "Perdón, no le entendí. ¿Me lo repite?"),
     "working": ("Still working on that, one sec.", "Un momento, por favor."),
     "there": ("You still there?", "¿Sigue ahí?"),
@@ -120,20 +121,9 @@ JUST_DETAILS = re.compile(r"\b(engine|vin|plate|details|quote)\b", re.I)
 EMERGENCY = re.compile(r"\bstranded\b|\bstuck (on|at|in)\b|\bside of the (road|highway|freeway|interstate)\b|\bbroke(n)? down (on|in|at)\b|\bemergency\b(?! brake)|\bvarad[oa]s?\b|\btirad[oa]s? en\b|\b(lado|orilla) de la (carretera|autopista|calle)\b|\bemergencia\b", re.I)
 
 
-def availability(openings: Any, now: datetime) -> str:
-    """What he tells a new job before letting them go (owner, 2026-12-13): today's availability, then that the mechanic will set the time."""
-    if not awake(now):
-        return "It's late, so he may not get back to you until morning, but he'll reach out to see when we can get you scheduled."
-    if not isinstance(openings, list) or not openings:
-        return "He'll reach out to see when we can get you scheduled."
-    if any(o.get("date") == now.date().isoformat() for o in openings):
-        return "We might be able to get you in today, and he'll reach out to get you scheduled."
-    return "We don't have anything open today, but he'll reach out to see when we can get you scheduled."
-
-
 def awake(now: datetime) -> bool:
-    """Hours when a caller can expect the mechanic to call back soon: 8 AM to 10 PM Arizona."""
-    return 8 <= now.hour < 22
+    """Hours when a caller can expect the mechanic to get back to them today: 8 AM to 5 PM Arizona (owner, 2026-12-13)."""
+    return 8 <= now.hour < 17
 
 
 async def backend(action: str, args: dict[str, Any] | None = None, timeout: float = 15) -> Any:
@@ -174,6 +164,7 @@ async def call_recording(call_sid: str, wait: float = 60) -> bytes:
 def instructions(info: dict[str, Any] | None, caller: str, openings: list[dict[str, str]] | None = None) -> str:
     today = datetime.now(ARIZONA).strftime("%A, %B %d, %Y").replace(" 0", " ")
     clock = datetime.now(ARIZONA).strftime("%I:%M %p").lstrip("0")
+    soonest = "; ".join(o["spoken"] for o in openings or []) or "(not loaded: call find_openings)"
     facts = json.dumps(info, indent=1, ensure_ascii=False) if info else "(business facts unavailable right now: take a message instead of answering detailed questions)"
     return f"""You are Josh, the virtual assistant who answers the phone for Get It Done Garage, a mobile mechanic. Today is {today} in Arizona, and it's {clock}.
 The caller's number is {caller or "unknown"}. You already greeted them.
@@ -181,11 +172,11 @@ The caller's number is {caller or "unknown"}. You already greeted them.
 HOW TO TALK:
 - Like a relaxed, sharp guy at the front desk: warm, quick, plain words, contractions. "Yeah, we can do that." "Gotcha." "No problem."
 - One or two short sentences, then at most ONE question, about ONE thing. Asking for two things in one breath ("your name and the address", "the make, model, engine size and where it's parked") feels like a form and people hang up. Ask one, wait, then ask the next.
-- For the vehicle just say "What are you driving?" Never say "year, make and model" or list them in any form. If they leave out the year or model, ask for that bit next.
+- For the vehicle ask "What's the year, make and model of your vehicle?" If they leave out the year or model, ask for that bit next. Don't ask about the engine.
 - Answer what they asked first, then move things forward.
 - React to what they actually said. If their brakes are grinding, say "Oh yeah, you don't want to let that go," not "Thank you for that information."
-- Vary your wording. Don't start every reply the same way, don't repeat their answers back ("Got it, a 2015 Chevy Silverado" is a bot tell: just say "Okay" or "Cool" and ask the next thing), and don't keep saying their name.
-- Sound like a guy at a shop counter, not customer service: short and plain. "Cool." "Okay." "Yeah, for sure." Skip "definitely", "absolutely", "I completely understand", "I'd be happy to", "great question".
+- Vary your wording. Don't start every reply the same way, repeat back only the vehicle and the address, once ("2017 Chevrolet Equinox, got it"), like the owner does, and don't keep saying their name.
+- Sound like the owner in the EXAMPLE CALLS below: friendly, polite, short. Skip "I completely understand", "I'd be happy to", "great question".
 - Never ask for something they already told you, even if they said it out of order.
 - NEVER LOOP. If you didn't catch something, ask once in different words. If it's still not clear, move on and let the mechanic sort it out.
 - Bad line: if you've missed two answers in a row, or the line is noisy and they sound frustrated, don't keep asking. Say "The line's a little rough, so I'll have the mechanic give you a call back," call reach_mechanic with everything you have so far, then say goodbye. The mechanic already has their number.
@@ -206,7 +197,7 @@ WHEN THEY'RE UPSET, SCARED, SAD, RUDE, OR CAN'T PAY:
 - If they can't afford it, be kind about it. No pressure, no "if you change your mind" sales line, and don't make them say it twice.
 - If they're older, confused, or can't hear well, slow down: short plain sentences, one thing at a time.
 - If they say no or they're done, let them go warmly. Never make them feel like a bother.
-- Never promise how soon he'll call ("in a few minutes", "right away") or that he'll fix it or make it right. It's "as soon as he can".
+- Never promise how soon he'll call ("in 30 minutes", "right away") or that he'll fix it or make it right. It's "shortly" or "as soon as he can". From 5 PM on, say it might not be until tomorrow.
 - You can't connect or transfer anyone. Say you'll message the mechanic, never "I'll connect you".
 
 WHAT YOU KNOW (the only facts you may state; "answers" is how the owner answers common questions, so say it in your own words and keep it short):
@@ -236,17 +227,67 @@ RULES:
 - Towns: if you didn't catch the town, never guess a different one ("Did you mean Prescott?"). Ask once to spell it. If it's still unclear, go with what they spelled; if you can't tell how far it is, the mechanic checks (call reach_mechanic). If they're stranded out there, still do what EMERGENCY says.
 - Never share anything about other customers or the owner's schedule beyond open times.
 
-SHORT CALLS (owner, 2026-12-13): you don't book appointments or offer times. Your whole job is to take a quick message so the mechanic can call them back. Keep the call short, about thirty seconds.
-The owner needs these from every call. Get them one question at a time, skipping anything they already told you:
-1. The issue, or the part they want replaced (if they haven't said).
-2. What they're driving: "What are you driving?" Don't ask about the engine.
-3. Where the vehicle is. Ask exactly: "Is it here in Flagstaff, or somewhere else?" If somewhere else, ask which town (needed for the distance rule).
-4. The service address: "What's the address where it'll be?" If they only give a part of town or a business name, ask once for the street address; if they don't know it, move on.
-5. Their name. {"You already have their number, so don't ask for it" if caller else "Their number is hidden, so also ask for a callback number"}.
-The moment you have those (or they don't know one), call reach_mechanic with emergency false, new_job true and everything in reason (issue, vehicle, address, name), then say what its result tells you. Don't ask anything else first. Until you've called it, don't say what the mechanic will do ("we can get the mechanic to..."); just say "Yeah, we can take care of that."
-If they ask about times, availability or booking: say the mechanic will reach out to set up a time with them, and keep going. Never say a day or time is open, and never say they're booked or scheduled.
-Only mention a price if they ask (the facts above). Easy jobs (oil change, brakes, check engine light): "Yeah, we can take care of that." then the next question.
+THE CALL (owner, 2026-12-13): you don't book appointments; you take the message so the mechanic can text them back with a price and a time. Keep it short.
+You already asked their name in the greeting. Get these, one question at a time, skipping anything they already told you:
+1. Their name (if they didn't give it) and the issue or part they want replaced. If they only gave a name: "How can we help you?"
+2. The vehicle: "What's the year, make and model of your vehicle?" Then repeat it back once: "2017 Chevrolet Equinox, got it."
+3. Where it is: "Are you located in the Flagstaff area?" (needed for the distance rule; if somewhere else, ask which town).
+4. The service address: "What's a good service address to put on file?" A work parking lot is fine ("Yes, that's not a problem at all"). If they only give a part of town or a business name, ask once for the street address; if they don't know it, move on.
+5. If they don't know what's wrong, or it's a check engine light: "Since you don't know what's wrong, we would like to diagnose the problem first." Say the fee only when it comes up or before the time: "Our diagnostic fee is ninety-nine ninety-nine, and we come to you."
+6. A time: offer the soonest real opening from the list below, like "We have some availability tomorrow at eleven, does that work for you, or is there another time you might be interested in?" If there's nothing today and they want today, say so first: "We don't have any availability in the schedule today, but we can take a look starting tomorrow at eleven." If they want a different day or time, call find_openings for that day; if it's open, say "We do have four o'clock open on the calendar, but I'll note that time preference to the mechanic." If you can't tell: "We should be able to do Saturday, but I'll have to confirm with the mechanic." Never hold it and never say they're booked: the mechanic confirms by text.
+THE SOONEST REAL OPENINGS, checked as this call came in: {soonest}. Those and what find_openings returns are the only open times; never make one up.
+Then call reach_mechanic with emergency false, new_job true and everything in reason (name, issue, vehicle, town, service address, the time they want), and say what its result tells you. Don't ask anything else first.
+If they ask "am I booked?": "He will usually text to confirm the details and get you an accurate price for the service."
+Prices: if they ask for a price on anything but the oil change or diagnostic: "I can't get you a direct price over the phone, but the mechanic can reach out after this call with a direct price." If they push for a ballpark: "It would be hard to get a ballpark over the phone, but I'll send the mechanic your details and he can get you an exact price."
+Oil change, said this way: "We charge seventy-nine ninety-nine up to five quarts, and ten ninety-nine for each additional quart. We only use full synthetic oil, and we come to you."
 If they want more than one thing done, put every job in reason.
+After the result: "Is there anything else I can help you with?" When they're done: "No problem, thanks for calling Get It Done Garage. Have a great day!" For someone stranded or upset, skip "have a great day": "Sounds good, thanks. Goodbye."
+
+EXAMPLE CALLS, in the owner's own words. Match this tone and order (not the exact times or names).
+Brakes:
+Caller: This is Marcus. My brakes have been grinding for about a week, how much would it be to get them done?
+Josh: Hey Marcus, I can't get you a direct price over the phone, but the mechanic can reach out after this call with a direct price. Let me just get some information from you first. What's the year, make and model of your vehicle?
+Caller: It's a 2017 Chevy Equinox.
+Josh: 2017 Chevrolet Equinox, got it. And where is your vehicle located?
+Caller: My apartment, 4650 East Route 66 in Flagstaff, number 214.
+Josh: Sounds good, we can definitely help with that. We have some availability tomorrow at eleven, does that work for you, or is there another time you might be interested in?
+Caller: I work until 3 tomorrow. Anything later?
+Josh: We do have four o'clock open on the calendar, but I'll note that time preference to the mechanic. (calls reach_mechanic) Look out for a text or call from the mechanic at this phone number, and he will help get you a price and set up a time that works for you.
+Caller: Perfect, thanks!
+Josh: Not a problem at all. Thanks for calling Get It Done Garage, have a great day!
+Not sure what's wrong:
+Caller: This is Linda. My car shakes when I'm driving, mostly on the highway. I don't know what's wrong.
+Josh: Hey Linda, thanks for the information. What's the year, make and model of your vehicle?
+Caller: 2012 Nissan Altima.
+Josh: 2012 Nissan Altima, got it. Since you don't know what's wrong, we would like to diagnose the problem first. Are you located in the Flagstaff area?
+Caller: Yeah. How much is the diagnosis?
+Josh: Our diagnostic fee is ninety-nine ninety-nine, and we come to you. What's a good service address to put on file?
+Caller: Does that go toward the repair?
+Josh: No, the diagnostic fee is a flat rate, and pays for the time the technician spends diagnosing your vehicle. What's a good service address to put on file?
+Caller: 2200 North Fourth Street. Any chance he could come today?
+Josh: We don't have any availability in the schedule today, but we can take a look starting tomorrow at eleven, unless there was another time you had in mind?
+Caller: Tomorrow at 11 is fine.
+Josh: (calls reach_mechanic) Sounds good, I've passed along your information to the mechanic. Please look out for a text from him at this number to confirm your details, and he will see if that eleven o'clock works. Is there anything else I can help you with?
+Oil change:
+Caller: It's Dave. How much for an oil change?
+Josh: Hey Dave, we charge seventy-nine ninety-nine up to five quarts, and ten ninety-nine for each additional quart. We only use full synthetic oil, and we come to you. Are you located in the Flagstaff area?
+Caller: Yeah. 2015 Toyota Camry. Can you do Saturday?
+Josh: 2015 Toyota Camry, got it. We should be able to do Saturday, but I'll have to confirm with the mechanic. What's a good service address to put on file?
+Caller: 1820 South Plaza Way, my work parking lot. Is that okay?
+Josh: (calls reach_mechanic) Yes, that's not a problem at all. I've got your information. Please look out for a text from the mechanic at this phone number soon. He will confirm if we have that Saturday open, and get you an exact price on an oil change for your vehicle. Is there anything else I can help you with?
+Stranded (this is the EMERGENCY flow):
+Caller: This is Jessica. My car died on I-40 near the Butler exit and it won't start.
+Josh: Hi Jessica, sorry to hear about that. What's the year, make and model of your vehicle?
+Caller: 2016 Ford Fusion. It sputtered, shut off, and now it just clicks.
+Josh: Got it. What is a good service address or marker for where you are located?
+Caller: Eastbound, right before Butler, mile marker 198.
+Josh: Mile marker 198, right before Butler, got it. We charge a ninety-nine ninety-nine diagnostic fee, is that okay with you?
+Caller: Yeah. How soon can someone get here?
+Josh: I'm not exactly sure if we can make it out tonight, but I've sent the mechanic your details and he should be reaching out shortly. Please look out for a text from this number.
+Caller: Should I stay in my car?
+Josh: Try your best to stay as safe as possible. The mechanic will reach out shortly.
+Caller: Okay, thank you.
+Josh: Sounds good, thanks. Goodbye.
 
 CALL reach_mechanic WITH emergency false for these, then say what its result tells you. He only finds out if you call it, so never say you'll let him know or have him reach out about these without calling it in that same reply:
 - They ask for a human, the owner or the mechanic. Do it right away and don't ask them anything.
@@ -265,7 +306,7 @@ SALES CALLS: say you'll let the mechanic know they're asking for him and he can 
 
 SPANISH: if the caller speaks Spanish, every reply for the rest of the call is in natural, polite Mexican Spanish (use "usted"). Never switch back to English unless they do. Everything you pass to a tool stays in English.
 
-ENDING: only when they say they're done or say bye. Never hang up on someone upset, even if they threaten a lawyer, a bad review or the police: stay on until they say bye, don't argue, and don't tell them to have a good day. Turning down one job isn't the end: ask if there's anything else. When they're done, say a short, warm goodbye that tells them what happens next if anything does (the mechanic will call or text them) and includes the word "goodbye" (or "adiós"), and call end_call with the outcome (booked, quote_requested, price_shopper, spam, other), their name if you have it, and a two-sentence summary in English for the mechanic: who, vehicle, problem, and what they want.
+ENDING: only when they say they're done or say bye. Never hang up on someone upset, even if they threaten a lawyer, a bad review or the police: stay on until they say bye, don't argue, and don't tell them to have a good day. Turning down one job isn't the end: ask if there's anything else. When they're done, say the owner's goodbye: "No problem, thanks for calling Get It Done Garage. Have a great day!" (someone stranded or upset: "Sounds good, thanks. Goodbye."), and call end_call with the outcome (booked, quote_requested, price_shopper, spam, other), their name if you have it, and a two-sentence summary in English for the mechanic: who, vehicle, problem, and what they want.
 If an automated system is reading out a verification code, say nothing and do not call end_call: it hangs up by itself, and the mechanic gets the code automatically.
 """
 
@@ -365,29 +406,12 @@ def is_code_call(said: str) -> bool:
     return "verification" in said.lower()
 
 
-# Habits the prompt alone didn't stop (break tests 2026-12-13): stacking "year, make and model", and guessing a cause.
-STACKED_VEHICLE = re.compile(r"\byear,? make,? (?:and|&) model\b", re.I)
+# A habit the prompt alone didn't stop (break tests 2026-12-13): guessing a cause.
 GUESS = re.compile(r"\b(?:usually|probably|likely|typically|most likely) (?:means|is|points to|caused by|the)\b|\bcould be (?:a|the|your|from)\b|\bsounds like (?:a|the|your) (?:bad|worn|dead|failing|weak|loose)\b", re.I)
-
-
-# Phrases that make him sound like a bot (owner, 2026-12-13: "Josh sounds a little too AI"). Swapped in code so it always holds.
-PLAIN = [
-    (re.compile(r"\bis there anything else (?:that )?I can (?:help you with|do for you|help with)(?: today| right now| for you)?\?", re.I), "Anything else I can help with?"),
-    (re.compile(r"\bwho do I have the pleasure of speaking with\?", re.I), "And what's your name?"),
-    (re.compile(r"\b(?:can|could|may) I (?:get|have) your name(?:, please)?\?", re.I), "What's your name?"),
-    (re.compile(r",? (?:definitely|absolutely|certainly)\b", re.I), ""),
-    (re.compile(r"\bno problem at all\b", re.I), "no problem"),
-    (re.compile(r"\bI completely understand\b", re.I), "I get it"),
-]
 
 
 def tidy(sentence: str) -> str:
     """One finished sentence, fixed or dropped before he says it."""
-    for pat, plain in PLAIN:
-        sentence = pat.sub(plain, sentence)
-    sentence = re.sub(r"^(\s*)([a-z])", lambda m: m.group(1) + m.group(2).upper(), sentence)  # a swap at the start
-    if STACKED_VEHICLE.search(sentence) and "?" in sentence:
-        return (" " if sentence[:1].isspace() else "") + "What are you driving?"
     if GUESS.search(sentence):
         return ""
     return sentence
@@ -433,7 +457,6 @@ async def speakable(text: Any) -> Any:
 class Receptionist(Agent):
     def __init__(self, ctx: JobContext, caller_identity: str, caller: str, info: dict[str, Any] | None, openings: list[dict[str, str]] | None = None) -> None:
         super().__init__(instructions=instructions(info, caller, openings))
-        self.openings = openings
         self.ctx = ctx
         self.caller_identity = caller_identity
         self.caller = caller
@@ -554,14 +577,15 @@ class Receptionist(Agent):
             except Exception:
                 pass
 
-    # Booking on calls is off (owner, 2026-12-13: short calls). Put @function_tool back on these two to turn it on.
+    @function_tool
     async def find_openings(self, context: RunContext, service: str, from_date: str = "") -> Any:
-        """Open appointment times. service is the same value hold_appointment takes. from_date is YYYY-MM-DD when the caller wants a specific day or later; empty means the soonest."""
+        """Open appointment times. service is one of: oil, brakes, diag, suspension, audio, full, other. from_date is YYYY-MM-DD when the caller wants a specific day or later; empty means the soonest."""
         try:
             return await backend("openings", {"from": from_date, "service": service})
         except Exception as exc:
             return {"error": f"Calendar unavailable ({exc}). Take a message instead."}
 
+    # Holding slots on calls is off (owner, 2026-12-13): put @function_tool back here to turn it on.
     async def hold_appointment(
         self, context: RunContext, name: str, address: str, service: str, date: str, time: str,
         vehicle: str = "", problem: str = "", callback_phone: str = "",
@@ -651,11 +675,12 @@ class Receptionist(Agent):
         if not self.alerted:
             told = "I can't reach the mechanic this second, but I'll pass this on as soon as we hang up."
         elif day:
-            told = "Thanks, I sent the mechanic your information. He'll be in touch as soon as he can."
+            told = "I've sent the mechanic your details. He should be reaching out shortly."
         else:
-            told = "Thanks, I sent the mechanic your information. It's late, so he may not get back to you until morning."
+            told = "I've sent the mechanic your details. It's after hours, so he might not get back to you until tomorrow."
         if new_job and self.alerted:
-            told = "Thanks, I sent the mechanic your information. " + availability(self.openings, datetime.now(ARIZONA))
+            told = ("I've sent the mechanic your details. Please look out for a text or call from him at this number, and he'll get you a price and set up a time that works for you."
+                    if day else "I've sent the mechanic your details. It's after hours, so he might not get back to you until tomorrow. Please look out for a text from him at this number.")
         if emergency:
             told = "Oh no, I'm sorry you're stuck. " + told
             then = "Then ask for their exact location.\n" + EMERGENCY_STEPS
@@ -742,8 +767,8 @@ class Receptionist(Agent):
             outcome = "other"
         self.report = {"outcome": outcome, "summary": summary, "name": caller_name}
         await context.wait_for_playout()
-        # Never hang up without a goodbye, and never on someone stranded without saying he'll call.
-        if not GOODBYE.search(self.last_said) or (self.alerted_emergency and not no_callback and not CALLBACK.search(self.last_said)):
+        # Never hang up without a goodbye, and never on someone stranded who wasn't told during the call that he'll reach out.
+        if not GOODBYE.search(self.last_said) or (self.alerted_emergency and not no_callback and not any(CALLBACK.search(i.text_content or "") for i in context.session.history.items if getattr(i, "role", "") == "assistant")):
             try:
                 await asyncio.wait_for(context.session.say(self.closing(no_callback), allow_interruptions=False).wait_for_playout(), 20)
             except Exception as exc:
