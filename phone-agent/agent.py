@@ -97,6 +97,7 @@ SAY = {
     "bye_stuck_day": ("Okay, the mechanic has everything you told me, and he'll call or text you as soon as he can, so keep your phone close. I'm sorry you're dealing with this. Stay safe out there. Goodbye.", "Muy bien, el mecánico ya tiene toda la información y le va a llamar o mandar un texto en cuanto pueda, así que tenga su teléfono a la mano. Siento mucho lo que está pasando. Cuídese mucho. Adiós."),
     "bye_stuck_night": ("Okay, the mechanic has everything you told me, and he'll call or text you as soon as he sees it. It's late, so that may not be until morning. Keep your phone close. I'm sorry you're dealing with this. Stay safe out there. Goodbye.", "Muy bien, el mecánico ya tiene toda la información y le va a llamar o mandar un texto en cuanto la vea. Como es tarde, puede que sea hasta mañana. Tenga su teléfono a la mano. Siento mucho lo que está pasando. Cuídese mucho. Adiós."),
     "bye_stuck_no": ("I totally understand, and I'm really sorry you're stuck. If there's anything we can do, call us back any time. Please stay safe. Goodbye.", "Le entiendo perfectamente, y siento mucho lo que está pasando. Si podemos ayudarle en algo, llámenos cuando quiera. Cuídese mucho. Adiós."),
+    "one_sec": ("Perfect, one sec.", "Perfecto, un momento."),  # covers the few seconds the message to the mechanic takes
     "told_day": ("Okay, I've reached out to the mechanic, so look out for a call or text shortly. Anything else I can help with?", "Listo, ya le avisé al mecánico. Esté atento, le va a llamar o mandar un texto pronto. ¿Le ayudo con algo más?"),
     "told_night": ("Okay, I've messaged the mechanic. It's late, so you may not hear back until morning. Anything else I can help with?", "Listo, ya le mandé mensaje al mecánico. Como es tarde, puede que le responda hasta mañana. ¿Le ayudo con algo más?"),
     "again": ("Sorry, I missed that. Say that one more time?", "Perdón, no le entendí. ¿Me lo repite?"),
@@ -686,6 +687,8 @@ class Receptionist(Agent):
     async def reach_mechanic(self, context: RunContext, reason: str, emergency: bool) -> Any:
         """Alert the mechanic right now. reason: what the caller said, with the location if given. emergency: true only if stranded or in an emergency, false if they just want a person."""
         self.handled_emergency = self.handled_emergency or emergency
+        if not emergency and not self.alerted:
+            context.session.say(self.line("one_sec"))  # no dead air while it sends (owner, 2026-12-13)
         return await self.notify(context.session, reason, emergency)
 
     @function_tool
