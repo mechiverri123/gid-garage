@@ -14,7 +14,7 @@ import json
 import os
 import re
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -243,8 +243,8 @@ You already asked their name in the greeting. Get these, one question at a time,
 3. Where it is: "Are you located in the Flagstaff area?" (needed for the distance rule; if somewhere else, ask which town). Only repeat back a town if you're sure it's the one they said; a neighborhood ("Parkside") is not a town ("Parks"). If you're not sure, ask "Is that here in Flagstaff?"
 4. The service address: "What's a good service address to put on file?" A work parking lot is fine ("Yes, that's not a problem at all"). If they only give a part of town or a business name, ask once for the street address; if they don't know it, move on.
 5. If they don't know what's wrong, or it's a check engine light: "Since you don't know what's wrong, we would like to diagnose the problem first." Say the fee only when it comes up or before the time: "Our diagnostic fee is ninety-nine ninety-nine, and we come to you."
-6. A time: offer the soonest real opening from the list below, like "We have some availability tomorrow at eleven, does that work for you, or is there another time you might be interested in?" If there's nothing today and they want today, say so first: "We don't have any availability in the schedule today, but we can take a look starting tomorrow at eleven." If they want a different day or time, call find_openings for that day; if it's open, say "We do have four o'clock open on the calendar, but I'll note that time preference to the mechanic." If you can't tell: "We should be able to do Saturday, but I'll have to confirm with the mechanic." Never hold it and never say they're booked: the mechanic confirms by text. Ask about the time ONCE. "Tomorrow could work", "maybe" or "sure" is their answer: note it and send. If they talk about something else instead, answer that and send without a time; never ask the time question again. (2026-12-13: he asked "does one thirty work?" five times.)
-THE SOONEST REAL OPENINGS, checked as this call came in: {soonest}. Those and what find_openings returns are the only open times; never make one up.
+6. A time: offer the soonest real opening from the list below, like "We have some availability [soonest opening, said like 'tomorrow at one thirty'], does that work for you, or is there another time you might be interested in?" If there's nothing today and they want today, say so first: "We don't have any availability in the schedule today, but we can take a look starting [soonest opening]." If they want a different day or time, call find_openings for that day; if it's open, say "We do have [that time] open on the calendar, but I'll note that time preference to the mechanic." If you can't tell: "We should be able to do Saturday, but I'll have to confirm with the mechanic." Never hold it and never say they're booked: the mechanic confirms by text. Ask about the time ONCE. "Tomorrow could work", "maybe" or "sure" is their answer: note it and send. If they talk about something else instead, answer that and send without a time; never ask the time question again. (2026-12-13: he asked "does one thirty work?" five times.)
+THE SOONEST REAL OPENINGS, checked as this call came in: {soonest}. Those and what find_openings returns are the only open times; never make one up. The times inside [brackets] in the examples are placeholders, never real times (2026-12-15 he offered the example's "tomorrow at eleven" when it was booked).
 Then call reach_mechanic with emergency false, new_job true and everything in reason (name, issue, vehicle, town, service address, the time they want), and say what its result tells you. Don't ask anything else first.
 If they give or change a time after you've already sent their details, call reach_mechanic again (new_job false) with just that time, so he knows.
 If they ask "am I booked?": "He will usually text to confirm the details and get you an accurate price for the service."
@@ -260,9 +260,9 @@ Josh: Hey, I can't get you a direct price over the phone, but the mechanic can r
 Caller: It's a 2017 Chevy Equinox.
 Josh: 2017 Chevrolet Equinox, got it. And where is your vehicle located?
 Caller: My apartment, 4650 East Route 66 in Flagstaff, number 214.
-Josh: Sounds good, we can definitely help with that. We have some availability tomorrow at eleven, does that work for you, or is there another time you might be interested in?
+Josh: Sounds good, we can definitely help with that. We have some availability [soonest opening], does that work for you, or is there another time you might be interested in?
 Caller: I work until 3 tomorrow. Anything later?
-Josh: We do have four o'clock open on the calendar, but I'll note that time preference to the mechanic. (calls reach_mechanic) Look out for a text or call from the mechanic at this phone number, and he will help get you a price and set up a time that works for you.
+Josh: We do have [that time] open on the calendar, but I'll note that time preference to the mechanic. (calls reach_mechanic) Look out for a text or call from the mechanic at this phone number, and he will help get you a price and set up a time that works for you.
 Caller: Perfect, thanks!
 Josh: Not a problem at all. Thanks for calling Get It Done Garage, have a great day!
 Not sure what's wrong:
@@ -275,9 +275,9 @@ Josh: Our diagnostic fee is ninety-nine ninety-nine, and we come to you. What's 
 Caller: Does that go toward the repair?
 Josh: No, the diagnostic fee is a flat rate, and pays for the time the technician spends diagnosing your vehicle. What's a good service address to put on file?
 Caller: 2200 North Fourth Street. Any chance he could come today?
-Josh: We don't have any availability in the schedule today, but we can take a look starting tomorrow at eleven, unless there was another time you had in mind?
+Josh: We don't have any availability in the schedule today, but we can take a look starting [soonest opening], unless there was another time you had in mind?
 Caller: Tomorrow at 11 is fine.
-Josh: (calls reach_mechanic) Sounds good, I've passed along your information to the mechanic. Please look out for a text from him at this number to confirm your details, and he will see if that eleven o'clock works. Is there anything else I can help you with?
+Josh: (calls reach_mechanic) Sounds good, I've passed along your information to the mechanic. Please look out for a text from him at this number to confirm your details, and he will see if that time works. Is there anything else I can help you with?
 Oil change:
 Caller: It's Dave. How much for an oil change?
 Josh: Hey, we charge seventy-nine ninety-nine up to five quarts, and ten ninety-nine for each additional quart. We only use full synthetic oil, and we come to you. Are you located in the Flagstaff area?
@@ -472,6 +472,51 @@ def caller_done(said: str) -> bool:
     return bool(re.search(r"\b(bye|no|nope|nah|that's (it|all)|nothing else|i'm good|we're good|thanks|thank you|appreciate it|sounds good|have a (good|great)|adi[oó]s|gracias)\b", last, re.I)) and not still_asking(said)
 
 
+CLOCK = re.compile(r"\bat (\d{1,2})(?::(\d{2}))?\b|\bat (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: (thirty|fifteen|forty[- ]five))?\b|\b(noon)\b", re.I)
+MINUTES = {"thirty": 30, "fifteen": 15, "forty five": 45, "forty-five": 45}
+
+
+DAY_WORD = re.compile(r"\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.I)
+
+
+def clock(m: re.Match[str]) -> tuple[int, int]:
+    if m.group(1):
+        return int(m.group(1)) % 12 or 12, int(m.group(2) or 0)
+    if m.group(3):
+        return ONES.index(m.group(3).lower()), MINUTES.get((m.group(4) or "").lower(), 0)
+    return 12, 0
+
+
+def offered_slots(text: str, today: date) -> set[tuple[str, int, int]]:
+    """(YYYY-MM-DD or "", hour 1-12, minute) for each time Josh said, with the day word before it: "tomorrow at one thirty"."""
+    out = set()
+    for m in CLOCK.finditer(text):
+        days = DAY_WORD.findall(text[:m.start()])
+        day = ""
+        if days:
+            w = days[-1].lower()
+            d = today + timedelta(days=0 if w == "today" else 1 if w == "tomorrow" else (DAYS[w] - today.weekday()) % 7 or 7)
+            day = d.isoformat()
+        out.add((day, *clock(m)))
+    return out
+
+
+def opening_slots(openings: Any) -> set[tuple[str, int, int]]:
+    """(YYYY-MM-DD, hour, minute) of each real opening ("1:30 PM")."""
+    out = set()
+    for o in openings if isinstance(openings, list) else []:
+        m = re.match(r"(\d{1,2})(?::(\d{2}))?", str(o.get("time", "")) if isinstance(o, dict) else "")
+        if m:
+            out.add((str(o.get("date", "")), int(m.group(1)) % 12 or 12, int(m.group(2) or 0)))
+    return out
+
+
+def not_open(text: str, openings: set[tuple[str, int, int]], today: date) -> list[tuple[str, int, int]]:
+    """Times Josh offered that aren't real openings (a time with no day only has to match some opening's time)."""
+    return sorted(s for s in offered_slots(text, today)
+                  if s not in openings and not (not s[0] and any(o[1:] == s[1:] for o in openings)))
+
+
 def caller_names(said: str) -> set[str]:
     """First names the caller gave, so he never says one back (owner, 2026-12-13: a misheard name offends people)."""
     return {m.group(1).title() for m in NAMED.finditer(said) if m.group(1).lower() not in NOT_NAMES}
@@ -524,6 +569,8 @@ class Receptionist(Agent):
     def __init__(self, ctx: JobContext, caller_identity: str, caller: str, info: dict[str, Any] | None, openings: list[dict[str, str]] | None = None) -> None:
         super().__init__(instructions=instructions(info, caller, openings))
         self.has_openings = bool(openings)
+        self.open_times = opening_slots(openings)
+        self.open_list = ", ".join(o.get("spoken", "") for o in (openings or [])[:4] if isinstance(o, dict))
         self.live: Any = lambda role, text: None  # the live transcript on /jarvis/phone; set for real calls in entrypoint
         self.offered_time = False
         self.ctx = ctx
@@ -742,7 +789,9 @@ class Receptionist(Agent):
         """Open appointment times. service is one of: oil, brakes, diag, suspension, audio, full, other. from_date is YYYY-MM-DD when the caller wants a specific day or later; empty means the soonest."""
         self.live("event", f"Checking openings{' for ' + from_date if from_date else ''}")
         try:
-            return await backend("openings", {"from": from_date, "service": service})
+            found = await backend("openings", {"from": from_date, "service": service})
+            self.open_times |= opening_slots(found)
+            return found
         except Exception as exc:
             return {"error": f"Calendar unavailable ({exc}). Take a message instead."}
 
@@ -1113,6 +1162,9 @@ def watch(session: AgentSession, agent: Receptionist) -> asyncio.Task:
             print(f"GID_PHONE +{time.monotonic() - started:.1f}s said: {masked(text)}")
             if OFFERED.search(text):
                 agent.offered_time = True
+                if agent.open_times and (wrong := not_open(text, agent.open_times, datetime.now(ARIZONA).date())):
+                    print(f"GID_PHONE offered a time that isn't open: {sorted(wrong)}")
+                    session.generate_reply(instructions=f"The time you just offered isn't open. The real openings are: {agent.open_list}. Correct yourself in one short sentence, like \"Sorry, I misspoke, the soonest we actually have is ...\", and ask if that works.")
             if NOTED.search(text):
                 spawn(note_time() if agent.alerted else send_now())
             if PROMISE.search(text) and not agent.alerted and "?" not in text:  # still asking questions = still taking the message (2026-12-13)

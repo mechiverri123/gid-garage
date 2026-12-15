@@ -30,6 +30,13 @@ async def main():
     assert still_asking("I'll hold on / Hello? Is this the mechanic?")
     assert not still_asking("okay / Alright, thanks. Bye.")
     assert not still_asking("Is that all? / Nope, that's it.")
+    from agent import opening_slots, not_open
+    mon = date(2026, 12, 14)  # a Monday
+    real = opening_slots([{"date": "2026-12-14", "time": "1:30 PM"}, {"date": "2026-12-15", "time": "9:00 AM"}])
+    assert not_open("We have availability tomorrow at eleven, does that work?", real, date(2026, 12, 13)) == [("2026-12-14", 11, 0)]
+    assert not_open("We have availability tomorrow at nine", real, date(2026, 12, 13)) == [("2026-12-14", 9, 0)]
+    assert not not_open("We have availability today at one thirty, or Tuesday at 9", real, mon)
+    assert not not_open("We do have one thirty open, at 1:30", real, mon)
     names = caller_names("Hey. My name is Michael. / I'm located in Parkside")
     assert names == {"Michael"}, names
     assert unnamed("Hey Michael, how can we help you today?", names) == "Hey, how can we help you today?"
