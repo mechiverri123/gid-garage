@@ -39,7 +39,8 @@ export const PHONE_ANSWERS = {
   does_the_fee_go_toward_the_repair: 'No. The $99.99 covers coming out and finding the problem; the repair is quoted separately, and they see that price before any work starts.',
   another_shop_is_cheaper: "Totally fair to compare. With a regular shop you still have to get the car there, wait around, and cover any extra fees they add once it's on the lift. Our price covers bringing everything to your driveway, quality parts, and a 30-day workmanship warranty.",
   how_to_pay: 'Cash or card. Most people just tap to pay on the mechanic\'s terminal when the job is done, or we can send a payment link.',
-  how_long: 'Depends on the vehicle. Oil change: about an hour. Brake pads only: about an hour and a half. Pads and rotors: two to four hours.',
+  // Owner, 2026-12-15: never give a job length on the phone.
+  how_long: "Never give a time. Say the mechanic can let them know how long it'll take when he reaches out.",
   where_we_can_work: 'Driveways, apartments, parking lots and street parking are all okay. They don\'t have to be there as long as we can get to the keys. If a spot looks unsafe, we tell them before starting.',
   own_parts: 'Yes, they can supply their own parts. Please make sure they are the right ones for the vehicle: if they aren\'t, there is an extra mobile charge for a parts run, plus the cost of the parts. We don\'t warranty parts the customer supplies.',
   // His invoices split these prices, e.g. $25 mobile fee + $74.99 = the $99.99 diagnostic, and the website says the fee is included.
