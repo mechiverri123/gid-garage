@@ -23,6 +23,12 @@ async def spoken(*chunks):
 
 async def main():
     from agent import caller_names, unnamed
+    from agent import EMERGENCY, WANTS_PERSON
+    for words in ("I'm currently on Interstate forty just east of exit one fifty one.", "I need something today to get on the road again."):
+        assert EMERGENCY.search(words), words
+    for words in ("It shakes when I'm on the highway.", "I live off Route 66.", "It clunks on the freeway."):
+        assert not EMERGENCY.search(words), words
+    assert WANTS_PERSON.search("Can I speak to a real person?") and not WANTS_PERSON.search("How long does it take?")
     from agent import still_asking, caller_done
     assert caller_done("Nope, that's it. Thanks.") and caller_done("alright thanks bye")
     assert not caller_done("Got it.") and caller_done("Okay, sounds good.")

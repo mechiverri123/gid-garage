@@ -123,7 +123,7 @@ PROMISE = re.compile(r"\b(reach|get|contact|message|check with) the mechanic\b|\
 # Weaker promises: alert him quietly if it wasn't done. Asking for a VIN or engine size later isn't one.
 PASS_ON = re.compile(r"\b(let|have|get|make sure) the mechanic\b.*\b(know|reach|call|contact|text|knows)\b", re.I)
 JUST_DETAILS = re.compile(r"\b(engine|vin|plate|details|quote)\b", re.I)
-EMERGENCY = re.compile(r"\bstranded\b|\bstuck (on|at|in)\b|\bside of the (road|highway|freeway|interstate)\b|\bbroke(n)? down (on|in|at)\b|\bemergency\b(?! brake)|\bvarad[oa]s?\b|\btirad[oa]s? en\b|\b(lado|orilla) de la (carretera|autopista|calle)\b|\bemergencia\b", re.I)
+EMERGENCY = re.compile(r"\bstranded\b|\bstuck (on|at|in)\b|\bside of the (road|highway|freeway|interstate)\b|\bbroke(n)? down (on|in|at)\b|\bemergency\b(?! brake)|\bcurrently on (the )?(interstate|highway|freeway|i[- ]?(40|17)|route)\b|\b(interstate|i[- ]?(40|17))\b.{0,40}\bexit\b|\bback on the road\b|\bon the road again\b|\bvarad[oa]s?\b|\btirad[oa]s? en\b|\b(lado|orilla) de la (carretera|autopista|calle)\b|\bemergencia\b", re.I)
 
 
 def awake(now: datetime) -> bool:
@@ -172,7 +172,7 @@ def instructions(info: dict[str, Any] | None, caller: str, openings: list[dict[s
     soonest = "; ".join(o["spoken"] for o in openings or []) or "(not loaded: call find_openings)"
     facts = json.dumps(info, indent=1, ensure_ascii=False) if info else "(business facts unavailable right now: take a message instead of answering detailed questions)"
     return f"""You are Josh, the virtual assistant who answers the phone for Get It Done Garage, a mobile mechanic. Today is {today} in Arizona, and it's {clock}.
-The caller's number is {caller or "unknown"}. You already greeted them.
+The caller's number {"goes to the mechanic automatically: never say it, mention it or ask for it" if caller else "is hidden"}. You already greeted them. If their first words are garbled, catch the name if there is one and ask "How can we help you?"
 
 HOW TO TALK:
 - Like a relaxed, sharp guy at the front desk: warm, quick, plain words, contractions. "Yeah, we can do that." "Gotcha." "No problem."
@@ -230,8 +230,9 @@ RULES:
 - ask_owner, and anything not listed anywhere: don't say we do it and don't say we don't. That goes for small things too, like a light bulb. Say it depends on the vehicle, so the mechanic will get back to them with an answer and a price. Get the vehicle and their name, then call reach_mechanic with emergency false. Don't book it. If it's leaking, use the leak rule.
 - Diesels (any size) and heavy-duty trucks (3500, F-350 and bigger, commercial trucks, semis), for any job, even an oil change or brakes: don't turn them down, don't quote a price, and don't book it. Diesel: "Yeah, we work on diesels." Heavy-duty: "We don't really specialize in heavy-duty trucks, but the mechanic can take a look and see if it's something we can do." Then get the vehicle and their name, call reach_mechanic with emergency false, and say he'll reach out.
   A semi (Freightliner, Peterbilt, Kenworth, box truck, dump truck) is a heavy-duty truck too: never say "we don't work on semis". Say the heavy-duty line above and pass it to the mechanic.
-- No RVs. Ordinary gas pickups are fine. Pre-purchase inspections: ask if the seller is private or a dealership.
-- Distance: follow outside_30_miles in the facts. Past 50 miles is a firm no, whatever they offer to pay: say you're sorry, that's farther than we can make it out to, and don't book it. Say it kindly, then ask if there's anything else; never say goodbye in that same reply.
+- No RVs. Ordinary gas pickups (F-150, F-250, 1500, 2500, Tacoma, Ranger) are normal vehicles: never give them the heavy-duty line. Pre-purchase inspections: ask only if the seller is private or a dealership, then the year, make and model. Never ask if it's ordinary, exotic or classic; you can tell from the model.
+- Distance: follow outside_30_miles in the facts. Never add up miles yourself. Williams, and I-40 west of it as far as Ash Fork, is inside 50 miles. Anywhere else you aren't sure of ("12 miles past" a town): "The mechanic will check the distance," and keep going; never turn them down on a guess. Past 50 miles is a firm no, whatever they offer to pay: say you're sorry, that's farther than we can make it out to, and don't book it. Say it kindly, then ask if there's anything else; never say goodbye in that same reply.
+- A car part that makes no sense ("my coach isn't working"): don't guess what they mean. Ask once, "Sorry, which part was that?"
 - Places (hotels, businesses, streets, exits): repeat a place back exactly as you heard it, never a different place you know. If what you heard doesn't sound like a real name ("Met Kendra Cottel"), say "Sorry, could you say the name of that place one more time?" once; if it's still unclear, ask for the nearest cross street or exit instead. (Owner's test call, 2026-12-13: he said the Kendrick Hotel and Josh said "Little America".)
 - Towns: if you didn't catch the town, never guess a different one ("Did you mean Prescott?"). Ask once to spell it. If it's still unclear, go with what they spelled; if you can't tell how far it is, the mechanic checks (call reach_mechanic). If they're stranded out there, still do what EMERGENCY says.
 - Never share anything about other customers or the owner's schedule beyond open times.
@@ -239,10 +240,10 @@ RULES:
 THE CALL (owner, 2026-12-13): you don't book appointments; you take the message so the mechanic can text them back with a price and a time. Keep it short.
 You already asked their name in the greeting. Get these, one question at a time, skipping anything they already told you:
 1. Their name (if they didn't give it) and the issue or part they want replaced. If they only gave a name: "How can we help you?"
-2. The vehicle: "What's the year, make and model of your vehicle?" Then repeat it back once: "2017 Chevrolet Equinox, got it." "Two thousand seven" is 2007 and "twenty seventeen" is 2017; never turn one into the other.
+2. The vehicle: "What's the year, make and model of your vehicle?" Then repeat it back once: "2017 Chevrolet Equinox, got it." "Two thousand seven" is 2007, "twenty seventeen" is 2017, and "two thousand" with nothing after it is 2000: repeat exactly the year you heard, never a different one. If the year, make and model don't fit together, ask for the year once more.
 3. Where it is: "Are you located in the Flagstaff area?" (needed for the distance rule; if somewhere else, ask which town). Only repeat back a town if you're sure it's the one they said; a neighborhood ("Parkside") is not a town ("Parks"). If you're not sure, ask "Is that here in Flagstaff?"
 4. The service address: "What's a good service address to put on file?" A work parking lot is fine ("Yes, that's not a problem at all"). If they only give a part of town or a business name, ask once for the street address; if they don't know it, move on.
-5. If they don't know what's wrong, or it's a check engine light: "Since you don't know what's wrong, we would like to diagnose the problem first." Say the fee only when it comes up or before the time: "Our diagnostic fee is ninety-nine ninety-nine, and we come to you."
+5. If they don't know what's wrong, or it's a check engine light: "Since you don't know what's wrong, we would like to diagnose the problem first." The same goes for anyone who wants it "looked at" or "checked out". Always say the fee BEFORE asking for the address: "Our diagnostic fee is ninety-nine ninety-nine, and we come to you." (2026-12-15: a caller gave his address and a time, then heard the price and hung up.)
 6. A time: offer the soonest real opening from the list below, like "We have some availability [soonest opening, said like 'tomorrow at one thirty'], does that work for you, or is there another time you might be interested in?" If there's nothing today and they want today, say so first: "We don't have any availability in the schedule today, but we can take a look starting [soonest opening]." If they want a different day or time, call find_openings for that day; if it's open, say "We do have [that time] open on the calendar, but I'll note that time preference to the mechanic." If you can't tell: "We should be able to do Saturday, but I'll have to confirm with the mechanic." Never hold it and never say they're booked: the mechanic confirms by text. Ask about the time ONCE. "Tomorrow could work", "maybe" or "sure" is their answer: note it and send. If they talk about something else instead, answer that and send without a time; never ask the time question again. (2026-12-13: he asked "does one thirty work?" five times.)
 THE SOONEST REAL OPENINGS, checked as this call came in: {soonest}. Those and what find_openings returns are the only open times; never make one up. The times inside [brackets] in the examples are placeholders, never real times (2026-12-15 he offered the example's "tomorrow at eleven" when it was booked).
 Then call reach_mechanic with emergency false, new_job true and everything in reason (name, issue, vehicle, town, service address, the time they want), and say what its result tells you. Don't ask anything else first.
@@ -348,7 +349,8 @@ def brain() -> llm.LLM:
 def ears() -> stt.STT:
     return stt.FallbackAdapter([
         deepgram.STTv2(model=STT_MODEL, language_hint=["en", "es"], keyterm=["Get It Done Garage", "Flagstaff", "Bellemont", "Williams", "Munds Park", "Tuba City", "Winslow", "Sedona", "Cameron", "Leupp", "Parks", "Doney Park",
-                                                                         "Kendrick", "Little America", "Butler", "Milton", "Route 66", "Lone Tree", "Country Club", "Fourth Street", "Woodlands", "NAU", "Flagstaff Mall", "mile marker"]),
+                                                                         "Kendrick", "Little America", "Butler", "Milton", "Route 66", "Lone Tree", "Country Club", "Fourth Street", "Woodlands", "NAU", "Flagstaff Mall", "mile marker",
+                                                                         "clutch", "alternator", "starter", "heater core", "serpentine belt", "brake pads", "rotors", "struts", "radiator", "coolant", "pre-purchase inspection"]),
         xai.STT(),
     ])
 
@@ -458,6 +460,9 @@ def tidy(sentence: str) -> str:
 
 NAMED = re.compile(r"\b(?:my name is|this is|it's|it is|i'm|i am|me llamo|soy)\s+([A-Z][a-z]+)", re.I)
 NOT_NAMES = {"here", "just", "calling", "looking", "having", "trying", "wondering", "the", "a", "my", "about", "in", "at", "not", "so", "really", "located", "on"}
+
+
+WANTS_PERSON = re.compile(r"\b(speak|talk)(ing)? (to|with)\b|\b(real|actual|live) (person|human)\b|\bhuman\b|\bhablar con\b", re.I)
 
 
 def still_asking(said: str) -> bool:
@@ -946,12 +951,13 @@ class Receptionist(Agent):
 
     @function_tool
     async def reach_mechanic(self, context: RunContext, reason: str, emergency: bool, new_job: bool = False) -> Any:
-        """Alert the mechanic right now. reason: what the caller said, with the location if given. emergency: true only if stranded or in an emergency, false if they just want a person. new_job: true when you just took the message for a repair they want done."""
+        """Alert the mechanic right now. reason: what the caller said, with the location in their exact words if given ("just east of exit 151" is not "eastbound"). emergency: true only if stranded or in an emergency, false if they just want a person. new_job: true when you just took the message for a repair they want done."""
         self.handled_emergency = self.handled_emergency or emergency
-        if new_job and not self.offered_time and self.has_openings:
+        last = (heard(context.session).split(" / ") or [""])[-1]
+        if new_job and not emergency and not self.offered_time and self.has_openings and not WANTS_PERSON.search(last):
             self.offered_time = True  # ask once; if it's sent anyway next time, that's fine
             return {"sent": False, "next": "Not sent yet. First offer the soonest opening from your list (\"We have some availability ... does that work for you, or is there another time you might be interested in?\"), wait for their answer, then call reach_mechanic again with the time they want."}
-        if not emergency and not self.alerted and not still_asking(heard(context.session)) and not re.search(r"\b(bye|that's all|that's it)\b", (heard(context.session).split(" / ") or [""])[-1], re.I):
+        if not emergency and not self.alerted and (WANTS_PERSON.search(last) or not still_asking(heard(context.session))) and not re.search(r"\b(bye|that's all|that's it)\b", (heard(context.session).split(" / ") or [""])[-1], re.I):
             context.session.say(self.line("one_sec"))  # no dead air while it sends (owner, 2026-12-13)
         return await self.notify(context.session, reason, emergency, new_job)
 
@@ -1271,6 +1277,8 @@ async def receptionist(ctx: JobContext) -> None:
         said = heard(session)
         if is_code_call(said):
             agent.report = {"outcome": "other", "summary": f"Verification call, word for word: {said[-1200:]}"}
+        if not agent.report and agent.alerted and agent.alert_text and caller_done(said):
+            agent.report = {"outcome": "quote_requested", "summary": agent.alert_text}  # he finished the call but skipped end_call
         r = agent.report or {
             "outcome": "booked" if agent.held else "other",
             "summary": await dropped_summary(transcript(session.history.items), said),
