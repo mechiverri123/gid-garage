@@ -143,6 +143,7 @@ const SERVICES = [
   { id: 'battery',    icon: '🔋', name: 'Battery / No-Start', desc: "Battery test & replacement, car won't start",          duration: '1 hr',     startingAt: null },
   { id: 'suspension', icon: '🚗', name: 'Suspension',    desc: 'Shocks, struts, control arms & more',                      duration: '2–3 hrs',  startingAt: null },
   { id: 'audio',      icon: '🔊', name: 'Car Audio',     desc: 'Head units, speakers, amps & full system installs',        duration: 'Varies',   startingAt: null, depositNote: true },
+  { id: 'ppi',        icon: '🔍', name: 'Pre-Purchase Inspection', desc: 'Used car checked before you buy, with a written report', duration: '1.5 hrs', startingAt: null, price: '$175.00 flat' },
   { id: 'full',       icon: '✅', name: 'Full Service',  desc: 'Multi-point inspection',                                   duration: '1.5 hrs',  startingAt: null },
   { id: 'other',      icon: '💬', name: 'Something Else', desc: "Don't see your problem listed? Tell us what's going on.", duration: '',         startingAt: null, isOther: true },
 ];
@@ -988,7 +989,7 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                       <div className="text-xl mb-2">{sv.icon}</div>
                       <div className="text-white text-sm font-bold mb-0.5">{sv.name}</div>
                       <div className="text-gray-400 text-xs leading-snug">{sv.desc}</div>
-                      <div className="text-red-500 text-xs font-bold mt-1">{sv.startingAt ? `Starting at ${sv.startingAt}` : sv.duration}</div>
+                      <div className="text-red-500 text-xs font-bold mt-1">{sv.price ?? (sv.startingAt ? `Starting at ${sv.startingAt}` : sv.duration)}</div>
                     </button>
                   ))}
                 </div>

@@ -9,6 +9,7 @@ import { buildPages, withHead } from '../scripts/prerender.mjs';
 import { detectSiteStructure } from '../shared/seo/agent-detectors.js';
 
 const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const booking = readFileSync(new URL('../src/BookingWidget.tsx', import.meta.url), 'utf8');
 const redirects = readFileSync(new URL('../public/_redirects', import.meta.url), 'utf8');
 const sitemap = readFileSync(new URL('../public/sitemap.xml', import.meta.url), 'utf8');
 
@@ -22,13 +23,13 @@ test('one page per offered service, and the SEO audit counts each as coverage', 
   assert.equal(pageForPath('/brake-repair-flagstaff/').serviceId, 'brakes');
 });
 
-test('titles and descriptions fit search results; prices are the homepage prices', () => {
+test('titles and descriptions fit search results; prices are the homepage or booking-form prices', () => {
   for (const p of [...SERVICE_PAGES, HOME_PAGE]) {
     assert.ok(p.title.length <= 75, `${p.path} title ${p.title.length}`);
     assert.ok(p.description.length <= 170, `${p.path} description ${p.description.length}`);
   }
   for (const p of SERVICE_PAGES) for (const x of p.pricing) {
-    for (const price of x.detail.match(/\$[\d,]+\.\d\d/g) || []) assert.ok(app.includes(price), `${p.path}: ${price} is not a homepage price`);
+    for (const price of x.detail.match(/\$[\d,]+\.\d\d/g) || []) assert.ok(app.includes(price) || booking.includes(price), `${p.path}: ${price} is not a homepage or booking-form price`);
   }
 });
 

@@ -126,13 +126,13 @@ export const SERVICE_PAGES = [
     ],
   },
   {
-    // Private-party used-car sales. The owner sets the flat price before this ships.
+    // Private-party used-car sales. $175 flat (owner, 2026-12-18).
     path: '/pre-purchase-inspection-flagstaff', serviceId: 'ppi', label: 'Used Car Inspection',
     title: 'Used Car Pre-Purchase Inspection in Flagstaff, AZ | GID Garage',
     description: "Buying from a private seller? We inspect the car where it's parked in Flagstaff: a computer scan, a hands-on inspection and a written report before you pay.",
     h1: 'Used Car Pre-Purchase Inspection in Flagstaff',
     intro: "Buying a used car from a private seller? We meet you and the car where it's parked, scan it, inspect it top to bottom, and give you a written report with photos before you hand over any money.",
-    pricing: [{ label: 'Pre-purchase inspection (private-party sales)', detail: 'Flat price, quoted when you book' }],
+    pricing: [{ label: 'Pre-purchase inspection (private-party sales)', detail: '$175.00 flat · written report with photos' }],
     included: ['Computer scan for current and stored codes', 'Brakes, suspension, tires, fluids, leaks and belts', 'Photos of anything we find', 'A written report you can take to the seller'],
     photos: [{ src: '/photos/diag-scan-waveform.webp', alt: 'Scan tool testing a vehicle on site' }],
     faq: [
