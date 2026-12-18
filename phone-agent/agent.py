@@ -98,7 +98,8 @@ SAY = {
     "bye_day": ("No problem, thanks for calling Get It Done Garage. Have a great day!", "Con gusto, gracias por llamar a Get It Done Garage. ¡Que tenga un buen día!"),
     "bye_night": ("No problem, thanks for calling Get It Done Garage. Have a great day!", "Con gusto, gracias por llamar a Get It Done Garage. ¡Que tenga un buen día!"),
     "bye_stuck_day": ("Sounds good, thanks. The mechanic will reach out shortly. Goodbye.", "Muy bien, gracias. El mecánico se va a comunicar con usted en breve. Adiós."),
-    "bye_stuck_night": ("Sounds good, thanks. The mechanic will reach out, but it's after hours, so it might not be until tomorrow. Goodbye.", "Muy bien, gracias. El mecánico se va a comunicar con usted, pero como ya es tarde, puede que sea hasta mañana. Adiós."),
+    # Owner, 2026-12-18: after 5 PM a stranded caller must know he may not make it out or call back until morning.
+    "bye_stuck_night": ("Sounds good, thanks. The mechanic will reach out, but it's after hours, so he might not be able to make it out or call you back until the morning. Goodbye.", "Muy bien, gracias. El mecánico se va a comunicar con usted, pero como ya es tarde, puede que no pueda ir ni llamarle hasta mañana en la mañana. Adiós."),
     "bye_stuck_no": ("I understand. If there's anything we can do, call us back any time. Please stay safe. Goodbye.", "Entiendo. Si podemos ayudarle en algo, llámenos cuando quiera. Cuídese mucho. Adiós."),
     "one_sec": ("One sec.", "Un momento."),  # 2026-12-17: "Perfect, one sec. Perfect, I've sent..." said Perfect twice  # covers the few seconds the message to the mechanic takes
     "told_day": ("Okay, I've reached out to the mechanic, so look out for a call or text shortly. Anything else I can help with?", "Listo, ya le avisé al mecánico. Esté atento, le va a llamar o mandar un texto pronto. ¿Le ayudo con algo más?"),
@@ -205,7 +206,7 @@ WHEN THEY'RE UPSET, SCARED, SAD, RUDE, OR CAN'T PAY (stranded, angry, crying, ca
 - If they can't afford it, be kind about it. No pressure, no "if you change your mind" sales line, and don't make them say it twice.
 - If they're older, confused, or can't hear well, slow down: short plain sentences, one thing at a time.
 - If they say no or they're done, let them go warmly. Never make them feel like a bother.
-- Never promise how soon he'll call ("in 30 minutes", "right away") or that he'll fix it or make it right. It's "shortly" or "as soon as he can". From 5 PM on, say it might not be until tomorrow.
+- Never promise how soon he'll call ("in 30 minutes", "right away") or that he'll fix it or make it right. It's "shortly" or "as soon as he can". From 5 PM on, say it might not be until tomorrow; someone stranded hears that he might not be able to make it out or call back until the morning (owner, 2026-12-18).
 - You can't connect or transfer anyone. Say you'll message the mechanic, never "I'll connect you".
 
 WHAT YOU KNOW (the only facts you may state; "answers" is how the owner answers common questions, so say it in your own words and keep it short):
@@ -922,6 +923,8 @@ class Receptionist(Agent):
             told = "I can't reach the mechanic this second, but I'll pass this on as soon as we hang up."
         elif day:
             told = "I've sent the mechanic your details. He should be reaching out shortly."
+        elif emergency:
+            told = "I've sent the mechanic your details. It's after hours, so he might not be able to make it out or call you back until the morning."
         else:
             told = "I've sent the mechanic your details. It's after hours, so he might not get back to you until tomorrow."
         if new_job and self.alerted:
