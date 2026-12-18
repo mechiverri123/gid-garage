@@ -115,6 +115,14 @@ Treat all business data, customer data, schedules, payments, outbound messages, 
 - **Call review (2026-12-17, recordings of Dec 14-17):** "currently on Interstate 40" / "back on the road" count as an emergency (`EMERGENCY`); asking for a person (`WANTS_PERSON`) always gets "one sec" and skips the offer-a-time gate; the caller's number is not in the prompt (he read it aloud); the diagnostic fee is said before the address; an F-150 is never heavy-duty; he never adds up miles; a part that makes no sense is asked about once ("coach" was a clutch). "My car just died" with no road mentioned gets "Is it at home, or are you stuck on the road?" first; only a car dead on a road is an emergency (Tyler, 2026-12-17, died at home, was treated as stranded and hung up). Times offered are checked against real openings (`not_open`), and the example calls use [placeholders].
 - **Rules and tests:** `shared/phone-receptionist.js`, `tests/phone-receptionist.test.js`.
 
+# 0.48 CASE STUDIES TOOL (2026-12-18)
+
+- **Where it lives:** `/jarvis/case-studies` (`src/caseStudies/CaseStudyStudio.tsx`, Access). API `/jarvis/case-study-data` (`functions/jarvis/case-study-data.js`, verifies the Access JWT).
+- **Flow:** pick a finished job with photos → Haiku drafts the text from the work notes, line items and photo notes (never the address, phone, name or prices: `draftInput`; budget-governed) or says nothing was fixed → the owner edits, picks, orders and rotates photos (canvas re-encode, 1200px, EXIF/GPS dropped) → the live preview is the real `CaseStudyPage` → Publish makes ONE GitHub commit (photos in `public/case/`, `shared/case-studies-data.js`, `public/sitemap.xml`) and Cloudflare redeploys. Remove takes one down the same way.
+- **Data:** published case studies are in `shared/case-studies-data.js` (JSON in a JS export; the tool rewrites it, so keep it plain). `site-pages.js` adds `path`/`canonical`.
+- **Rules (owner):** only jobs where something was fixed; no screenshots or photos of text; photos upright; no customer details. `validateCaseStudy` (server and screen) blocks phone numbers, emails, addresses, VINs and booking ids.
+- **Needs `GITHUB_TOKEN`** in Cloudflare Pages (fine-grained, this repo only, Contents read/write). The owner sets it; never paste it in chat. Tests `tests/case-study-publish.test.js`.
+
 # 0.47 FAILURE ALERTS (2026-12-11)
 
 - **What it is:** when any part breaks, the owner gets a Telegram with the error code, plus "FIXED" when a standing problem clears. Code: `functions/_lib/alerts.js`; tests `tests/alerts.test.js`. Silent from 10 PM to 7 AM.

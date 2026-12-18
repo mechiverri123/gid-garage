@@ -25,6 +25,7 @@ const PPIPage = lazy(() => import('./JobOps').then(m => ({ default: m.PPIPage })
 const InspectionPage = lazy(() => import('./JobOps').then(m => ({ default: m.InspectionPage })));
 const TechApp = lazy(() => import('./tech/TechApp'));
 const LiveCall = lazy(() => import('./phone/LiveCall'));
+const CaseStudyStudio = lazy(() => import('./caseStudies/CaseStudyStudio'));
 // /admin/pay (helper pay): same PIN gate as /admin; Access guards /admin/*.
 const HelperPayPage = lazy(() => Promise.all([import('./pay/HelperPay'), import('./AdminSchedule')])
   .then(([p, b]) => ({ default: () => <p.default Gate={b.AdminPasswordGate} /> })));
@@ -1773,6 +1774,8 @@ export default function App() {
   const isTech = window.location.pathname.replace(/\/+$/, '') === '/jarvis/tech';
   // Josh's live call transcript — also under /jarvis.
   const isLiveCall = window.location.pathname.replace(/\/+$/, '') === '/jarvis/phone';
+  // Case Studies tool: draft, preview and publish real jobs (owner, 2026-12-18).
+  const isCaseStudio = window.location.pathname.replace(/\/+$/, '') === '/jarvis/case-studies';
   const isPromptGenerator = window.location.pathname === '/prompt';
   const isHelperPay = window.location.pathname.replace(/\/+$/, '') === '/admin/pay';
   const isEstimate = window.location.pathname === '/estimate';
@@ -1791,14 +1794,14 @@ export default function App() {
 
   // Lenis is a marketing-site polish feature — never touch admin, ops
   // (estimate/invoice/PPI), games, or the cancel flow.
-  const isAdminOrOps = isAdmin || isHelperPay || isJarvis || isTech || isLiveCall || isEstimate || isInvoice || isInspection || isPPI || isGames || isGameRedeem || (!!cancelId && !!cancelToken);
+  const isAdminOrOps = isAdmin || isHelperPay || isJarvis || isTech || isLiveCall || isCaseStudio || isEstimate || isInvoice || isInspection || isPPI || isGames || isGameRedeem || (!!cancelId && !!cancelToken);
   useSmoothScroll(!isAdminOrOps);
 
   // Utility/account pages (quotes, invoices, games, cancellations, admin) aren't
   // content pages — indexing them creates thin/duplicate results that dilute
   // the pages we actually want ranking. Keep home, service-area, and privacy indexable.
   useEffect(() => {
-    const shouldNoindex = isEstimate || isInvoice || isInspection || isTech || isLiveCall || isHelperPay || isPPI || isGames || isGameRedeem || isReview || isAdmin || isJarvis || isPromptGenerator || (!!cancelId && !!cancelToken);
+    const shouldNoindex = isEstimate || isInvoice || isInspection || isTech || isLiveCall || isCaseStudio || isHelperPay || isPPI || isGames || isGameRedeem || isReview || isAdmin || isJarvis || isPromptGenerator || (!!cancelId && !!cancelToken);
     let meta = document.querySelector('meta[name="robots"]');
     if (!meta) {
       meta = document.createElement('meta');
@@ -1806,7 +1809,7 @@ export default function App() {
       document.head.appendChild(meta);
     }
     meta.setAttribute('content', shouldNoindex ? 'noindex, nofollow' : 'index, follow');
-  }, [isEstimate, isInvoice, isInspection, isTech, isLiveCall, isHelperPay, isPPI, isGames, isGameRedeem, isReview, isAdmin, isJarvis, isPromptGenerator, cancelId, cancelToken]);
+  }, [isEstimate, isInvoice, isInspection, isTech, isLiveCall, isCaseStudio, isHelperPay, isPPI, isGames, isGameRedeem, isReview, isAdmin, isJarvis, isPromptGenerator, cancelId, cancelToken]);
 
   function handleBookService(id: string) {
     setBookingServiceId(id);
@@ -1825,6 +1828,7 @@ export default function App() {
   if (isEstimate) return <Suspense fallback={null}><EstimatePage /></Suspense>;
   if (isTech) return <Suspense fallback={null}><TechApp /></Suspense>;
   if (isLiveCall) return <Suspense fallback={null}><LiveCall /></Suspense>;
+  if (isCaseStudio) return <Suspense fallback={null}><CaseStudyStudio /></Suspense>;
   if (isInvoice) return <Suspense fallback={null}><InvoicePage /></Suspense>;
   if (isInspection) return <Suspense fallback={null}><InspectionPage /></Suspense>;
   if (isPPI) return <Suspense fallback={null}><PPIPage /></Suspense>;
