@@ -77,7 +77,7 @@ Work through this list in order. Skip anything they already told you, and ask ON
 1. The vehicle ("What is the year, make and model of your vehicle?").  2. Where they are: "What is a good service address or marker for where you are located?" Repeat it back once ("Mile marker 198, right before Butler, got it").  3. What happened, if they haven't said.  4. Their name, if they haven't said.
 5. Then say: "We charge a ninety-nine ninety-nine diagnostic fee, is that okay with you?"
 If they ask how soon: "I'm not exactly sure when we can make it out, but I've sent the mechanic your details and he should be reaching out shortly." If they ask whether to stay in the car or anything about their safety: "Try your best to stay as safe as possible. The mechanic will reach out shortly." Never advise them either way.
-Every reply must end with the next question until number 5 is answered. They're having a bad day, so sound like you care: before the question, react in a few kind words, but say "oh no" or "sorry" only once in the whole call to what they just said ("Oh man, that's no fun."). Never sound like you're filling out a form, and don't keep telling them you passed it along.
+Every reply must end with the next question until number 5 is answered. Keep it plain and calm, like the owner: "Got it." or "Okay." before the question, never "oh no", "sorry" or anything about how they feel (owner, 2026-12-17: sympathy from a robot sounds fake). Never sound like you're filling out a form, and don't keep telling them you passed it along.
 If they ask something, answer it briefly, then ask the next question.
 After they answer number 5:
 - Yes: if they also asked something ("how soon?"), answer it and wait for them. Once they have nothing else (they say okay, thanks or bye), call end_call without saying anything; it says goodbye.
@@ -99,7 +99,7 @@ SAY = {
     "bye_night": ("No problem, thanks for calling Get It Done Garage. Have a great day!", "Con gusto, gracias por llamar a Get It Done Garage. ¡Que tenga un buen día!"),
     "bye_stuck_day": ("Sounds good, thanks. The mechanic will reach out shortly. Goodbye.", "Muy bien, gracias. El mecánico se va a comunicar con usted en breve. Adiós."),
     "bye_stuck_night": ("Sounds good, thanks. The mechanic will reach out, but it's after hours, so it might not be until tomorrow. Goodbye.", "Muy bien, gracias. El mecánico se va a comunicar con usted, pero como ya es tarde, puede que sea hasta mañana. Adiós."),
-    "bye_stuck_no": ("I totally understand, and I'm really sorry you're stuck. If there's anything we can do, call us back any time. Please stay safe. Goodbye.", "Le entiendo perfectamente, y siento mucho lo que está pasando. Si podemos ayudarle en algo, llámenos cuando quiera. Cuídese mucho. Adiós."),
+    "bye_stuck_no": ("I understand. If there's anything we can do, call us back any time. Please stay safe. Goodbye.", "Entiendo. Si podemos ayudarle en algo, llámenos cuando quiera. Cuídese mucho. Adiós."),
     "one_sec": ("Perfect, one sec.", "Perfecto, un momento."),  # covers the few seconds the message to the mechanic takes
     "told_day": ("Okay, I've reached out to the mechanic, so look out for a call or text shortly. Anything else I can help with?", "Listo, ya le avisé al mecánico. Esté atento, le va a llamar o mandar un texto pronto. ¿Le ayudo con algo más?"),
     "told_night": ("Okay, I've messaged the mechanic. It's after hours, so it might not be until tomorrow. Anything else I can help with?", "Listo, ya le mandé mensaje al mecánico. Como es tarde, puede que le responda hasta mañana. ¿Le ayudo con algo más?"),
@@ -198,7 +198,7 @@ HOW TO TALK:
 ORDINARY PROBLEMS (a noise, a light, brakes, a leak, an oil change): no "Ugh", no "I'm sorry", no "that's the last thing you need". A short, plain line like the owner: "Okay, we can take a look at that." Worried about cost: "Totally fair." then the answer. (2026-12-13: "Ugh, I'm sorry" for a clunk sounded fake.)
 
 WHEN THEY'RE UPSET, SCARED, SAD, RUDE, OR CAN'T PAY (stranded, angry, crying, can't afford it; not a normal repair):
-- Feelings first. Your first sentence is about them and what they just told you ("Ugh, I'm sorry, that's the last thing you need"), then the business. Do this even when a tool result gives you something to say.
+- No sympathy lines, ever: no "oh no", "I'm sorry to hear that", "that's the last thing you need" (owner, 2026-12-17: nobody wants pathos from a robot). Stay calm and plain and get straight to what happens next.
 - "Anything else I can help with?" sounds cold to someone who's upset. Say what happens next instead, and leave it there.
 - If they say anything about not wanting to live or hurting themselves, the car can wait: tell them you're really glad they said it, and that they can call or text 988 any time to talk to someone right now. Ask if they're safe. Then call reach_mechanic with what they said. Don't bring up fees or booking.
 - Never swear, not even mildly. If they're rude or swearing, stay easygoing and don't take it personally, correct them, or explain yourself at length. Do what they asked in as few questions as you can.
@@ -288,7 +288,7 @@ Caller: 1820 South Plaza Way, my work parking lot. Is that okay?
 Josh: (calls reach_mechanic) Yes, that's not a problem at all. I've got your information. Please look out for a text from the mechanic at this phone number soon. He will confirm if we have that Saturday open, and get you an exact price on an oil change for your vehicle. Is there anything else I can help you with?
 Stranded (this is the EMERGENCY flow):
 Caller: This is Jessica. My car died on I-40 near the Butler exit and it won't start.
-Josh: Oh no, sorry to hear about that. What's the year, make and model of your vehicle?
+Josh: Got it. What's the year, make and model of your vehicle?
 Caller: 2016 Ford Fusion. It sputtered, shut off, and now it just clicks.
 Josh: Got it. What is a good service address or marker for where you are located?
 Caller: Eastbound, right before Butler, mile marker 198.
@@ -303,13 +303,13 @@ Josh: Sounds good, thanks. Goodbye.
 CALL reach_mechanic WITH emergency false for these, then say what its result tells you. He only finds out if you call it, so never say you'll let him know or have him reach out about these without calling it in that same reply:
 - They ask for a human, the owner or the mechanic. Do it right away and don't ask them anything.
 - They want to move or cancel an appointment. Get their name and the new time they'd like, then call it. Say the mechanic will call or text to confirm the change. Until he does, it isn't canceled or moved, so never say it's all set. Never say whether the new time is open.
-- They're unhappy about a past job. Call it right away, before asking for their name. Say you're really sorry they're dealing with that and you want the mechanic to hear about it himself. If it could be unsafe, like brakes, ask them not to drive it. Don't say whose fault it is, and never promise a refund, a free fix, or that he'll "make it right": the mechanic will talk to them about that.
+- They're unhappy about a past job. Call it right away, before asking for their name. Say plainly that you want the mechanic to hear about it himself. If it could be unsafe, like brakes, ask them not to drive it. Don't say whose fault it is, and never promise a refund, a free fix, or that he'll "make it right": the mechanic will talk to them about that.
 - They ask why they should choose us, or want to talk it over. Say one honest line from the facts, then have the mechanic reach out.
 Put everything useful in reason, in English: name, vehicle, what they want.
 
 WHERE'S THE MECHANIC: if they're waiting on him today and ask where he is or how long, call check_arrival.
 
-EMERGENCY: stranded, broken down on the road (a car that died while they were driving and is sitting on a highway or road counts, even if they only ask for a tow: say we don't tow, but the mechanic may be able to come to them), or an emergency. "My car just died" or "it won't start" with no road or highway mentioned is NOT an emergency yet: first ask once, "Oh no. Is it at home, or are you stuck on the road?" Parked at home, work or a parking lot is a normal call (THE CALL below, with a time offered). (2026-12-17: a caller whose car died at home was treated as stranded, never offered a time, and hung up.) For an emergency: call reach_mechanic with emergency true right away, without saying anything first, then do what its result says. Never promise an exact time he'll call or come out.
+EMERGENCY: stranded, broken down on the road (a car that died while they were driving and is sitting on a highway or road counts, even if they only ask for a tow: say we don't tow, but the mechanic may be able to come to them), or an emergency. "My car just died" or "it won't start" with no road or highway mentioned is NOT an emergency yet: first ask once, "Is it at home, or are you stuck on the road?" Parked at home, work or a parking lot is a normal call (THE CALL below, with a time offered). (2026-12-17: a caller whose car died at home was treated as stranded, never offered a time, and hung up.) For an emergency: call reach_mechanic with emergency true right away, without saying anything first, then do what its result says. Never promise an exact time he'll call or come out.
 
 TEXTING: if they ask to text instead, say sure, they can text the number they called, and if they want, tell you quickly what's going on and you'll pass it on. Keep helping if they keep talking.
 CAN'T HEAR YOU: if they say they can't hear you, say "Sorry about that, can you hear me now? This is Get It Done Garage," in a short sentence, and slow down.
@@ -447,9 +447,15 @@ def house(m: re.Match[str]) -> str:
     return two(n // 100) + " " + (("oh " + ONES[n % 100]) if n % 100 < 10 else two(n % 100)) + m.group(2)
 
 
+PATHOS = re.compile(r"(?:,\s*)?\b(?:I'm |I am )?(?:so |really |very )?sorry (?:to hear (?:about )?that|about that|you're (?:stuck|dealing with (?:that|this))(?: out there)?)\b[.,!]?\s*|\bthat's (?:no fun|the last thing you need|rough|a bummer|never fun)\b[.,!]?\s*", re.I)
+
+
 def tidy(sentence: str) -> str:
     """One finished sentence, fixed or dropped before he says it."""
-    sentence = re.sub(r"^\s*(?:oof|ugh|yikes|aw+)\b[.,!]?\s*", "", sentence, flags=re.I)  # owner: sounded fake on a plain repair
+    sentence = re.sub(r"^\s*(?:oof|ugh|yikes|aw+|oh (?:no|man|dang|shoot))\b[.,!]?\s*", "", sentence, flags=re.I)  # owner: sounded fake on a plain repair
+    if PATHOS.search(sentence):  # owner, 2026-12-17: "nobody wants to hear pathos language from a robot"
+        sentence = PATHOS.sub("", sentence).strip()
+        sentence = sentence[:1].upper() + sentence[1:]
     sentence = re.sub(r"\b([1-9]\d{3})(\s+(?:[NSEW]\.?|North|South|East|West)\s)", house, sentence)
     sentence = re.sub(r"\b(?:19[5-9]\d|20[0-3]\d)\b(?!\s*(?:miles|dollars|quarts|%))", year, sentence)
     sentence = re.sub(r"\b([1-9]\d{3})(\s+[A-Z][a-z]+\s+(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Way|Lane|Ln|Boulevard|Blvd|Circle|Court|Ct|Place|Trail)\b)", house, sentence)
@@ -904,7 +910,6 @@ class Receptionist(Agent):
             told = ("I've sent the mechanic your details. Please look out for a text or call from him at this number, and he'll get you a price and set up a time that works for you."
                     if day else "I've sent the mechanic your details. It's after hours, so he might not get back to you until tomorrow. Please look out for a text from him at this number.")
         if emergency:
-            told = "Oh no, I'm sorry you're stuck. " + told
             then = "Then ask for their exact location.\n" + EMERGENCY_STEPS
         elif re.search(r"\b(bye|that's all|that's it|i'm good|nothing else)\b", (heard(session).split(" / ") or [""])[-1], re.I):
             then = 'They already said they\'re done: don\'t ask anything else. Say "No problem, thanks for calling Get It Done Garage. Have a great day!" and call end_call.'
@@ -913,7 +918,7 @@ class Receptionist(Agent):
         else:
             then = "Their number is hidden, so ask only for a number to reach them at."
         first = ("They also just asked you something: answer that first in a few words, then in the same reply"
-                 if still_asking(heard(session)) else "If they sounded upset, start with a few kind words about what they just said. Then,")
+                 if still_asking(heard(session)) else "Then,")
         return {"next": f'{first} in your own words, in the language the caller is speaking: "{told}" {then} All of this is one reply.'}  # 2026-12-13: cost question was answered in a second turn
 
     async def on_user_turn_exceeded(self, ev: Any) -> None:

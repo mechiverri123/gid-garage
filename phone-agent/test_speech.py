@@ -4,7 +4,7 @@ from datetime import date
 
 from types import SimpleNamespace as Item
 
-from agent import day_mismatch, sentences, speakable, transcript
+from agent import day_mismatch, sentences, speakable, tidy, transcript
 
 
 async def said(*chunks):
@@ -49,6 +49,11 @@ async def main():
     assert unnamed("Thanks, Michael.", names) == "Thanks."
     assert caller_names("this is just a question") == set()
     assert (await spoken("Oof. Yeah, that clunk is worth a look.")).strip() == "Yeah, that clunk is worth a look."
+    assert (await spoken("Oh no, sorry to hear about that. What's the year, make and model of your vehicle?")).strip() == "What's the year, make and model of your vehicle?"
+    assert tidy("Oh no, I'm sorry you're stuck out there.") == ""
+    assert tidy("Sorry, which part was that?") == "Sorry, which part was that?"
+    assert tidy("Sorry, I missed that. Say that one more time?") == "Sorry, I missed that. Say that one more time?"
+    assert tidy("Ugh, that's the last thing you need. Where is it parked?") == "Where is it parked?"
     assert await spoken("2700 South Lone Tree Road, got it.") == "twenty seven hundred South Lone Tree Road, got it."
     assert await spoken("4650 East Route 66, and 1820 Plaza Way.") == "forty six fifty East Route 66, and eighteen twenty Plaza Way."
     assert await spoken("It's 1005 N Beaver.") == "It's ten oh five N Beaver."
