@@ -5112,7 +5112,7 @@ const ADD_JOB_SERVICES = [
 const PPI_LINE_LABEL = 'Pre-Purchase Inspection';
 const SERVICE_ICONS: Record<string, string> = {
   oil: '🛢️', brakes: '🔧', diag: '💻', suspension: '🚗',
-  audio: '🔊', full: '✅', other: '💬', ppi: '🔍',
+  audio: '🔊', full: '✅', other: '💬', ppi: '🔍', battery: '🔋',
 };
 
 // ── EXTERNAL LEAD → INSTANT ESTIMATE LINK ───────────────────────────────────

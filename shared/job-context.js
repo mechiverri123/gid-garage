@@ -22,7 +22,7 @@ import { jobFromRow, parsePayments } from './business-metrics.js';
 import { isCancelled, jobBalance, phoenixToday, isAwaitingPayment, jobMoney } from './business-rules.js';
 
 export const SERVICE_LABELS = {
-  oil: 'Oil Change', brakes: 'Brakes', diag: 'Diagnostics', suspension: 'Suspension',
+  oil: 'Oil Change', brakes: 'Brakes', diag: 'Diagnostics', battery: 'Battery / No-Start', suspension: 'Suspension',
   audio: 'Car Audio', full: 'Full Service', other: 'Other / Custom',
 };
 // Only these say something specific about the work. Anything else ("other",

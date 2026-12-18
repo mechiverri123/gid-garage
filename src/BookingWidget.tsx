@@ -137,6 +137,7 @@ const SERVICES = [
   { id: 'oil',        icon: '🛢️', name: 'Oil Change',   desc: 'Full synthetic only — your engine deserves it',            duration: '30 min',   startingAt: '$79.99*' },
   { id: 'brakes',     icon: '🔧', name: 'Brakes',        desc: 'Pads, rotors, full brake service',                         duration: '2 hrs',    startingAt: null },
   { id: 'diag',       icon: '💻', name: 'Diagnostics',   desc: 'Check engine & system scan',                               duration: '1 hr',     startingAt: null },
+  { id: 'battery',    icon: '🔋', name: 'Battery / No-Start', desc: "Battery test & replacement, car won't start",          duration: '1 hr',     startingAt: null },
   { id: 'suspension', icon: '🚗', name: 'Suspension',    desc: 'Shocks, struts, control arms & more',                      duration: '2–3 hrs',  startingAt: null },
   { id: 'audio',      icon: '🔊', name: 'Car Audio',     desc: 'Head units, speakers, amps & full system installs',        duration: 'Varies',   startingAt: null, depositNote: true },
   { id: 'full',       icon: '✅', name: 'Full Service',  desc: 'Multi-point inspection',                                   duration: '1.5 hrs',  startingAt: null },
