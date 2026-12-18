@@ -61,6 +61,8 @@ async def main():
     assert tidy("We don't have any availability in the schedule today, but we can take a look starting Friday at one thirty, does that work?") == "The soonest we can take a look is Friday at one thirty, does that work?"
     assert tidy("1200 West Kaibab Lane, anotado.", True) == "1200 West Kaibab Lane, anotado."
     assert unnamed("Wilbur, got it.", {"Wilbur"}) == "Got it."
+    assert caller_names("I'm at 300 West Route 66 / Dan.") == {"Dan"} and caller_names("Tyler Sophie.") == {"Tyler"}
+    assert caller_names("Yes. / Okay. / Friday.") == set()
     assert caller_names("Name's Tyler.") == {"Tyler"} and caller_names("My name's Harold.") == {"Harold"}
     assert await spoken("2700 South Lone Tree Road, got it.") == "twenty seven hundred South Lone Tree Road, got it."
     assert await spoken("4650 East Route 66, and 1820 Plaza Way.") == "forty six fifty East Route 66, and eighteen twenty Plaza Way."

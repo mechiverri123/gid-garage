@@ -100,7 +100,7 @@ SAY = {
     "bye_stuck_day": ("Sounds good, thanks. The mechanic will reach out shortly. Goodbye.", "Muy bien, gracias. El mecánico se va a comunicar con usted en breve. Adiós."),
     "bye_stuck_night": ("Sounds good, thanks. The mechanic will reach out, but it's after hours, so it might not be until tomorrow. Goodbye.", "Muy bien, gracias. El mecánico se va a comunicar con usted, pero como ya es tarde, puede que sea hasta mañana. Adiós."),
     "bye_stuck_no": ("I understand. If there's anything we can do, call us back any time. Please stay safe. Goodbye.", "Entiendo. Si podemos ayudarle en algo, llámenos cuando quiera. Cuídese mucho. Adiós."),
-    "one_sec": ("Perfect, one sec.", "Perfecto, un momento."),  # covers the few seconds the message to the mechanic takes
+    "one_sec": ("One sec.", "Un momento."),  # 2026-12-17: "Perfect, one sec. Perfect, I've sent..." said Perfect twice  # covers the few seconds the message to the mechanic takes
     "told_day": ("Okay, I've reached out to the mechanic, so look out for a call or text shortly. Anything else I can help with?", "Listo, ya le avisé al mecánico. Esté atento, le va a llamar o mandar un texto pronto. ¿Le ayudo con algo más?"),
     "told_night": ("Okay, I've messaged the mechanic. It's after hours, so it might not be until tomorrow. Anything else I can help with?", "Listo, ya le mandé mensaje al mecánico. Como es tarde, puede que le responda hasta mañana. ¿Le ayudo con algo más?"),
     "again": ("Sorry, I missed that. Say that one more time?", "Perdón, no le entendí. ¿Me lo repite?"),
@@ -343,7 +343,7 @@ def brain() -> llm.LLM:
     return llm.FallbackAdapter([
         google.LLM(model=LLM_MODEL, thinking_config={"thinking_level": "minimal"}),
         openai.LLM.with_x_ai(model=LLM_BACKUP, api_key=os.environ["XAI_API_KEY"]),
-    ], attempt_timeout=4, retry_on_chunk_sent=True)
+    ], attempt_timeout=3, retry_on_chunk_sent=True)  # 2026-12-17: a failed Gemini connection cost 5.7 s before Grok answered
 
 
 def ears() -> stt.STT:
@@ -538,7 +538,15 @@ def not_open(text: str, openings: set[tuple[str, int, int]], today: date) -> lis
 
 def caller_names(said: str) -> set[str]:
     """First names the caller gave, so he never says one back (owner, 2026-12-13: a misheard name offends people)."""
-    return {m.group(1).title() for m in NAMED.finditer(said) if m.group(1).lower() not in NOT_NAMES}
+    names = {m.group(1).title() for m in NAMED.finditer(said) if m.group(1).lower() not in NOT_NAMES}
+    for part in said.split(" / "):  # a bare answer to "what's a name?": "Dan." / "Tyler Sophie." (2026-12-17 he said "Thanks, Dan.")
+        if (m := re.fullmatch(r"\s*([A-Z][a-z]+)(?:\s+[A-Z][a-z]+)?[.!]?\s*", part)) and m.group(1).lower() not in NOT_NAMES | BARE_WORDS:
+            names.add(m.group(1))
+    return names
+
+
+BARE_WORDS = {"yes", "yeah", "yep", "no", "nope", "okay", "ok", "sure", "thanks", "perfect", "hello", "hi", "hey", "flagstaff", "tomorrow", "today",
+              "friday", "monday", "tuesday", "wednesday", "thursday", "saturday", "sunday", "great", "cool", "alright", "right", "correct", "bye", "sounds", "good", "fine", "maybe"}
 
 
 def unnamed(sentence: str, names: set[str]) -> str:
