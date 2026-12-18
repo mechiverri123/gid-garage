@@ -5,7 +5,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { onRequestPost } from '../functions/admin-ai-chat.js';
 import { fakeSupabase, fakeFetch, claudeText, claudeTool } from './fake-supabase.js';
-import { seed } from './fixtures.js';
+import { seed, freshLeads } from './fixtures.js';
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -81,6 +81,7 @@ test('5: "each one" answers from the previous lead list', async () => {
     messages: [{ role: 'user', content: 'Why does each one need follow-up?' }],
     context: { resultSet: { type: 'leads', items: [{ id: 'L3', label: 'Dana Ortiz' }, { id: 'L4', label: 'Mo Khan' }] }, customer: { name: 'Lisa' } },
     script: [claudeText('Dana was never contacted; Mo\'s follow-up is due.')],
+    db: fakeSupabase(freshLeads(seed())),
   });
   assert.deepEqual(r.calls, ['get_result_set_details']);
   assert.match(allText(r.claudeRequests[0]), /uncontacted_over_24h[\s\S]*follow_up_due|follow_up_due[\s\S]*uncontacted_over_24h/);

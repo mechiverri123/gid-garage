@@ -154,7 +154,7 @@ test('action queue: ranked items, waiting_on and tomorrow blockers come only fro
     ],
     leads: [
       { id: 'l1', fname: 'Lisa', status: 'quoted', quote_amount: 90, created_at: '2026-09-26T00:00:00Z', last_contacted_at: '2026-09-26T00:00:00Z' },
-      { id: 'l2', fname: 'New', status: 'new', created_at: '2026-09-20T00:00:00Z' },
+      { id: 'l2', fname: 'New', status: 'new', created_at: '2026-09-24T00:00:00Z' },
     ],
     reminders: [{ id: 'r1', status: 'open', title: 'Order parts', due_at: '2026-09-27T18:00:00Z' }],
     notes: [{ id: 'n1', status: 'open', contact_name: 'Richard', summary: "Richard's Ranger estimate sent, waiting on him to confirm Tuesday", preferred_timing: 'Tuesday (tentative)' }],
@@ -229,7 +229,7 @@ test('close lead follow-ups: only leads that need follow-up, optionally only the
   const { followUpsToClose } = await import('../shared/business-rules.js');
   const now = new Date('2026-10-15T16:00:00Z');
   const leads = [
-    { id: 'a', status: 'new', created_at: '2026-10-05T00:00:00Z' },                                  // uncontacted 10 days
+    { id: 'a', status: 'new', created_at: '2026-10-10T00:00:00Z' },                                  // uncontacted 5 days
     { id: 'b', status: 'new', created_at: '2026-10-15T15:00:00Z' },                                  // fresh: not due
     { id: 'c', status: 'contacted', created_at: '2026-10-01T00:00:00Z', last_contacted_at: '2026-10-02T00:00:00Z', follow_up_at: '2026-10-14T00:00:00Z' }, // overdue
     { id: 'd', status: 'lost', created_at: '2026-10-01T00:00:00Z' },                                 // already closed

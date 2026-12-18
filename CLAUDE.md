@@ -639,6 +639,8 @@ Implemented and deployed around:
 - unpaid alerts
 - duplicate suppression
 
+**Callback list (owner, 2026-12-18):** the old "Lead follow-ups (N)" alert is gone (60 had piled up). At 6 PM Arizona (`JARVIS_CALLBACK_HOUR`) one Telegram lists everyone from the last 24 h who still needs a call back: open uncontacted leads plus Josh calls that never became a lead, each with a line of what we know (`shared/callback-list.js`, tests `tests/callback-list.test.js`). Nothing is sent when nobody needs one. A lead silent for 7 days (`SILENT_LEAD_MS`) stops counting as a follow-up everywhere.
+
 Behavior goal:
 - notify only when useful
 - do not repeat the same alert every minute

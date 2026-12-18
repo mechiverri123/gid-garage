@@ -28,6 +28,7 @@ import { leadFollowUpReason, unpaidJobs, isCancelled, reminderRepeatDays, nextRe
 import { createSeoStore } from './_lib/seo/store.js';
 import { createSeoOps } from './_lib/seo/ops.js';
 import { runHealth } from './_lib/alerts.js';
+import { callbackList, callbackText } from '../shared/callback-list.js';
 import { pollMetaLeads, newLeadAlert, readJson, writeJson } from './_lib/jarvis-feeds.js';
 
 const TZ = 'America/Phoenix';
@@ -227,13 +228,6 @@ function leadAttentionRows(rows, now) {
     });
 }
 
-function leadFingerprint(rows) {
-  return rows
-    .map(l => `${l.id}|${l.follow_up_at || ''}|${l.last_contacted_at || ''}|${l.status || ''}`)
-    .sort()
-    .join('||');
-}
-
 function unpaidFingerprint(rows) {
   return rows
     .map(j => `${j.id}|${j.balance}|${j.job_status || ''}`)
@@ -311,18 +305,6 @@ async function loadSnapshot(env, now, withCollected = true) {
     collected7d,
     unpaidTotal,
   };
-}
-
-function formatLeadAlert(rows) {
-  if (rows.length === 1) {
-    const l = rows[0];
-    const reason = l.followUpReason === 'follow_up_due' ? 'follow-up is due' : 'has not been contacted in over 24 hours';
-    const service = l.requested_service ? ` (${l.requested_service})` : '';
-    return `Lead follow-up: ${personName(l)}${service} — ${reason}.`;
-  }
-  const shown = rows.slice(0, 5).map(l => `• ${personName(l)}${l.requested_service ? ` — ${l.requested_service}` : ''}`);
-  const extra = rows.length > 5 ? `\n+${rows.length - 5} more` : '';
-  return `Lead follow-ups (${rows.length}):\n${shown.join('\n')}${extra}`;
 }
 
 function formatUnpaidAlert(rows) {
@@ -496,13 +478,8 @@ async function maybeMorningBrief(env, botToken, chatId, parts, snapshot, actions
   await saveAssistantHistory(env, chatId, text);
   await setState(env, stateKey, { sent_at: new Date().toISOString() });
 
-  // The morning brief already surfaced these two attention sets. Seed their
+  // The morning brief already surfaced the unpaid set. Seed its
   // fingerprints so the same minute does not immediately send duplicate alerts.
-  await setState(env, 'lead_attention_fingerprint', {
-    fingerprint: leadFingerprint(snapshot.leadAttention),
-    count: snapshot.leadAttention.length,
-    synced_by: 'morning_brief',
-  });
   await setState(env, 'unpaid_attention_fingerprint', {
     fingerprint: unpaidFingerprint(snapshot.unpaid),
     count: snapshot.unpaid.length,
@@ -512,31 +489,24 @@ async function maybeMorningBrief(env, botToken, chatId, parts, snapshot, actions
   actions.push('morning_brief');
 }
 
-async function maybeLeadAlert(env, botToken, chatId, parts, snapshot, actions) {
-  const hour = Number(parts.hour);
-  if (hour < 8 || hour > 20) return;
-
-  const attention = snapshot.leadAttention;
-  const fingerprint = leadFingerprint(attention);
-  const stateKey = 'lead_attention_fingerprint';
-  const prior = await getState(env, stateKey);
-  const priorFingerprint = String(prior?.value?.fingerprint || '');
-
-  if (!attention.length) {
-    if (priorFingerprint) await setState(env, stateKey, { fingerprint: '', count: 0 });
-    return;
+// Evening callback list (owner, 2026-12-18): who from the last 24 hours still needs a call or
+// text back, with what we know. Once a day; nothing is sent when nobody needs one.
+async function maybeCallbackList(env, botToken, chatId, parts, snapshot, actions, now) {
+  if (Number(parts.hour) !== configuredHour(env.JARVIS_CALLBACK_HOUR, 18) || Number(parts.minute) > 29) return;
+  const stateKey = `callback_list:${snapshot.today}`;
+  if (await getState(env, stateKey)) return;
+  const since = new Date(now.getTime() - 24 * 3600000).toISOString();
+  const [leads, calls] = await Promise.all([
+    sbGet(env, 'leads', { select: 'id,fname,lname,phone,source,vehicle,requested_service,notes,status,booking_id,last_contacted_at', created_at: `gte.${since}`, order: 'created_at.asc', limit: '100' }),
+    sbGet(env, 'calls', { select: 'phone,outcome,lead_id,notes', source: 'eq.phone', direction: 'eq.inbound', notes: 'like.AI receptionist:*', created_at: `gte.${since}`, order: 'created_at.asc', limit: '100' }),
+  ]);
+  const text = callbackText(callbackList({ leads, calls }));
+  if (text) {
+    await sendTelegramText(botToken, chatId, text);
+    await saveAssistantHistory(env, chatId, text);
   }
-  if (fingerprint === priorFingerprint) return;
-
-  const text = formatLeadAlert(attention);
-  await sendTelegramText(botToken, chatId, text);
-  await saveAssistantHistory(env, chatId, text);
-  await setState(env, stateKey, {
-    fingerprint,
-    count: attention.length,
-    sent_at: new Date().toISOString(),
-  });
-  actions.push(`lead_alert:${attention.length}`);
+  await setState(env, stateKey, { sent_at: new Date().toISOString(), empty: !text });
+  actions.push(text ? 'callback_list' : 'callback_list:quiet');
 }
 
 async function maybeUnpaidAlert(env, botToken, chatId, parts, snapshot, actions) {
@@ -737,7 +707,7 @@ export async function onRequestPost({ request, env }) {
   if (snapshot) {
     for (const task of [
       () => maybeMorningBrief(env, botToken, chatId, parts, snapshot, actions),
-      () => maybeLeadAlert(env, botToken, chatId, parts, snapshot, actions),
+      () => maybeCallbackList(env, botToken, chatId, parts, snapshot, actions, now),
       () => maybeUnpaidAlert(env, botToken, chatId, parts, snapshot, actions),
       () => maybeEveningPreview(env, botToken, chatId, parts, snapshot, actions),
       () => maybeSeoWeeklyBrief(env, botToken, chatId, parts, snapshot, actions, now),

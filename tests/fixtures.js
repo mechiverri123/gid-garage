@@ -2,6 +2,13 @@
 // test cases. "Today" in every test is Sept 27 2026, noon Arizona.
 
 export const NOW = new Date('2026-09-27T19:00:00Z');
+// Chat tests run on the real clock. Leads silent for a week stop counting (SILENT_LEAD_MS),
+// so give Dana and Mo the same ages relative to now that they have relative to NOW.
+export function freshLeads(s, now = new Date()) {
+  const shift = iso => new Date(new Date(iso).getTime() + (now.getTime() - NOW.getTime())).toISOString();
+  for (const l of s.leads) if (l.id === 'L3' || l.id === 'L4') for (const k of ['created_at', 'last_contacted_at', 'follow_up_at']) if (l[k]) l[k] = shift(l[k]);
+  return s;
+}
 export const JILL_VIN = '5J8TB4H59HL000123';
 
 // Jill Castle: 2017 Acura RDX. Her customer record has NO VIN; all three real

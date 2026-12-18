@@ -20,6 +20,8 @@ export const CLOSED_LEAD_STATUSES = ['booked', 'lost'];
 export const CONTACT_LEAD_STATUSES = ['contacted', 'quoted'];
 export const PAYMENT_METHODS = ['Cash', 'Check', 'Zelle', 'Card (Stripe)', 'Card (Tap to Pay)', 'Other'];
 export const STALE_LEAD_MS = 24 * 60 * 60 * 1000;
+// Owner, 2026-12-18: a lead silent for a week is gone, not a follow-up (60 had piled up on Telegram).
+export const SILENT_LEAD_MS = 7 * 24 * 60 * 60 * 1000;
 const DUPLICATE_PAYMENT_MS = 10 * 60 * 1000;
 const REMINDER_DELIVERY_GRACE_MS = 10 * 60 * 1000;
 
@@ -148,9 +150,9 @@ export function leadFollowUpReason(lead, now = new Date()) {
   if (CLOSED_LEAD_STATUSES.includes(String(lead.status || '').toLowerCase())) return null;
   const nowMs = now.getTime();
   const followMs = lead.follow_up_at ? new Date(lead.follow_up_at).getTime() : null;
-  if (followMs != null && Number.isFinite(followMs) && followMs <= nowMs) return 'follow_up_due';
+  if (followMs != null && Number.isFinite(followMs) && followMs <= nowMs) return nowMs - followMs <= SILENT_LEAD_MS ? 'follow_up_due' : null;
   const createdMs = new Date(lead.created_at).getTime();
-  if (!lead.last_contacted_at && Number.isFinite(createdMs) && nowMs - createdMs > STALE_LEAD_MS) return 'uncontacted_over_24h';
+  if (!lead.last_contacted_at && Number.isFinite(createdMs) && nowMs - createdMs > STALE_LEAD_MS && nowMs - createdMs <= SILENT_LEAD_MS) return 'uncontacted_over_24h';
   return null;
 }
 

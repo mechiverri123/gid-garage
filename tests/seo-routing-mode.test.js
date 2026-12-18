@@ -8,7 +8,7 @@ import { onRequestPost } from '../functions/admin-ai-chat.js';
 import { classifyFocusedIntent, classifyWithContext } from '../functions/_lib/jarvis-intent.js';
 import { applyUiEvent, INITIAL_UI_MODE } from '../src/command-center/seo/uiMode.ts';
 import { fakeSupabase, fakeFetch, claudeText, claudeTool } from './fake-supabase.js';
-import { seed } from './fixtures.js';
+import { seed, freshLeads } from './fixtures.js';
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -92,7 +92,7 @@ test('SEO query → Jill job question, SEO recommendation → reminder, SEO → 
 });
 
 test('normal → SEO → normal', async () => {
-  const db = newDb();
+  const db = fakeSupabase({ ...freshLeads(seed()), seo_recommendations: [{ id: 'demand_gap:brakes', type: 'demand_gap', title: 'Local brake demand', status: 'open', score: 70 }], seo_preferences: [] });
   const one = await turn(db, 'Who needs a lead follow-up?', null, [claudeTool('list_lead_followups', {}), claudeText('Dana and Mo.')]);
   let ui = uiAfter(INITIAL_UI_MODE, one.events);
   assert.equal(ui.mode, 'ops');
