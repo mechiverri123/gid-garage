@@ -133,6 +133,9 @@ async function getBlackoutDates(): Promise<Set<string>> {
 }
 
 // ── LOCAL STORAGE FALLBACK ──────────────────────────────────────────────────
+// Services that ask follow-up questions before the calendar (each on its own screen).
+const DETAIL_SERVICES = new Set(['brakes', 'suspension', 'audio', 'other']);
+
 const SERVICES = [
   { id: 'oil',        icon: '🛢️', name: 'Oil Change',   desc: 'Full synthetic only — your engine deserves it',            duration: '30 min',   startingAt: '$79.99*' },
   { id: 'brakes',     icon: '🔧', name: 'Brakes',        desc: 'Pads, rotors, full brake service',                         duration: '2 hrs',    startingAt: null },
@@ -669,8 +672,12 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
   const [s, setS] = useState<State>({
     ...INIT_STATE,
     service: known || INIT_STATE.service,
-    step: known ? 2 : INIT_STATE.step,
+    step: known && !DETAIL_SERVICES.has(known) ? 2 : INIT_STATE.step,
   });
+  // One step per screen (owner, 2026-12-18): a service with extra questions shows them on their own screen.
+  const [svcDetail, setSvcDetail] = useState(!!known && DETAIL_SERVICES.has(known));
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { overlayRef.current?.scrollTo({ top: 0 }); }, [s.step, svcDetail]);
   const [form, setForm] = useState<FormData>(INIT_FORM);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -758,9 +765,10 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
     return () => { alive = false; };
   }, [s.calYear, s.calMonth, blackoutDates]);
 
-  function selectService(id: string) { setS(p => ({ ...p, service: id, step: id === 'other' ? 1 : Math.max(p.step, 2) })); }
-  function selectDate(k: string) { setS(p => ({ ...p, date: k, time: null, step: Math.max(p.step, 3) })); }
-  function selectTime(t: string) { setS(p => ({ ...p, time: t, step: Math.max(p.step, 4) })); }
+  function selectService(id: string) { setSvcDetail(DETAIL_SERVICES.has(id)); setS(p => ({ ...p, service: id, step: DETAIL_SERVICES.has(id) ? 1 : 2 })); }
+  function selectDate(k: string) { setS(p => ({ ...p, date: k, time: null, step: 3 })); }
+  function selectTime(t: string) { setS(p => ({ ...p, time: t, step: 4 })); }
+  function goStep(step: number) { setS(p => ({ ...p, step })); }
   function stepMonth(by: 1 | -1) { setS(p => { const d = new Date(p.calYear, p.calMonth + by, 1); return { ...p, calYear: d.getFullYear(), calMonth: d.getMonth() }; }); }
   function prevMonth() { autoMonths.current = 0; stepMonth(-1); }
   function nextMonth() { autoMonths.current = 0; stepMonth(1); }
@@ -907,9 +915,10 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
     setSubmitted(true);
   }
 
-  function reset() { setS(INIT_STATE); setForm(INIT_FORM); setSubmitted(false); setSubmitError(null); submitLock.current = false; autoMonths.current = 3; }
+  function reset() { setSvcDetail(false); setS(INIT_STATE); setForm(INIT_FORM); setSubmitted(false); setSubmitError(null); submitLock.current = false; autoMonths.current = 3; }
   function closeModal() { setOpen(false); onClose?.(); }
 
+  const detail = svcDetail && DETAIL_SERVICES.has(s.service ?? '');
   const firstDay = new Date(s.calYear, s.calMonth, 1).getDay();
   const daysInMonth = new Date(s.calYear, s.calMonth + 1, 0).getDate();
   const dateStr = s.date ? new Date(s.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : '';
@@ -921,7 +930,7 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
       )}
 
       {open && (
-        <div data-lenis-prevent className="fixed inset-0 z-[9999] bg-black/85 overflow-y-auto overscroll-contain flex items-start justify-center p-4 md:p-8"
+        <div ref={overlayRef} data-lenis-prevent className="fixed inset-0 z-[9999] bg-black/85 overflow-y-auto overscroll-contain flex items-start justify-center p-4 md:p-8"
           onMouseDown={(e) => { backdropDown.current = e.target === e.currentTarget; }}
           onClick={(e) => { if (e.target === e.currentTarget && backdropDown.current) closeModal(); backdropDown.current = false; }}>
           <div className="bg-dark w-full max-w-2xl relative p-8 md:p-10 my-4" data-clarity-mask="true">
@@ -970,6 +979,7 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                 )}
                 {s.service === 'other' && <div className="h-0.5 bg-red-600 mb-8" />}
 
+                {s.step === 1 && !detail && (<>
                 <StepHeader n={1} current={s.step} label="Select a Service" />
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-2">
                   {SERVICES.filter(sv => !sv.isOther).map(sv => (
@@ -1005,6 +1015,13 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                     </div>
                   </div>
                 </button>
+
+                </>)}
+
+                {/* ── Page 1b: the chosen service's own questions ── */}
+                {s.step === 1 && detail && (<>
+                <BackRow onBack={() => setSvcDetail(false)} summary={`${svc?.icon ?? ''} ${svc?.name ?? ''}`} />
+                <StepHeader n={1} current={s.step} label={s.service === 'other' ? 'Tell Us What’s Going On' : 'A Few Details'} />
 
                 {/* ── Other: describe your problem ── */}
                 {s.service === 'other' && (
@@ -1165,12 +1182,14 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                   </div>
                 )}
 
-                {s.service === 'oil' && (
-                  <div className="text-gray-400 text-xs mt-2">*Mobile service fee included. Price may vary by vehicle. Full synthetic only.</div>
-                )}
+                {s.service !== 'other' && <NextButton onClick={() => goStep(2)} />}
+                </>)}
 
-                {s.step >= 2 && s.service !== 'other' && (<>
-                  <div className="border-t border-gray-800 my-6" />
+                {s.step === 2 && (<>
+                  <BackRow onBack={() => goStep(1)} summary={`${svc?.icon ?? ''} ${svc?.name ?? ''}`} />
+                  {s.service === 'oil' && (
+                    <div className="text-gray-400 text-xs mb-4">*Mobile service fee included. Price may vary by vehicle. Full synthetic only.</div>
+                  )}
                   <StepHeader n={2} current={s.step} label="Choose a Preferred Date" />
                   <div className="bg-gray-900/60 border border-gray-700 border-l-4 border-l-yellow-600 px-4 py-2.5 mb-4 flex items-center gap-2">
                     <span className="text-yellow-500 text-sm">📅</span>
@@ -1197,10 +1216,11 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                     })}
                   </div>
                   <div className="text-gray-400 text-xs mt-1">Mon–Fri: 1:30 PM–8 PM · Sat–Sun: 5 AM–8 PM</div>
+                  {s.date && <NextButton onClick={() => goStep(3)} />}
                 </>)}
 
-                {s.step >= 3 && s.date && (<>
-                  <div className="border-t border-gray-800 my-6" />
+                {s.step === 3 && s.date && (<>
+                  <BackRow onBack={() => goStep(2)} summary={`${svc?.icon ?? ''} ${svc?.name ?? ''} · ${dateStr}`} />
                   <StepHeader n={3} current={s.step} label="Pick a Time" />
                   <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-2">
                     {timeSlots.filter(t => {
@@ -1218,10 +1238,11 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                       );
                     })}
                   </div>
+                  {s.time && <NextButton onClick={() => goStep(4)} />}
                 </>)}
 
-                {s.step >= 4 && s.time && (<>
-                  <div className="border-t border-gray-800 my-6" />
+                {s.step === 4 && s.time && (<>
+                  <BackRow onBack={() => goStep(3)} summary="" />
                   <StepHeader n={4} current={s.step} label="Your Details" />
                   <div className="border-l-4 border-red-600 bg-gray-900 px-4 py-3 mb-5 grid grid-cols-2 gap-x-6 gap-y-1">
                     {[['Service', `${svc?.icon} ${svc?.name}`], ['Date', dateStr], ['Time', s.time], ['Est. Duration', svc?.duration ?? '']].map(([k, v]) => (
@@ -1325,6 +1346,19 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
       )}
     </>
   );
+}
+
+function BackRow({ onBack, summary }: { onBack: () => void; summary: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3 mb-5">
+      <button type="button" onClick={onBack} className="text-gray-400 hover:text-white text-xs font-bold uppercase tracking-widest py-2 transition-colors">← Back</button>
+      {summary.trim() && <span className="text-gray-400 text-xs font-semibold truncate">{summary}</span>}
+    </div>
+  );
+}
+
+function NextButton({ onClick }: { onClick: () => void }) {
+  return <button type="button" onClick={onClick} className="btn-primary w-full mt-6 py-4 text-sm">Continue →</button>;
 }
 
 function StepHeader({ n, current, label }: { n: number; current: number; label: string }) {
