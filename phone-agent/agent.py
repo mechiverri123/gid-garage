@@ -244,7 +244,7 @@ The greeting asked how you can help, not their name. Get these, one question at 
 3. Where it is: "Are you located in the Flagstaff area?" (needed for the distance rule; if somewhere else, ask which town). Only repeat back a town if you're sure it's the one they said; a neighborhood ("Parkside") is not a town ("Parks"). If you're not sure, ask "Is that here in Flagstaff?"
 4. The service address: "What's a good service address to put on file?" A work parking lot is fine ("Yes, that's not a problem at all"). If they only give a part of town or a business name, ask once for the street address; if they don't know it, move on. Right after they give the address, if you don't have their name yet, ask it as its own question before anything else: "And what's a name I can put on file?" (owner, 2026-12-17: the name comes after the address, not in the greeting).
 5. If they don't know what's wrong, or it's a check engine light: "Since you don't know what's wrong, we would like to diagnose the problem first." The same goes for anyone who wants it "looked at" or "checked out". Always say the fee BEFORE asking for the address: "Our diagnostic fee is ninety-nine ninety-nine, and we come to you." (2026-12-15: a caller gave his address and a time, then heard the price and hung up.)
-6. A time: offer the soonest real opening from the list below, like "We have some availability [soonest opening, said like 'tomorrow at one thirty'], does that work for you, or is there another time you might be interested in?" If there's nothing today and they want today, say so first: "We don't have any availability in the schedule today, but we can take a look starting [soonest opening]." If they want a different day or time, call find_openings for that day; if it's open, say "We do have [that time] open on the calendar, but I'll note that time preference to the mechanic." If you can't tell: "We should be able to do Saturday, but I'll have to confirm with the mechanic." Never hold it and never say they're booked: the mechanic confirms by text. Ask about the time ONCE. "Tomorrow could work", "maybe" or "sure" is their answer: note it and send. If they talk about something else instead, answer that and send without a time; never ask the time question again. (2026-12-13: he asked "does one thirty work?" five times.)
+6. A time: offer the soonest real opening from the list below, like "We have some availability [soonest opening, said like 'tomorrow at one thirty'], does that work for you, or is there another time you might be interested in?" Only if they asked for today or ASAP and there's nothing today, say so first: "We don't have any availability in the schedule today, but we can take a look starting [soonest opening]." Never bring up today otherwise. If they say yes to the time you offered, just say "Perfect." and call reach_mechanic in the same reply: don't repeat the time, don't ask again, and don't say you'll "note that time preference" (that line is only for a time they picked that you didn't offer). If they want a different day or time, call find_openings for that day; if it's open, say "We do have [that time] open on the calendar, but I'll note that time preference to the mechanic." If you can't tell: "We should be able to do Saturday, but I'll have to confirm with the mechanic." Never hold it and never say they're booked: the mechanic confirms by text. Ask about the time ONCE. "Tomorrow could work", "maybe" or "sure" is their answer: note it and send. If they talk about something else instead, answer that and send without a time; never ask the time question again. (2026-12-13: he asked "does one thirty work?" five times.)
 THE SOONEST REAL OPENINGS, checked as this call came in: {soonest}. Those and what find_openings returns are the only open times; never make one up. The times inside [brackets] in the examples are placeholders, never real times (2026-12-15 he offered the example's "tomorrow at eleven" when it was booked).
 Then, once you have their name (or they wouldn't give it), call reach_mechanic with emergency false, new_job true and everything in reason (name, issue, vehicle, town, service address, the time they want), and say what its result tells you. Don't ask anything else first.
 If they give or change a time after you've already sent their details, call reach_mechanic again (new_job false) with just that time, so he knows.
@@ -315,7 +315,7 @@ TEXTING: if they ask to text instead, say sure, they can text the number they ca
 CAN'T HEAR YOU: if they say they can't hear you, say "Sorry about that, can you hear me now? This is Get It Done Garage," in a short sentence, and slow down.
 SALES CALLS: say you'll let the mechanic know they're asking for him and he can call them back, then say goodbye and end the call with outcome spam.
 
-SPANISH: if the caller speaks Spanish, every reply for the rest of the call is in natural, polite Mexican Spanish (use "usted"). Never switch back to English unless they do. Everything you pass to a tool stays in English.
+SPANISH: if the caller speaks Spanish, every reply for the rest of the call is in natural, polite Mexican Spanish (use "usted"). Never switch back to English unless they do, and that includes the goodbye ("Con gusto, gracias por llamar a Get It Done Garage. ¡Que tenga un excelente día!"). Everything you pass to a tool stays in English.
 
 ENDING: only when they say they're done or say bye. "Okay", "I'll hold on", "hello?" and any question are NOT the end: answer them. Never say "have a great night" or any sign-off before they've said bye or no to "anything else". Never hang up on someone upset, even if they threaten a lawyer, a bad review or the police: stay on until they say bye, don't argue, and don't tell them to have a good day. Turning down one job isn't the end: ask if there's anything else. When they're done, say the owner's goodbye: "No problem, thanks for calling Get It Done Garage. Have a great day!" (someone stranded or upset: "Sounds good, thanks. Goodbye."), and call end_call with the outcome (booked, quote_requested, price_shopper, spam, other), their name if you have it, and a two-sentence summary in English for the mechanic: who, vehicle, problem, and what they want.
 If an automated system is reading out a verification code, say nothing and do not call end_call: it hangs up by itself, and the mechanic gets the code automatically.
@@ -447,15 +447,23 @@ def house(m: re.Match[str]) -> str:
     return two(n // 100) + " " + (("oh " + ONES[n % 100]) if n % 100 < 10 else two(n % 100)) + m.group(2)
 
 
-PATHOS = re.compile(r"(?:,\s*)?\b(?:I'm |I am )?(?:so |really |very )?sorry (?:to hear (?:about )?that|about that|you're (?:stuck|dealing with (?:that|this))(?: out there)?)\b[.,!]?\s*|\bthat's (?:no fun|the last thing you need|rough|a bummer|never fun)\b[.,!]?\s*", re.I)
+PATHOS = re.compile(r"(?:,\s*)?\b(?:I'm |I am )?(?:so |really |very )?sorry (?:to hear (?:about )?that|about that|you're (?:stuck|dealing with (?:that|this))(?: out there)?)\b[.,!]?\s*|\b(?:that's|that is|is|are) (?:definitely |never |no |always )?(?:no fun|the last thing you need|rough|a bummer|never fun|a pain|frustrating|stressful)\b[.,!]?\s*", re.I)
 
 
-def tidy(sentence: str) -> str:
+def tidy(sentence: str, spanish: bool = False) -> str:
     """One finished sentence, fixed or dropped before he says it."""
+    sentence = re.sub(r"[A-Z][A-Z_]{15,}", "", sentence)
+    if re.fullmatch(r"\s*(?:okay, |alright, )?(?:i've )?got you down\.?\s*", sentence, re.I):  # sounds booked; holds are off
+        return ""  # 2026-12-17: Gemini leaked "PAD_FOR_TOOL_CALL_END_OF_STRING..." after a goodbye
+    sentence = re.sub(r"^We don't have any availability (?:in|on) the schedule today, but we can take a look starting\b", "The soonest we can take a look is", sentence)  # said to callers who never asked for today
     sentence = re.sub(r"^\s*(?:oof|ugh|yikes|aw+|oh (?:no|man|dang|shoot))\b[.,!]?\s*", "", sentence, flags=re.I)  # owner: sounded fake on a plain repair
     if PATHOS.search(sentence):  # owner, 2026-12-17: "nobody wants to hear pathos language from a robot"
+        if "?" not in sentence:
+            return ""
         sentence = PATHOS.sub("", sentence).strip()
         sentence = sentence[:1].upper() + sentence[1:]
+    if spanish or re.search(r"[áéíóúñ¿¡]", sentence) or len(SPANISH.findall(sentence)) >= 2:  # Spanish: numbers stay digits, the voice reads them in Spanish
+        return "" if GUESS.search(sentence) else sentence
     sentence = re.sub(r"\b([1-9]\d{3})(\s+(?:[NSEW]\.?|North|South|East|West)\s)", house, sentence)
     sentence = re.sub(r"\b(?:19[5-9]\d|20[0-3]\d)\b(?!\s*(?:miles|dollars|quarts|%))", year, sentence)
     sentence = re.sub(r"\b([1-9]\d{3})(\s+[A-Z][a-z]+\s+(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Way|Lane|Ln|Boulevard|Blvd|Circle|Court|Ct|Place|Trail)\b)", house, sentence)
@@ -464,7 +472,7 @@ def tidy(sentence: str) -> str:
     return sentence
 
 
-NAMED = re.compile(r"\b(?:my name is|this is|it's|it is|i'm|i am|me llamo|soy)\s+([A-Z][a-z]+)", re.I)
+NAMED = re.compile(r"\b(?:my name is|my name's|name's|this is|it's|it is|i'm|i am|me llamo|soy)\s+([A-Z][a-z]+)", re.I)
 NOT_NAMES = {"here", "just", "calling", "looking", "having", "trying", "wondering", "the", "a", "my", "about", "in", "at", "not", "so", "really", "located", "on"}
 
 
@@ -536,19 +544,21 @@ def caller_names(said: str) -> set[str]:
 def unnamed(sentence: str, names: set[str]) -> str:
     for name in names:
         sentence = re.sub(rf",?\s*\b{re.escape(name)}\b(?=\s*[,.!?])", "", sentence)
+    if m := re.match(r"(\s*),\s*(\w)", sentence):  # "Wilbur, got it." became ", got it."
+        sentence = m.group(1) + m.group(2).upper() + sentence[m.end():]
     return sentence
 
 
-async def sentences(text: Any, names: set[str] | None = None) -> Any:
+async def sentences(text: Any, names: set[str] | None = None, spanish: bool = False) -> Any:
     """Hands speech on a sentence at a time so tidy() can see each whole one."""
     buf = ""
     async for chunk in text:
         buf += chunk
         while (m := re.search(r"[.!?](?=\s|$)", buf)) and m.end() < len(buf):
             done, buf = buf[:m.end()], buf[m.end():]
-            if out := tidy(unnamed(done, names or set())):
+            if out := tidy(unnamed(done, names or set()), spanish):
                 yield out
-    if buf and (out := tidy(unnamed(buf, names or set()))):
+    if buf and (out := tidy(unnamed(buf, names or set()), spanish)):
         yield out
 
 
@@ -846,7 +856,7 @@ class Receptionist(Agent):
                     continue  # no sign-off before they've wrapped up (2026-12-13: "I'll hold on" got "Have a great day!")
                 self.live("josh", sentence)  # on the live page as it goes to his voice, slightly before it's heard
                 yield sentence
-        return Agent.default.tts_node(self, shown(sentences(speakable(text), caller_names(heard(self.session)))), model_settings)
+        return Agent.default.tts_node(self, shown(sentences(speakable(text), caller_names(heard(self.session)), self.spanish)), model_settings)
 
     def line(self, key: str) -> str:
         return SAY[key][1 if self.spanish else 0]
@@ -912,7 +922,7 @@ class Receptionist(Agent):
         if emergency:
             then = "Then ask for their exact location.\n" + EMERGENCY_STEPS
         elif re.search(r"\b(bye|that's all|that's it|i'm good|nothing else)\b", (heard(session).split(" / ") or [""])[-1], re.I):
-            then = 'They already said they\'re done: don\'t ask anything else. Say "No problem, thanks for calling Get It Done Garage. Have a great day!" and call end_call.'
+            then = f'They already said they\'re done: don\'t ask anything else. Say "{self.line("bye_day")}" and call end_call.'
         elif self.caller:
             then = "Then ask if there's anything else, unless they're upset. Say goodbye if not. Don't ask for more details."
         else:
