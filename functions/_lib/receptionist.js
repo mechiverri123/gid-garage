@@ -26,7 +26,7 @@ import { addDays, phoenixHour, WEEKDAY_SLOTS, WEEKEND_SLOTS } from '../../shared
 import { SERVICE_PAGES, AREAS, HOW_IT_WORKS, PHONE } from '../../shared/site-pages.js';
 import { WARRANTY_SUMMARY } from '../../shared/warranty-policy.js';
 import {
-  CALL_OUTCOMES, MAX_HOLDS_PER_PHONE_PER_DAY, callLogEmail, callSummaryText, digits, holdAlert, holdBookingRow, holdLeadRow,
+  CALL_OUTCOMES, MAX_HOLDS_PER_PHONE_PER_DAY, callLeadRow, callLogEmail, callSummaryText, digits, holdAlert, holdBookingRow, holdLeadRow,
   PHONE_ALSO_OFFERED, PHONE_ANSWERS, PHONE_ASK_OWNER, PHONE_NOT_OFFERED, isPhoneSlot, callStartedText, parseBusy, parseEta, parseJoin, phoneOpenings, spokenName, spokenSlot, urgentCallText, urgentFollowupText, validateHold,
 } from '../../shared/phone-receptionist.js';
 
@@ -154,7 +154,11 @@ export async function handleReceptionist({ request, env }) {
       case 'call_summary': {
         const outcome = CALL_OUTCOMES.includes(a.outcome) ? a.outcome : 'other';
         const seconds = Number.isFinite(Number(a.seconds)) ? Math.round(Number(a.seconds)) : null;
+        const leadRow = callLeadRow({ ...a, outcome });
+        const lead = leadRow && await insert('leads', leadRow).then(r => (r.ok ? r.json() : []))
+          .then(rows => rows[0] || null).catch(e => { console.error('receptionist call lead insert failed:', e.message); return null; });
         await insert('calls', {
+          lead_id: lead?.id || null,
           phone: digits(a.phone) || null, direction: 'inbound', outcome, source: 'phone',
           duration_seconds: seconds, notes: `AI receptionist: ${String(a.summary || '').slice(0, 1500)}`,
         });

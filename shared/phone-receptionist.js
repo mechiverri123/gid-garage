@@ -194,6 +194,18 @@ export const holdLeadRow = (h, bookingId) => ({
   status: 'new', booking_id: bookingId,
 });
 
+// A call that wants work becomes a lead, so Jarvis follow-up sees it (holds make their own).
+// Own campaign: the hold limit counts 'ai_receptionist' leads per phone.
+export const callLeadRow = ({ phone, name, outcome, summary }) => {
+  if (!['booked', 'quote_requested'].includes(outcome) || digits(phone).length !== 10) return null;
+  const [fname = '', ...rest] = String(name || '').trim().split(/\s+/);
+  return {
+    fname: fname.slice(0, 60), lname: rest.join(' ').slice(0, 60), phone: digits(phone), email: '',
+    source: 'phone', campaign: 'ai_receptionist_call',
+    requested_service: String(summary || '').slice(0, 300), status: 'new',
+  };
+};
+
 const fmtPhone = p => { const d = digits(p); return d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : (p || 'unknown number'); };
 
 export function holdAlert(h, bookingId) {

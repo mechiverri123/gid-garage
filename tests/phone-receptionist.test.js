@@ -280,3 +280,23 @@ test('leaks: diagnosis first, said softly, price only if asked (owner, 2026-12-1
   assert.ok(info.not_offered.some(x => /Catalytic/.test(x)));
   assert.ok(info.also_offered.some(x => /alternators, starters/.test(x)));
 });
+
+test('a call that wants work becomes one lead; other calls and bad numbers do not', async () => {
+  const { callLeadRow } = await import('../shared/phone-receptionist.js');
+  const row = callLeadRow({ phone: '+1 (928) 555-0100', name: 'Dana Lee Ruiz', outcome: 'quote_requested', summary: '2015 Civic, brakes grinding' });
+  assert.deepEqual(row, { fname: 'Dana', lname: 'Lee Ruiz', phone: '9285550100', email: '', source: 'phone', campaign: 'ai_receptionist_call', requested_service: '2015 Civic, brakes grinding', status: 'new' });
+  assert.equal(callLeadRow({ phone: '9285550100', name: '', outcome: 'booked', summary: 'x' }).fname, '');
+  for (const outcome of ['spam', 'other', 'missed', 'price_shopper']) assert.equal(callLeadRow({ phone: '9285550100', outcome }), null);
+  assert.equal(callLeadRow({ phone: '555', outcome: 'booked' }), null);
+});
+
+test('endpoint: a call wanting work is saved as a lead and linked from the call', async () => {
+  const db = fakeSupabase({ calls: [], leads: [], jarvis_text_messages: [] });
+  wire(db);
+  await call('call_summary', { phone: '+19285550100', name: 'Sam', outcome: 'quote_requested', summary: 'Wants a brake quote.', seconds: 95 });
+  assert.equal(db.tables.leads.length, 1);
+  assert.equal(db.tables.leads[0].campaign, 'ai_receptionist_call');
+  assert.equal(db.tables.calls[0].lead_id, db.tables.leads[0].id);
+  await call('call_summary', { phone: '+19285550100', outcome: 'spam', summary: 'Robocall' });
+  assert.equal(db.tables.leads.length, 1);
+});

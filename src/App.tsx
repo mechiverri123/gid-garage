@@ -1244,7 +1244,7 @@ const FAQ_ITEMS = [
   { q: 'What areas do you cover?', a: `Flagstaff and the surrounding communities — ${SERVICE_AREAS.filter(a => !a.isHome).map(a => a.name).join(', ')}. Not sure if you're in range? Just call or text — ${PHONE}.` },
   { q: 'How fast can you get to me?', a: 'Next-day appointments are usually available, depending on the schedule. Text us your details and we\'ll give you a real answer, not a runaround.' },
   { q: 'What kind of work do you do?', a: 'Oil changes, brakes, diagnostics, suspension, and most general maintenance and repair. A few specialty jobs — wheel alignments, A/C system work, transmission overhauls, welding — we\'ll point you to a shop that specializes in it, no charge for the honesty.' },
-  { q: 'How do I pay?', a: 'Card on file, tap-to-pay in person, or a secure payment link sent to your phone — whatever\'s easiest for you.' },
+  { q: 'How do I pay?', a: 'Tap-to-pay in person, or a secure payment link sent to your phone — whatever\'s easiest for you.' },
   { q: 'Do I need to be there while you work?', a: 'Not necessarily — as long as we can access the vehicle and get in touch if anything comes up, plenty of customers have us come by while they\'re at work or running errands.' },
 ];
 

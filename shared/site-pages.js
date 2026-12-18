@@ -26,7 +26,7 @@ const COMMON_FAQ = [
   { q: 'Do you actually come to me?', a: "Yes — GID Garage is 100% mobile. Home, work, roadside, wherever your vehicle is, that's where we work on it." },
   { q: 'How fast can you get to me?', a: "Next-day appointments are usually available, depending on the schedule. Text us your details and we'll give you a real answer, not a runaround." },
   { q: 'Do I need to be there while you work?', a: "Not necessarily — as long as we can access the vehicle and get in touch if anything comes up, plenty of customers have us come by while they're at work or running errands." },
-  { q: 'How do I pay?', a: "Card on file, tap-to-pay in person, or a secure payment link sent to your phone — whatever's easiest for you." },
+  { q: 'How do I pay?', a: "Tap-to-pay in person, or a secure payment link sent to your phone — whatever's easiest for you." },
 ];
 
 export const SERVICE_PAGES = [
@@ -106,6 +106,39 @@ export const SERVICE_PAGES = [
     // No photos until there's a genuine inspection photo (unrelated repair photos were removed).
     photos: [],
     faq: [],
+  },
+  {
+    // Winter no-starts: about 197 freezing days a year in Flagstaff. Same prices as the homepage.
+    path: '/car-battery-replacement-flagstaff', serviceId: 'battery', label: "Battery & Won't Start",
+    title: "Car Battery Replacement & Won't Start Help in Flagstaff | GID Garage",
+    description: "Car won't start in the cold? We test the battery, starter and charging system where it sits in Flagstaff and replace what failed. Call 480-757-0476.",
+    h1: "Car Battery Replacement & No-Start Help in Flagstaff",
+    intro: "Car won't start on a cold morning? We come to where it's parked, test the battery, starter and charging system, and replace what actually failed. No tow, no guessing, no buying a battery you didn't need.",
+    pricing: [
+      { label: 'Battery test and replacement', detail: 'Free estimate before any work' },
+      { label: "Won't start and it isn't the battery", detail: '$99.99 diagnostic · we find what failed' },
+    ],
+    included: ['Battery health test on site', 'Starter and alternator checks', 'Battery replaced and the vehicle rescanned', 'Starters and alternators replaced when they are the cause', 'A clear estimate before any repair'],
+    photos: [{ src: '/case/blazer-old-battery.webp', alt: 'Original battery on a Chevy Blazer that would not start' }, { src: '/case/blazer-new-battery.webp', alt: 'New AGM battery installed' }, { src: '/case/blazer-old-vs-new.webp', alt: 'Failed battery next to the replacement' }],
+    faq: [
+      { q: "How do I know it's the battery?", a: "Often you can't tell from the driver's seat: a weak battery, a bad starter and a failing alternator can all look the same. We test it on site, so you only pay for the part that failed." },
+      { q: 'Can you come if my car is stuck in a parking lot?', a: "Yes, if it's somewhere we can safely work, like a driveway or a parking lot. For a car stopped on a road or highway, call first so we can tell you how soon we can get there." },
+    ],
+  },
+  {
+    // Private-party used-car sales. The owner sets the flat price before this ships.
+    path: '/pre-purchase-inspection-flagstaff', serviceId: 'ppi', label: 'Used Car Inspection',
+    title: 'Used Car Pre-Purchase Inspection in Flagstaff, AZ | GID Garage',
+    description: "Buying from a private seller? We inspect the car where it's parked in Flagstaff: a computer scan, a hands-on inspection and a written report before you pay.",
+    h1: 'Used Car Pre-Purchase Inspection in Flagstaff',
+    intro: "Buying a used car from a private seller? We meet you and the car where it's parked, scan it, inspect it top to bottom, and give you a written report with photos before you hand over any money.",
+    pricing: [{ label: 'Pre-purchase inspection (private-party sales)', detail: 'Flat price, quoted when you book' }],
+    included: ['Computer scan for current and stored codes', 'Brakes, suspension, tires, fluids, leaks and belts', 'Photos of anything we find', 'A written report you can take to the seller'],
+    photos: [{ src: '/photos/diag-scan-waveform.webp', alt: 'Scan tool testing a vehicle on site' }],
+    faq: [
+      { q: 'Is the inspection a guarantee?', a: "No. It's an honest look at the car's condition on the day we see it, using a scan and a hands-on inspection. It can't promise how long anything will last, but it catches the problems a seller may not mention." },
+      { q: 'Do you inspect cars at dealerships?', a: 'We focus on private-party sales: Marketplace, Craigslist, friends and neighbors.' },
+    ],
   },
 ].map(p => ({ ...p, canonical: `${SITE}${p.path}`, howItWorks: HOW_IT_WORKS, faq: [...p.faq, ...COMMON_FAQ] }));
 const withCommon = p => ({ ...p, canonical: `${SITE}${p.path}`, howItWorks: HOW_IT_WORKS, faq: [...p.faq, ...COMMON_FAQ] });

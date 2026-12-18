@@ -662,10 +662,13 @@ function BrakePadSelector({ value, onChange }: { value: string | null; onChange:
 
 export default function BookingWidget({ autoOpen, preselectedService, onClose }: { autoOpen?: boolean; preselectedService?: string; onClose?: () => void } = {}) {
   const [open, setOpen] = useState(!!autoOpen);
+  // A page can pass a service the widget doesn't list (Auto Repair passes 'repair');
+  // starting on step 2 with it made submit return silently (no svc). Pick on step 1 instead.
+  const known = SERVICES.some(x => x.id === preselectedService) ? preselectedService : undefined;
   const [s, setS] = useState<State>({
     ...INIT_STATE,
-    service: preselectedService || INIT_STATE.service,
-    step: preselectedService ? 2 : INIT_STATE.step,
+    service: known || INIT_STATE.service,
+    step: known ? 2 : INIT_STATE.step,
   });
   const [form, setForm] = useState<FormData>(INIT_FORM);
   const [submitted, setSubmitted] = useState(false);
