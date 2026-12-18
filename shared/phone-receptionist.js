@@ -49,6 +49,8 @@ export const PHONE_ANSWERS = {
   outside_30_miles: "Every town listed in area is inside 30 miles, with no extra charge. Between 30 and 50 miles from Flagstaff we still come, for an extra $3 for each mile over 30, on top of the normal price; don't work out a total. More than 50 miles is a hard no: Phoenix, Prescott, Winslow, Tuba City, the Grand Canyon, Page, Payson, Kingman, Holbrook, Show Low. If you aren't sure how far a place is (Cottonwood, Camp Verde, Cameron), say the mechanic will check the distance and get back to them.",
   same_day: 'Only if find_openings lists a time for today. Otherwise say we don\'t have anything left today and offer the next openings.',
   experience: 'Fully licensed and insured, with 8 years of experience.',
+  // Owner, 2026-12-18: $175 flat, same as the website. Many callers say "inspection" for a diagnostic.
+  pre_purchase_inspection: "$175 flat, only for a used car they are thinking of BUYING from a private seller (not a dealership, exotic or classic): we check it where it's parked, scan it, inspect it hands-on and send a written report with photos. Many callers say 'inspection', 'check it out' or 'look it over' when something is wrong with their own car (a noise, a light, a leak, it won't start): that is the $99.99 diagnostic, never the $175. If you can't tell, ask: 'Are you looking at buying this car, or is something going on with it?'",
 };
 
 // The owner's reply to "where's the mechanic?", e.g. "20 minutes out". Strict on
@@ -113,7 +115,7 @@ export const PHONE_ALSO_OFFERED = [
   'Coolant exchange (drain and refill). A full coolant flush has to be done in a shop, so offer the exchange instead',
   'Power windows that stopped working: yes, we diagnose it first',
   'Radiator replacement, once the leak is confirmed (a leaking radiator is a leak)',
-  'Pre-purchase inspections on ordinary cars and light trucks bought from a private seller (Facebook Marketplace, OfferUp, Craigslist and the like), not a dealership',
+  'Pre-purchase inspections on ordinary cars and light trucks bought from a private seller (Facebook Marketplace, OfferUp, Craigslist and the like), not a dealership: $175 flat, see pre_purchase_inspection',
 ];
 // Said out loud, the business is "Get It Done Garage".
 export const spokenName = s => String(s).replace(/\bGID\b( Garage)?/g, 'Get It Done Garage');

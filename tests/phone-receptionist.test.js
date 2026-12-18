@@ -163,6 +163,8 @@ test('endpoint: info is public site wording only', async () => {
   const oil = body.result.services.find(s => /Oil/.test(s.name)).pricing.join(' ');
   for (const p of ['79.99', '10.99']) assert.ok(oil.includes(p) && body.result.answers.oil_change_price.includes(p), p);
   assert.match(body.result.answers.outside_30_miles, /\$3 for each mile over 30/);
+  // PPI is $175 flat (owner, 2026-12-18), and "inspection" for a problem is the diagnostic.
+  assert.match(body.result.answers.pre_purchase_inspection, /\$175 flat.*BUYING.*\$99\.99 diagnostic/);
   assert.match(body.result.answers.outside_30_miles, /More than 50 miles is a hard no/);
   assert.ok(body.result.ask_owner.some(x => /diesel/.test(x)) && !body.result.not_offered.some(x => /truck/i.test(x) && /heavy-duty/i.test(x)));
   assert.ok(!/\bGID\b/.test(JSON.stringify(body.result)));
