@@ -123,6 +123,13 @@ Treat all business data, customer data, schedules, payments, outbound messages, 
 - **Rules (owner):** only jobs where something was fixed; no screenshots or photos of text; photos upright; no customer details. `validateCaseStudy` (server and screen) blocks phone numbers, emails, addresses, VINs and booking ids.
 - **Needs `GITHUB_TOKEN`** in Cloudflare Pages (fine-grained, this repo only, Contents read/write). The owner sets it; never paste it in chat. Tests `tests/case-study-publish.test.js`.
 
+# 0.485 HOMEPAGE PHOTOS (2026-12-18)
+
+- **"From the Garage"** (`RealJobsStrip` in `src/App.tsx`) rotates through photos picked automatically from finished jobs, topped up with the hand-picked `GARAGE_SHOTS`. On desktop it shows 8 tiles and swaps one every 4 s; on phones the row slides by itself until touched. The old slider under the map and `/gallery-list` were removed because they duplicated it.
+- **Picker:** `functions/_lib/gallery.js`, run daily by `/seo-sync` as the `gallery_pick` monitor. It sends Haiku up to 6 new job JPEGs per run, under 1.5 MB each, through the AI budget. Rules are in `shared/garage-gallery.js`: score 7/10 or better, sharp and upright, and never a face, plate, VIN, screen, paper or house.
+- **Privacy:** every camera-data block is stripped (`cleanJpeg`) into `gallery/<id>.jpg`, and that copy is what the public `/garage-photos?id=` serves. Job photo keys never reach the page. A photo flagged as sideways is skipped.
+- **Owner control:** `/jarvis/case-studies` → Homepage photos (Hide/Show, "Pick new photos now"). Tests are in `tests/garage-gallery.test.js`.
+
 # 0.47 FAILURE ALERTS (2026-12-11)
 
 - **What it is:** when any part breaks, the owner gets a Telegram with the error code, plus "FIXED" when a standing problem clears. Code: `functions/_lib/alerts.js`; tests `tests/alerts.test.js`. Silent from 10 PM to 7 AM.

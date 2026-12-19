@@ -10,6 +10,7 @@
 // State lives in R2 (GID_PHOTOS, private/) so no new tables are needed.
 // Tests: tests/seo-monitors.test.js
 
+import { runGalleryPick } from '../gallery.js';
 import { ProviderError } from './google-auth.js';
 import { readJson, writeJson } from '../jarvis-feeds.js';
 import { anthropicUsd, pricing, budgetMonth } from '../ai-budget.js';
@@ -236,4 +237,15 @@ export const mapsRank = {
   },
 };
 
-export const MONITOR_PROVIDERS = [searchNews, indexNow, aiVisibility, mapsRank];
+// ---- Homepage photos (daily) -----------------------------------------------------------------------
+// Picks the "From the Garage" photos from finished jobs (functions/_lib/gallery.js).
+export const galleryPick = {
+  id: 'gallery_pick', label: 'Homepage photos (picks the best new job photos, daily)', category: 'technical', env: ['ANTHROPIC_API_KEY'], docs: 'monitors', snapshot: true,
+  status(env) { return env.ANTHROPIC_API_KEY && env.GID_PHOTOS ? { status: 'connected', missing: [], note: 'Daily: AI judges up to 6 new job photos (~0.2¢ each).' } : { status: 'not_configured', missing: [env.GID_PHOTOS ? 'ANTHROPIC_API_KEY' : 'GID_PHOTOS (R2 binding)'], note: '' }; },
+  async sync(ctx) {
+    const r = await runGalleryPick({ env: ctx.env, fetchImpl: ctx.fetch, now: new Date(ctx.now) });
+    return { rows: r.judged, detail: r.detail };
+  },
+};
+
+export const MONITOR_PROVIDERS = [searchNews, indexNow, aiVisibility, mapsRank, galleryPick];

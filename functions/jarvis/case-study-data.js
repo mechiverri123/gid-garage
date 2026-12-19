@@ -6,6 +6,9 @@
 // POST { action: 'blob', data }           one processed photo (base64 webp/jpeg) -> GitHub blob sha
 // POST { action: 'publish', jobId, study, photos: [{ path, sha }] }  one commit: photos + data file + sitemap
 // POST { action: 'remove', slug }         one commit taking a case study down
+// GET  ?action=gallery                    homepage photo picks (shared/garage-gallery.js)
+// POST { action: 'gallery-hide', id, hidden }  hide/show one on the homepage
+// POST { action: 'gallery-run' }           judge new job photos now (same as the daily run)
 // Publishing needs GITHUB_TOKEN (fine-grained: this repo, Contents read/write). The site
 // redeploys from the commit, so a published page is live a couple of minutes later.
 // Rules: shared/case-study-publish.js. Tests: tests/case-study-publish.test.js
@@ -14,6 +17,7 @@ import { readJson, writeJson } from '../_lib/jarvis-feeds.js';
 import { readBudget, addUsage, anthropicUsd, pricing } from '../_lib/ai-budget.js';
 import { SERVICE_PAGES } from '../../shared/site-pages.js';
 import { phoenixToday } from '../../shared/business-rules.js';
+import { runGalleryPick, readGallery, saveGallery } from '../_lib/gallery.js';
 import {
   CASE_DATA_PATH, SITEMAP_PATH, parseCaseData, caseDataFile, validateCaseStudy, withStudy, withoutStudy,
   sitemapWith, sitemapWithout, draftInput, DRAFT_SYSTEM, parseDraft, monthOf, slugify,
@@ -68,6 +72,10 @@ export async function handleCaseStudies({ request, env, verify = verifyAccess, f
         const published = (await readJson(bucket, PUBLISHED_KEY)) || {};
         return json({ jobs: rows.map(r => ({ id: r.id, date: r.date, vehicle: r.vehicle, photos: photosOf(r).length, about: String(r.estimate_notes || '').replace(/\[External lead\]\s*/g, '').slice(0, 140), published: published[r.id] || null })).filter(j => j.photos) });
       }
+      if (action === 'gallery') {
+        const st = await readGallery(bucket);
+        return json({ photos: st.picked.map(p => ({ id: p.id, caption: p.caption, score: p.score, date: p.date, src: `/garage-photos?id=${p.id}`, preview: `/admin-photo-serve?key=${encodeURIComponent(p.key)}`, hidden: st.hidden.includes(p.key) })), judged: Object.keys(st.judged).length });
+      }
       if (action === 'job') {
         const row = await oneJob(url.searchParams.get('id'));
         return json({ id: row.id, date: row.date, vehicle: row.vehicle, photos: photosOf(row).map(p => ({ key: p.key, note: p.note || '' })) });
@@ -95,6 +103,15 @@ export async function handleCaseStudies({ request, env, verify = verifyAccess, f
       const { photoCaptions, fixed, ...rest } = d;
       return json({ draft: { fixed: true, ...rest, month: monthOf(row.date), slug: slugify(`${rest.h1 || row.vehicle}`.replace(':', '')), photoCaptions } });
     }
+    if (body.action === 'gallery-hide') {
+      const st = await readGallery(bucket);
+      const pick = st.picked.find(p => p.id === body.id);
+      if (!pick) return json({ error: 'That photo is not in the homepage list.' }, 400);
+      st.hidden = body.hidden ? [...new Set([...st.hidden, pick.key])] : st.hidden.filter(k => k !== pick.key);
+      await saveGallery(bucket, st);
+      return json({ ok: true });
+    }
+    if (body.action === 'gallery-run') return json(await runGalleryPick({ env, fetchImpl, now }));
     if (body.action === 'blob') {
       const data = String(body.data || '');
       if (!/^(UklGR|\/9j\/)/.test(data)) return json({ error: 'Photos must be WebP or JPEG.' }, 400); // RIFF/WebP or JPEG magic

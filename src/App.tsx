@@ -694,63 +694,111 @@ function WhyUs() {
   );
 }
 
-// Real close-up shots from actual jobs — honestly captioned by what's in
-// frame, not tied to a marketing claim. Never a license plate, VIN or person.
+// "From the Garage": photos picked automatically every day from finished jobs
+// (/garage-photos, shared/garage-gallery.js), newest first, topped up with the
+// hand-picked shots below. Desktop shows 8 tiles and swaps one every few
+// seconds; phones get a swipe row that moves on by itself until touched.
+// Never a license plate, VIN, person, house or screen.
+const GARAGE_SHOTS = [
+  { src: 'rav4shocks.jpg', caption: 'Front strut assembly, ready to install' },
+  { src: 'magnaride.jpg', caption: 'Adaptive suspension strut' },
+  { src: 'afba.jpg', caption: 'Cabin air filter — old vs. new' },
+  { src: '/photos/home-oil-change.webp', caption: 'Full synthetic oil change' },
+  { src: '/photos/home-radiator-hose.webp', caption: 'Radiator hose replacement' },
+  { src: 'IMG_1052.jpeg', caption: 'Brake pads — old vs. new' },
+  { src: 'IMG_1100.jpeg', caption: 'New strut assembly installed' },
+  { src: 'IMG_1179.jpeg', caption: 'Brake pads seated in caliper' },
+  { src: 'IMG_1292.jpeg', caption: 'Control arms — old vs. new' },
+  { src: '/photos/home-spark-plugs.webp', caption: 'Spark plugs — old vs. new' },
+  { src: 'IMG_0915.jpeg', caption: 'Coolant temp sensor — old vs. new' },
+].map(s => ({ ...s, src: s.src.startsWith('/') ? s.src : img(s.src) }));
+const TILES = 8;
+
 function RealJobsStrip() {
-  const shots = [
-    { src: 'rav4shocks.jpg', caption: 'Front strut assembly, ready to install' },
-    { src: 'magnaride.jpg', caption: 'Adaptive suspension strut' },
-    { src: 'afba.jpg', caption: 'Cabin air filter — old vs. new' },
-    { src: 'photo-audio.jpg', caption: 'Head unit setup after install' },
-    { src: '/photos/home-oil-change.webp', caption: 'Full synthetic oil change' },
-    { src: '/photos/home-radiator-hose.webp', caption: 'Radiator hose replacement' },
-    { src: 'IMG_1052.jpeg', caption: 'Brake pads — old vs. new' },
-    { src: 'IMG_1100.jpeg', caption: 'New strut assembly installed' },
-    { src: 'IMG_1179.jpeg', caption: 'Brake pads seated in caliper' },
-    { src: 'IMG_1292.jpeg', caption: 'Control arms — old vs. new' },
-    { src: '/photos/home-spark-plugs.webp', caption: 'Spark plugs — old vs. new' },
-    { src: 'IMG_1193.jpeg', caption: 'Spark plugs — old vs. new' },
-    { src: 'IMG_0915.jpeg', caption: 'Coolant temp sensor — old vs. new' },
-    { src: 'IMG_1248.jpeg', caption: 'Timing cover and oil pan' },
-  ];
+  const [shots, setShots] = useState(GARAGE_SHOTS);
+  useEffect(() => {
+    fetch('/garage-photos').then(r => (r.ok ? r.json() : [])).then((picked: { src: string; caption: string }[]) => {
+      if (Array.isArray(picked) && picked.length) setShots([...picked, ...GARAGE_SHOTS]);
+    }).catch(() => {});
+  }, []);
+
+  // Desktop: TILES on screen; every 4s one tile (in turn) fades to the next unseen photo.
+  const [slots, setSlots] = useState<number[]>(() => Array.from({ length: TILES }, (_, i) => i));
+  const [fading, setFading] = useState(-1);
+  const nextPhoto = useRef(TILES);
+  useEffect(() => { setSlots(Array.from({ length: Math.min(TILES, shots.length) }, (_, i) => i)); nextPhoto.current = TILES; }, [shots]);
+  useEffect(() => {
+    if (shots.length <= TILES || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let turn = 0;
+    const t = setInterval(() => {
+      if (document.hidden) return;
+      const slot = turn++ % TILES;
+      setFading(slot);
+      setTimeout(() => {
+        setSlots(cur => {
+          let n = nextPhoto.current % shots.length;
+          for (let k = 0; k < shots.length && cur.includes(n); k++) n = (n + 1) % shots.length;
+          nextPhoto.current = n + 1;
+          return cur.map((v, i) => (i === slot ? n : v));
+        });
+        setFading(-1);
+      }, 450);
+    }, 4000);
+    return () => clearInterval(t);
+  }, [shots]);
+
+  // Phones: the row slides on by itself every 4s until the visitor touches it.
+  const row = useRef<HTMLDivElement>(null);
+  const touched = useRef(false);
+  useEffect(() => {
+    const el = row.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = setInterval(() => {
+      const box = el.getBoundingClientRect();
+      if (touched.current || document.hidden || box.top > window.innerHeight || box.bottom < 0) return;
+      const card = el.firstElementChild as HTMLElement | null;
+      const step = card ? card.offsetWidth + 12 : el.clientWidth * 0.7;
+      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+      el.scrollTo({ left: atEnd ? 0 : el.scrollLeft + step, behavior: 'smooth' });
+    }, 4000);
+    return () => clearInterval(t);
+  }, [shots]);
+
+  const hide = (e: React.SyntheticEvent<HTMLImageElement>) => { (e.currentTarget.closest('[data-shot]') as HTMLElement | null)?.style.setProperty('display', 'none'); };
   return (
     <section className="bg-dark border-t border-white/5 py-16 md:py-20">
-      {/* Phones: one swipeable row of real jobs, each captioned. */}
       <div className="md:hidden">
         <div className="px-5 mb-5">
           <div className="text-red-500 text-xs font-bold uppercase tracking-[0.25em] mb-1">From the Garage</div>
           <div className="text-white text-2xl font-extrabold tracking-tight">Real jobs, real parts</div>
-          <div className="text-white/50 text-sm mt-1">Swipe through recent work from around Flagstaff.</div>
+          <div className="text-white/50 text-sm mt-1">Recent work from around Flagstaff.</div>
         </div>
-        <div className="flex gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain snap-x snap-mandatory scroll-px-5 px-5 pb-2 [scrollbar-width:none]">
-          {shots.map((s, i) => (
-            <Reveal key={s.src} delay={Math.min(i, 3) * 110} className="snap-start flex-shrink-0 w-[70%]">
-            <figure className="relative aspect-[4/5] overflow-hidden bg-white/5">
-              <img src={s.src.startsWith('/') ? s.src : img(s.src)} alt={s.caption} className="w-full h-full object-cover" loading="lazy" decoding="async"
-                onError={(e) => { (e.currentTarget.closest('.reveal') as HTMLElement).style.display = 'none'; }} />
+        <div ref={row} onTouchStart={() => { touched.current = true; }} onPointerDown={() => { touched.current = true; }}
+          className="flex gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain snap-x snap-mandatory scroll-px-5 px-5 pb-2 [scrollbar-width:none]">
+          {shots.slice(0, 16).map(s => (
+            <figure key={s.src} data-shot className="snap-start flex-shrink-0 w-[70%] relative aspect-[4/5] overflow-hidden bg-white/5">
+              <img src={s.src} alt={s.caption} className="w-full h-full object-cover" loading="lazy" decoding="async" onError={hide} />
               <figcaption className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 to-transparent pt-8 pb-3 px-3 text-white text-xs font-semibold">{s.caption}</figcaption>
             </figure>
-            </Reveal>
           ))}
         </div>
       </div>
       <div className="hidden md:block max-w-7xl mx-auto px-5 md:px-8">
         <div className="text-red-500 text-xs font-bold uppercase tracking-[0.25em] mb-6 text-center">From the Garage</div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {shots.map((s, i) => (
-            <Reveal key={s.src} delay={i * 80}>
-              <div className="relative aspect-square overflow-hidden group bg-white/5">
-                <img
-                  src={s.src.startsWith('/') ? s.src : img(s.src)}
-                  alt={s.caption}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  loading="lazy"
-                  decoding="async"
-                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                />
-              </div>
-            </Reveal>
-          ))}
+        <div className="grid grid-cols-4 gap-3">
+          {slots.map((n, i) => {
+            const s = shots[n];
+            if (!s) return null;
+            return (
+              <Reveal key={i} delay={i * 80}>
+                <figure key={n} data-shot className="relative aspect-square overflow-hidden group bg-white/5">
+                  <img src={s.src} alt={s.caption} loading="lazy" decoding="async" onError={hide}
+                    className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-500 ${fading === i ? 'opacity-0' : 'opacity-100'}`} />
+                  <figcaption className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 to-transparent pt-8 pb-2.5 px-3 text-white text-xs font-semibold opacity-0 group-hover:opacity-100 transition-opacity duration-500">{s.caption}</figcaption>
+                </figure>
+              </Reveal>
+            );
+          })}
         </div>
       </div>
     </section>
@@ -1158,66 +1206,6 @@ function ServiceMap() {
           </svg>
         </div>
       </div>
-    </section>
-  );
-}
-
-// Desktop only: phones see the swipeable "From the Garage" row instead.
-function PhotoGallery() {
-  // Static fallback shown until /gallery-list resolves (or if it ever fails).
-  const fallbackPhotos = [
-    { src: 'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=800&q=80&auto=format&fit=crop', alt: 'Mechanic at work' },
-  ];
-
-  const [photos, setPhotos] = useState(fallbackPhotos);
-
-  useEffect(() => {
-    fetch('/gallery-list')
-      .then(res => (res.ok ? res.json() : null))
-      .then(data => {
-        if (data?.keys?.length) {
-          // Skip photos already shown elsewhere on the page (Before & After,
-          // From the Garage) and the folder entry itself.
-          const shownElsewhere = ['rotor_before.jpg', 'rotor_after.jpg', 'magnaride.jpg', 'afba.jpg', 'photo-audio.jpg'];
-          const keys = data.keys.filter((key: string) => !key.endsWith('/') && !shownElsewhere.includes(key.split('/').pop() ?? ''));
-          setPhotos(keys.map((key: string) => ({ src: img(key), alt: 'GID Garage work' })));
-        }
-      })
-      .catch(() => {}); // keep fallbackPhotos on failure
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const [current, setCurrent] = useState(0);
-  const total = photos.length;
-
-  // Desktop: 3 at a time in a sliding window (loop-safe)
-  const desktopOffset = current; // first visible index
-
-  function prev() { setCurrent(c => (c - 1 + total) % total); }
-  function next() { setCurrent(c => (c + 1) % total); }
-
-  // Build desktop visible photos (3 cycling)
-  const desktopPhotos = [0, 1, 2].map(i => photos[(desktopOffset + i) % total]);
-
-  return (
-    <section className="hidden sm:block py-0 bg-light relative overflow-hidden">
-      {/* Desktop: 3 across, justified row — each photo keeps its natural aspect ratio */}
-      <div className="hidden sm:flex relative bg-[#0f0f0f] overflow-hidden" style={{ height: '420px' }}>
-        {desktopPhotos.map(({ src, alt }, i) => (
-          <img key={`${src}-${i}`} src={src} alt={alt} loading="lazy" decoding="async"
-            className="h-full w-auto grow shrink basis-auto object-contain hover:scale-105 transition-transform duration-500" />
-        ))}
-        {/* Arrows over desktop */}
-        <button onClick={prev} aria-label="Previous photos"
-          className="absolute left-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 bg-black/60 hover:bg-red-600 text-white flex items-center justify-center transition-colors border border-white/10 text-lg">
-          ‹
-        </button>
-        <button onClick={next} aria-label="Next photos"
-          className="absolute right-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 bg-black/60 hover:bg-red-600 text-white flex items-center justify-center transition-colors border border-white/10 text-lg">
-          ›
-        </button>
-      </div>
-
     </section>
   );
 }
@@ -1859,7 +1847,6 @@ export default function App() {
       <BeforeAfterSlider />
       <GoogleReviewsSection />
       <ServiceMap />
-      <PhotoGallery />
       <BookingSection openBooking={openBooking} />
       <FAQ />
       <ContactBar openBooking={openBooking} />

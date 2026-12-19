@@ -10,6 +10,7 @@ import { validateCaseStudy, looksLikeScreenshot, slugify } from '../../shared/ca
 type Job = { id: string; date: string; vehicle: string; photos: number; about: string; published: string | null };
 type Photo = { key: string; note: string; include: boolean; rot: number; caption: string; w?: number; h?: number; preview?: string; blob?: Blob };
 type Draft = Omit<CaseStudy, 'path' | 'canonical' | 'photos'>;
+type GalleryPhoto = { id: string; caption: string; score: number; date: string | null; preview: string; hidden: boolean };
 
 const API = '/jarvis/case-study-data';
 const call = async (q: string, body?: unknown) => {
@@ -50,6 +51,18 @@ export default function CaseStudyStudio() {
   const [done, setDone] = useState<string | null>(null);
   const [tab, setTab] = useState<'edit' | 'preview'>('edit');
   const [showAll, setShowAll] = useState(false);
+  const [gallery, setGallery] = useState<GalleryPhoto[] | null>(null);
+  const loadGallery = () => call('action=gallery').then(r => setGallery(r.photos)).catch(() => setGallery([]));
+  useEffect(() => { void loadGallery(); }, []);
+  async function toggleHidden(p: GalleryPhoto) {
+    setGallery(g => g && g.map(x => (x.id === p.id ? { ...x, hidden: !p.hidden } : x)));
+    try { await call('', { action: 'gallery-hide', id: p.id, hidden: !p.hidden }); } catch (e) { setError((e as Error).message); void loadGallery(); }
+  }
+  async function pickNow() {
+    setBusy('Looking through new job photos…'); setError(null);
+    try { const r = await call('', { action: 'gallery-run' }); setDone(`Homepage photos: ${r.detail}.`); void loadGallery(); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(null); }
+  }
 
   useEffect(() => { document.title = 'Case Studies · GID'; call('action=jobs').then(r => setJobs(r.jobs)).catch(e => setError(e.message)); }, []);
 
@@ -134,6 +147,22 @@ export default function CaseStudyStudio() {
             ))}
           </ul>
           {jobs && !showAll && <button onClick={() => setShowAll(true)} className={`${btn} mt-3`}>Show jobs with 1–2 photos too</button>}
+          <div className="flex items-center justify-between gap-3 mt-10 mb-1">
+            <h2 className="text-lg font-bold">Homepage photos ("From the Garage")</h2>
+            <button onClick={pickNow} disabled={!!busy} className={btn}>Pick new photos now</button>
+          </div>
+          <p className="text-neutral-400 text-sm mb-3">Picked automatically every day from finished jobs: sharp, upright shots of the work, never a face, plate, VIN, screen or house. Hide any you don't want shown.</p>
+          {gallery === null ? <div className="text-neutral-400 text-sm">Loading…</div> : gallery.length === 0 ? <div className="text-neutral-400 text-sm">None picked yet. The homepage shows the hand-picked photos until then.</div> : (
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+              {gallery.map(p => (
+                <figure key={p.id} className={`bg-neutral-900 border border-neutral-800 ${p.hidden ? 'opacity-40' : ''}`}>
+                  <img src={p.preview} alt={p.caption} loading="lazy" className="w-full aspect-square object-cover" />
+                  <figcaption className="px-2 py-1.5 text-[11px] text-neutral-300 truncate">{p.caption}</figcaption>
+                  <button onClick={() => toggleHidden(p)} className="w-full border-t border-neutral-800 text-xs font-bold uppercase tracking-wider py-2 text-neutral-200 hover:text-white">{p.hidden ? 'Show' : 'Hide'}</button>
+                </figure>
+              ))}
+            </div>
+          )}
           <h2 className="text-lg font-bold mt-10 mb-2">On the website now</h2>
           <ul className="space-y-2">
             {CASE_STUDIES.map(c => (
