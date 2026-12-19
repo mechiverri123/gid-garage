@@ -151,7 +151,7 @@ export default function CaseStudyStudio() {
             <h2 className="text-lg font-bold">Homepage photos ("From the Garage")</h2>
             <button onClick={pickNow} disabled={!!busy} className={btn}>Pick new photos now</button>
           </div>
-          <p className="text-neutral-400 text-sm mb-3">Picked automatically every day from recent jobs (6 a day; each press checks 12 more): sharp, upright shots of the work or the vehicle, never a face, readable plate, VIN, screen, house number or street. Hide any you don't want shown.</p>
+          <p className="text-neutral-400 text-sm mb-3">Picked automatically every hour from recent jobs (nothing to do; the button only speeds it up): sharp, upright shots of the work or the vehicle, never a face, readable plate, VIN, screen, house number or street. Hide any you don't want shown.</p>
           {gallery === null ? <div className="text-neutral-400 text-sm">Loading…</div> : gallery.length === 0 ? <div className="text-neutral-400 text-sm">None picked yet. The homepage shows the hand-picked photos until then.</div> : (
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
               {gallery.map(p => (

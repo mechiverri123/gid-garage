@@ -18,7 +18,7 @@ import { boundFetch, subrequestBudget, SubrequestBudgetExceeded } from './http.j
 const RUNNABLE = new Set(['connected', 'ready_limited']);
 const BACKFILL_CHUNK_DAYS = 30;
 // How often snapshot-style providers refresh on the cron.
-const CADENCE_DAYS = { pagespeed: 7, site_audit: 7, places: 7, competitor_pages: 7, apple_business_connect: 30, weather_forecast: 1, instagram: 1, bing: 1, search_news: 1, maps_rank: 1, gallery_pick: 1, indexnow: 7, ai_visibility: 7, competitor_listings: 30, link_outreach: 7 };
+const CADENCE_DAYS = { pagespeed: 7, site_audit: 7, places: 7, competitor_pages: 7, apple_business_connect: 30, weather_forecast: 1, instagram: 1, bing: 1, search_news: 1, maps_rank: 1, gallery_pick: 1 / 24, indexnow: 7, ai_visibility: 7, competitor_listings: 30, link_outreach: 7 };
 // Manual "Sync now" may re-pull a snapshot provider once it's an hour old.
 const MANUAL_PROVIDER_COOLDOWN_MS = 60 * 60 * 1000;
 // Worst-case external fetches for one provider run (token calls included).
