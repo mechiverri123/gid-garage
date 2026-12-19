@@ -135,13 +135,23 @@ export const SERVICE_PAGES = [
     intro: "Buying a used car from a private seller? We meet you and the car where it's parked, scan it, inspect it top to bottom, and give you a written report with photos before you hand over any money.",
     pricing: [{ label: 'Pre-purchase inspection (private-party sales)', detail: '$175.00 flat · written report with photos' }],
     included: ['Computer scan for current and stored codes', 'Brakes, suspension, tires, fluids, leaks and belts', 'Photos of anything we find', 'A written report you can take to the seller'],
-    photos: [{ src: '/photos/diag-scan-waveform.webp', alt: 'Scan tool testing a vehicle on site' }],
+    photos: [
+      { src: '/photos/brake-worn-pads.webp', alt: 'Brake pads worn to the backing plate' },
+      { src: '/photos/susp-crv-old-strut.webp', alt: 'Struts, springs and mounts under the car' },
+      { src: '/photos/diag-coolant-hose.webp', alt: 'Coolant hoses checked for cracks and leaks' },
+      { src: '/photos/brake-tacoma-drum.webp', alt: 'Rear brakes opened up and checked' },
+    ],
+    steps: [
+      { title: 'Send the listing', text: 'Book online or call/text ' + PHONE + ' with the car and where it is parked. A link to the ad helps.' },
+      { title: 'We meet you at the car', text: "At the seller's place or wherever it's parked in the Flagstaff area. We scan it and go over it top to bottom." },
+      { title: 'Report before you pay', text: "You get a written report with photos of what we found, so you can walk away or use it to talk price. $175 flat, no surprises." },
+    ],
     faq: [
       { q: 'Is the inspection a guarantee?', a: "No. It's an honest look at the car's condition on the day we see it, using a scan and a hands-on inspection. It can't promise how long anything will last, but it catches the problems a seller may not mention." },
       { q: 'Do you inspect cars at dealerships?', a: 'We focus on private-party sales: Marketplace, Craigslist, friends and neighbors.' },
     ],
   },
-].map(p => ({ ...p, canonical: `${SITE}${p.path}`, howItWorks: HOW_IT_WORKS, faq: [...p.faq, ...COMMON_FAQ] }));
+].map(({ steps, ...p }) => ({ ...p, canonical: `${SITE}${p.path}`, howItWorks: steps || HOW_IT_WORKS, faq: [...p.faq, ...COMMON_FAQ] }));
 const withCommon = p => ({ ...p, canonical: `${SITE}${p.path}`, howItWorks: HOW_IT_WORKS, faq: [...p.faq, ...COMMON_FAQ] });
 
 // Towns served (the same list as the homepage map), all within ~30 miles.

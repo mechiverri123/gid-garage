@@ -75,8 +75,8 @@ export function ServicePage({ page }: { page: ServicePageData }) {
         <h2 className="text-white font-bold text-2xl tracking-tight mb-4">Pricing</h2>
         <ul className="flex flex-col gap-2">
           {page.pricing.map(p => (
-            <li key={p.label} className="bg-white/5 border border-white/10 border-l-4 border-l-red-600 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-              <span className="text-white text-sm font-semibold">{p.label}</span><span className="text-red-400 text-sm font-bold">{p.detail}</span>
+            <li key={p.label} className="bg-white/5 border border-white/10 border-l-4 border-l-red-600 px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+              <span className="text-white text-base md:text-lg font-semibold">{p.label}</span><span className="text-red-400 text-base md:text-lg font-bold">{p.detail}</span>
             </li>
           ))}
         </ul>
@@ -85,12 +85,12 @@ export function ServicePage({ page }: { page: ServicePageData }) {
       <section className="mt-12 grid gap-8 md:grid-cols-2">
         <div>
           <h2 className="text-white font-bold text-2xl tracking-tight mb-4">What's included</h2>
-          <ul className="flex flex-col gap-2 text-white/70">{page.included.map(i => <li key={i} className="flex gap-2"><span className="text-red-500">✓</span>{i}</li>)}</ul>
+          <ul className="flex flex-col gap-3 text-white/75 text-base md:text-lg">{page.included.map(i => <li key={i} className="flex gap-2"><span className="text-red-500">✓</span>{i}</li>)}</ul>
         </div>
         <div>
           <h2 className="text-white font-bold text-2xl tracking-tight mb-4">How a mobile visit works</h2>
           <ol className="flex flex-col gap-3">{page.howItWorks.map((s, i) => (
-            <li key={s.title} className="text-white/70"><span className="text-white font-semibold">{i + 1}. {s.title}.</span> {s.text}</li>
+            <li key={s.title} className="text-white/75 text-base md:text-lg leading-relaxed"><span className="text-white font-semibold">{i + 1}. {s.title}.</span> {s.text}</li>
           ))}</ol>
         </div>
       </section>
@@ -98,11 +98,11 @@ export function ServicePage({ page }: { page: ServicePageData }) {
       {page.photos.length > 0 && (
         <section className="mt-12">
           <h2 className="text-white font-bold text-2xl tracking-tight mb-4">From real jobs</h2>
-          <div className="columns-2 md:columns-3 gap-3">
+          <div className={`grid gap-4 ${page.photos.length === 1 ? 'max-w-3xl' : page.photos.length === 2 || page.photos.length === 4 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
             {page.photos.map(p => (
-              <figure key={p.src} className="bg-white/5 mb-3 break-inside-avoid">
-                <img src={img(p.src)} alt={p.alt} loading="lazy" decoding="async" className="w-full h-auto" onError={e => { e.currentTarget.style.display = 'none'; }} />
-                <figcaption className="text-white/60 text-xs px-2 py-1.5">{p.alt}</figcaption>
+              <figure key={p.src} className="bg-white/5">
+                <img src={img(p.src)} alt={p.alt} loading="lazy" decoding="async" className="w-full aspect-[4/3] object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />
+                <figcaption className="text-white/70 text-sm md:text-base px-3 py-2.5">{p.alt}</figcaption>
               </figure>
             ))}
           </div>
@@ -113,7 +113,7 @@ export function ServicePage({ page }: { page: ServicePageData }) {
         <section className="mt-12">
           <h2 className="text-white font-bold text-2xl tracking-tight mb-4">Real jobs like this</h2>
           <ul className="flex flex-col gap-2">{casesFor(page).map(c => (
-            <li key={c.slug}><a href={c.path} className="text-red-400 hover:text-red-300 underline underline-offset-4">{c.h1}</a></li>
+            <li key={c.slug}><a href={c.path} className="text-base md:text-lg text-red-400 hover:text-red-300 underline underline-offset-4">{c.h1}</a></li>
           ))}</ul>
         </section>
       )}
@@ -121,7 +121,7 @@ export function ServicePage({ page }: { page: ServicePageData }) {
       <section className="mt-12">
         <h2 className="text-white font-bold text-2xl tracking-tight mb-4">Questions</h2>
         <div className="flex flex-col gap-3">{page.faq.map(f => (
-          <div key={f.q} className="bg-white/5 border border-white/10 px-5 py-4"><h3 className="text-white font-semibold">{f.q}</h3><div className="text-white/60 text-sm leading-relaxed mt-1">{f.a}</div></div>
+          <div key={f.q} className="bg-white/5 border border-white/10 px-5 py-5"><h3 className="text-white font-semibold text-base md:text-lg">{f.q}</h3><div className="text-white/70 text-base leading-relaxed mt-1.5">{f.a}</div></div>
         ))}</div>
       </section>
 
