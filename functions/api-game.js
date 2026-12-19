@@ -37,32 +37,28 @@ const ALLOWED_BETS = [1, 5, 10, 20];
 // deliberately rare and gated to max bet only.
 const BET_PRIZE_TABLES = {
   1: [
-    { weight: 7000, type: 'lose' },
+    { weight: 7200, type: 'lose' },
     { weight: 2700, type: 'credit' },
-    { weight: 200, type: 'real', label: 'Free Multi-Point Inspection' },
     { weight: 100, type: 'real', label: '5% off your next service' },
   ],
   5: [
-    { weight: 6600, type: 'lose' },
+    { weight: 6750, type: 'lose' },
     { weight: 2900, type: 'credit' },
-    { weight: 150, type: 'real', label: 'Free Multi-Point Inspection' },
     { weight: 150, type: 'real', label: '5% off your next service' },
     { weight: 100, type: 'real', label: '$20 off any service' },
     { weight: 100, type: 'real', label: '$15 off Full Synthetic Oil Change' },
   ],
   10: [
-    { weight: 6400, type: 'lose' },
+    { weight: 6550, type: 'lose' },
     { weight: 3000, type: 'credit' },
-    { weight: 150, type: 'real', label: 'Free Multi-Point Inspection' },
     { weight: 150, type: 'real', label: '5% off your next service' },
     { weight: 100, type: 'real', label: '$20 off any service' },
     { weight: 100, type: 'real', label: '$15 off Full Synthetic Oil Change' },
     { weight: 100, type: 'real', label: '15% off Diagnostics ($99.99 service)' },
   ],
   20: [
-    { weight: 6000, type: 'lose' },
+    { weight: 6150, type: 'lose' },
     { weight: 3400, type: 'credit' },
-    { weight: 150, type: 'real', label: 'Free Multi-Point Inspection' },
     { weight: 150, type: 'real', label: '5% off your next service' },
     { weight: 100, type: 'real', label: '$20 off any service' },
     { weight: 100, type: 'real', label: '$15 off Full Synthetic Oil Change' },

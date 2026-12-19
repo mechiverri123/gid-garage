@@ -22,7 +22,7 @@ export const SERVICE_CATALOG = [
     terms: ['suspension', 'shocks', 'struts', 'control arm', 'ball joint', 'tie rod', 'sway bar'] },
   { id: 'audio', label: 'Car audio', offered: true, source: 'booking widget "Car Audio"',
     terms: ['car audio', 'stereo', 'speakers', 'subwoofer', 'head unit'] },
-  { id: 'maintenance', label: 'Full service / multi-point inspection', offered: true, source: 'booking widget "Full Service — Multi-point inspection"; schema "Full Vehicle Inspection"',
+  { id: 'maintenance', label: 'Full vehicle inspection', offered: true, source: 'booking widget "Full Vehicle Inspection"; schema "Full Vehicle Inspection"',
     terms: ['full service', 'maintenance', 'scheduled maintenance', 'tune up', 'tune-up', 'multi point inspection', 'multi-point inspection', 'vehicle inspection'] },
   // Not stated anywhere public — unconfirmed until the owner says so.
   { id: 'battery', label: 'Battery / no-start', offered: 'unknown', source: 'not listed in the booking widget or site; confirm in seo_settings.services',

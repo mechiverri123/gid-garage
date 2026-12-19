@@ -68,7 +68,7 @@ const services = [
   {
     id: 'oil',
     title: 'Oil Change',
-    desc: 'Full synthetic only — your vehicle deserves the best. $79.99 up to 5 quarts, +$10.99/qt after. Includes oil filter, fluid top-off, tire pressure check, and multi-point inspection. No drive to the shop and no waiting room. We come to you.',
+    desc: 'Full synthetic only — your vehicle deserves the best. $79.99 up to 5 quarts, +$10.99/qt after. Includes oil filter, fluid top-off and tire pressure check. No drive to the shop and no waiting room. We come to you.',
     badge: null,
   },
   {
@@ -92,8 +92,8 @@ const services = [
   {
     id: 'full',
     title: 'Full Vehicle Inspection',
-    desc: 'Comprehensive multi-point inspection — complimentary with any mechanical service. Know exactly what your vehicle needs before spending a dime.',
-    badge: 'Free',
+    desc: "See what's wrong even if you aren't having problems now. Why wait for parts to fail? We check your brakes, fluids, battery, belts, suspension and lights, and tell you what needs attention now and what can wait.",
+    badge: null,
   },
   {
     id: 'audio',

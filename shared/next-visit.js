@@ -6,29 +6,32 @@
 
 export const NV_STATUS = { good: 'Good', soon: 'Soon', now: 'Needs attention' };
 
-// The default checklist: quick checks any mobile visit can do. Editable in Hub.
+// The default checklist (owner, 2026-12-18): the standard upsell list, the same
+// things checked on every vehicle, and only work we sell (no tires, glass, A/C,
+// calipers or exhaust). Each "Soon"/"Needs attention" becomes a recommended service.
+// Editable in Hub.
 export const DEFAULT_CHECKLIST = [
   { id: 'brake-pads-front', category: 'Brakes', label: 'Front brake pads', service: 'Front brake pad replacement' },
   { id: 'brake-pads-rear', category: 'Brakes', label: 'Rear brake pads / shoes', service: 'Rear brake pad / shoe replacement' },
   { id: 'rotors', category: 'Brakes', label: 'Rotors / drums', service: 'Rotor / drum replacement' },
   { id: 'brake-fluid', category: 'Brakes', label: 'Brake fluid condition', service: 'Brake fluid flush' },
-  { id: 'tires', category: 'Tires', label: 'Tire tread & wear pattern', service: 'Tire replacement / alignment check' },
-  { id: 'tire-pressure', category: 'Tires', label: 'Tire pressure', service: 'Tire pressure / leak check' },
-  { id: 'oil', category: 'Fluids', label: 'Engine oil level & condition', service: 'Oil change' },
-  { id: 'coolant', category: 'Fluids', label: 'Coolant level & condition', service: 'Coolant flush' },
-  { id: 'trans-fluid', category: 'Fluids', label: 'Transmission fluid', service: 'Transmission fluid service' },
-  { id: 'washer-fluid', category: 'Fluids', label: 'Washer fluid', service: 'Washer fluid top-off' },
-  { id: 'battery', category: 'Under the hood', label: 'Battery & terminals', service: 'Battery test / replacement' },
-  { id: 'belt', category: 'Under the hood', label: 'Serpentine belt', service: 'Serpentine belt replacement' },
-  { id: 'hoses', category: 'Under the hood', label: 'Radiator & heater hoses', service: 'Hose replacement' },
-  { id: 'air-filter', category: 'Under the hood', label: 'Engine air filter', service: 'Engine air filter replacement' },
-  { id: 'cabin-filter', category: 'Under the hood', label: 'Cabin air filter', service: 'Cabin air filter replacement' },
+  { id: 'oil', category: 'Engine & fluids', label: 'Engine oil level & condition', service: 'Full synthetic oil change' },
+  { id: 'coolant', category: 'Engine & fluids', label: 'Coolant level & condition', service: 'Coolant exchange' },
+  { id: 'trans-fluid', category: 'Engine & fluids', label: 'Transmission fluid', service: 'Transmission fluid change' },
+  { id: 'air-filter', category: 'Engine & fluids', label: 'Engine air filter', service: 'Engine air filter replacement' },
+  { id: 'cabin-filter', category: 'Engine & fluids', label: 'Cabin air filter', service: 'Cabin air filter replacement' },
+  { id: 'spark-plugs', category: 'Engine & fluids', label: 'Spark plugs & coils (by mileage)', service: 'Spark plug replacement' },
+  { id: 'codes', category: 'Engine & fluids', label: 'Check engine light / stored codes', service: 'Diagnostic' },
+  { id: 'battery', category: 'Battery & belts', label: 'Battery test & terminals', service: 'Battery replacement' },
+  { id: 'charging', category: 'Battery & belts', label: 'Charging system (alternator output)', service: 'Charging system diagnosis' },
+  { id: 'belt', category: 'Battery & belts', label: 'Serpentine belt', service: 'Serpentine belt replacement' },
+  { id: 'hoses', category: 'Battery & belts', label: 'Radiator & heater hoses', service: 'Hose replacement' },
   { id: 'shocks', category: 'Steering & suspension', label: 'Shocks / struts', service: 'Shock / strut replacement' },
   { id: 'front-end', category: 'Steering & suspension', label: 'Tie rods & ball joints', service: 'Front-end component replacement' },
   { id: 'cv', category: 'Steering & suspension', label: 'CV axles & boots', service: 'CV axle replacement' },
-  { id: 'lights', category: 'Lights & visibility', label: 'Headlights, brake lights & signals', service: 'Bulb replacement' },
-  { id: 'wipers', category: 'Lights & visibility', label: 'Wiper blades', service: 'Wiper blade replacement' },
-  { id: 'windshield', category: 'Lights & visibility', label: 'Windshield chips / cracks', service: 'Windshield repair referral' },
+  { id: 'wheel-bearings', category: 'Steering & suspension', label: 'Wheel bearings (noise / play)', service: 'Wheel bearing replacement' },
+  { id: 'lights', category: 'Lights & wipers', label: 'Headlights, brake lights & signals', service: 'Bulb replacement' },
+  { id: 'wipers', category: 'Lights & wipers', label: 'Wiper blades', service: 'Wiper blade replacement' },
   { id: 'leaks', category: 'Leaks', label: 'Oil / fluid leaks', service: 'Leak diagnosis' },
 ];
 

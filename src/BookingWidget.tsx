@@ -144,7 +144,7 @@ const SERVICES = [
   { id: 'suspension', icon: '🚗', name: 'Suspension',    desc: 'Shocks, struts, control arms & more',                      duration: '2–3 hrs',  startingAt: null },
   { id: 'audio',      icon: '🔊', name: 'Car Audio',     desc: 'Head units, speakers, amps & full system installs',        duration: 'Varies',   startingAt: null, depositNote: true },
   { id: 'ppi',        icon: '🔍', name: 'Pre-Purchase Inspection', desc: 'Used car checked before you buy, with a written report', duration: '1.5 hrs', startingAt: null, price: '$175.00 flat' },
-  { id: 'full',       icon: '✅', name: 'Full Service',  desc: 'Multi-point inspection',                                   duration: '1.5 hrs',  startingAt: null },
+  { id: 'full',       icon: '✅', name: 'Full Vehicle Inspection', desc: 'Find problems before parts fail',                 duration: '1.5 hrs',  startingAt: null },
   { id: 'other',      icon: '💬', name: 'Something Else', desc: "Don't see your problem listed? Tell us what's going on.", duration: '',         startingAt: null, isOther: true },
 ];
 

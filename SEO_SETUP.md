@@ -172,7 +172,7 @@ Set `META_ADS_ACCESS_TOKEN` (with `ads_read`), `META_AD_ACCOUNT_ID` (without `ac
 
 ## Services GID offers (what SEO may optimize)
 Only services GID **explicitly** offers can produce SEO recommendations. One gate, in `shared/seo/services.js`, applies to every detector.
-- **Offered** (from the booking widget and the site's schema): mobile mechanic (general), brakes, oil change, diagnostics, suspension, car audio, full service / multi-point inspection.
+- **Offered** (from the booking widget and the site's schema): mobile mechanic (general), brakes, oil change, diagnostics, suspension, car audio, full vehicle inspection (no longer free with service, 2026-12-18).
 - **Referred out** (never recommended): A/C, alignment, transmission overhauls, welding.
 - **Unconfirmed** (shown as "confirm first", never recommended): battery / no-start, pre-purchase inspection, other component repairs, tires, body, towing.
 
