@@ -115,6 +115,25 @@ test('IndexNow: submits every sitemap page with the public key', async () => {
   assert.equal(readFileSync(new URL(`../public/${INDEXNOW_KEY}.txt`, import.meta.url), 'utf8').trim(), INDEXNOW_KEY);
 });
 
+test('IndexNow: when both endpoints rate-limit, newest pages go through the Bing Webmaster API up to its quota', async () => {
+  const calls = [];
+  const fetch = async (url, init) => {
+    url = String(url); calls.push(url);
+    if (url.endsWith('sitemap.xml')) return new Response('<urlset><url><loc>https://gidgarage.com/old</loc><lastmod>2026-01-01</lastmod></url><url><loc>https://gidgarage.com/new</loc><lastmod>2026-12-18</lastmod></url><url><loc>https://gidgarage.com/mid</loc><lastmod>2026-06-01</lastmod></url></urlset>');
+    if (url.includes('/indexnow')) return new Response('', { status: 429 });
+    if (url.includes('GetUrlSubmissionQuota')) return new Response(JSON.stringify({ d: { DailyQuota: 2, MonthlyQuota: 40 } }));
+    if (url.includes('SubmitUrlBatch')) { calls.batch = JSON.parse(init.body); return new Response('{"d":null}'); }
+    return new Response('', { status: 404 });
+  };
+  const bucket = fakeBucket();
+  const out = await indexNow.sync({ env: { GID_PHOTOS: bucket, BING_WEBMASTER_API_KEY: 'k', BING_SITE_URL: 'https://gidgarage.com/' }, fetch, now: NOW });
+  assert.deepEqual(calls.batch.urlList, ['https://gidgarage.com/new', 'https://gidgarage.com/mid']);
+  assert.equal(out.rows, 2);
+  assert.match(out.detail, /Bing Webmaster API/);
+  // Without the Bing key it still reports the 429 instead of pretending.
+  await assert.rejects(indexNow.sync({ env: { GID_PHOTOS: bucket }, fetch, now: NOW }), /429/);
+});
+
 test('AI crawlers get llms.txt and per-service structured data', () => {
   const t = llmsTxt();
   assert.match(t, /^# GID Garage/);

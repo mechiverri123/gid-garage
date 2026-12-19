@@ -103,7 +103,9 @@ export const indexNow = {
   async sync(ctx) {
     const sm = await ctx.fetch(`${SITE}/sitemap.xml`);
     if (!sm.ok) throw new ProviderError('error', `sitemap: HTTP ${sm.status}`);
-    const urlList = [...(await sm.text()).matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map(m => m[1]).slice(0, 500);
+    // Newest first (by <lastmod>), so a small daily quota goes to the pages that changed.
+    const entries = [...(await sm.text()).matchAll(/<url>([\s\S]*?)<\/url>/g)].map(m => ({ loc: m[1].match(/<loc>\s*([^<\s]+)/)?.[1], mod: m[1].match(/<lastmod>\s*([^<\s]+)/)?.[1] || '' })).filter(e => e.loc);
+    const urlList = entries.sort((a, b) => b.mod.localeCompare(a.mod)).map(e => e.loc).slice(0, 500);
     const submit = url => ctx.fetch(url, {
       method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' },
       body: JSON.stringify({ host: 'gidgarage.com', key: INDEXNOW_KEY, keyLocation: `${SITE}/${INDEXNOW_KEY}.txt`, urlList }),
@@ -111,10 +113,23 @@ export const indexNow = {
     let res = await submit('https://api.indexnow.org/indexnow');
     // The shared endpoint rate-limits Cloudflare's IPs (429); Bing's own endpoint shares submissions with the rest.
     if (res.status !== 200 && res.status !== 202) res = await submit('https://www.bing.com/indexnow');
+    // Both rate-limit Cloudflare's shared IPs (429 every week since 2026-12-12; the same request from
+    // a home connection gets 200). Bing Webmaster's own API is keyed, not IP-limited: up to its daily quota.
+    let via = 'IndexNow';
+    if (res.status !== 200 && res.status !== 202 && ctx.env.BING_WEBMASTER_API_KEY && ctx.env.BING_SITE_URL) {
+      const api = m => `https://ssl.bing.com/webmaster/api.svc/json/${m}?apikey=${ctx.env.BING_WEBMASTER_API_KEY}`;
+      const q = await ctx.fetch(`${api('GetUrlSubmissionQuota')}&siteUrl=${encodeURIComponent(ctx.env.BING_SITE_URL)}`);
+      const daily = q.ok ? Number((await q.json().catch(() => ({})))?.d?.DailyQuota) || 0 : 0;
+      if (daily > 0) {
+        const some = urlList.slice(0, daily);
+        res = await ctx.fetch(api('SubmitUrlBatch'), { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ siteUrl: ctx.env.BING_SITE_URL, urlList: some }) });
+        if (res.ok) { urlList.length = some.length; via = 'Bing Webmaster API'; }
+      }
+    }
     // 200 = accepted, 202 = accepted pending key check.
     if (res.status !== 200 && res.status !== 202) throw new ProviderError('error', `IndexNow: HTTP ${res.status}`);
     await writeJson(ctx.env.GID_PHOTOS, 'private/seo-indexnow.json', { at: new Date(ctx.now).toISOString(), status: res.status, urls: urlList });
-    return { rows: urlList.length, detail: `${urlList.length} pages submitted (HTTP ${res.status})` };
+    return { rows: urlList.length, detail: `${urlList.length} pages submitted via ${via} (HTTP ${res.status})` };
   },
 };
 

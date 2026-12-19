@@ -22,7 +22,7 @@ const CADENCE_DAYS = { pagespeed: 7, site_audit: 7, places: 7, competitor_pages:
 // Manual "Sync now" may re-pull a snapshot provider once it's an hour old.
 const MANUAL_PROVIDER_COOLDOWN_MS = 60 * 60 * 1000;
 // Worst-case external fetches for one provider run (token calls included).
-const EXTERNAL_COST = { competitor_listings: 7, link_outreach: 16, search_news: 3, indexnow: 2, ai_visibility: 3, search_console: 4, business_profile: 3, ga4: 3, places: 10, bing: 1, instagram: 3, google_ads: 3, meta_ads: 1, weather_forecast: 2, weather_history: 1, apple_business_connect: 0 };
+const EXTERNAL_COST = { competitor_listings: 7, link_outreach: 16, search_news: 3, indexnow: 5, ai_visibility: 3, search_console: 4, business_profile: 3, ga4: 3, places: 10, bing: 1, instagram: 3, google_ads: 3, meta_ads: 1, weather_forecast: 2, weather_history: 1, apple_business_connect: 0 };
 // Batched providers: external fetches per item (page / competitor).
 const BATCH_COST = { pagespeed: 2, site_audit: 1, competitor_pages: 1, maps_rank: 1 };
 // Supabase calls per provider run: status row + run log + its own writes.
