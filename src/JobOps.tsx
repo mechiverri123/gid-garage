@@ -628,7 +628,23 @@ async function sendPPIEmail(record: PPIRecord, toEmail: string): Promise<void> {
 }
 // Reuses the same R2 upload endpoint job/admin photos go through — folders
 // under bookings/{ppiId}/... same as a normal job's admin photos would.
-async function uploadPPIPhoto(ppiId: string, file: File): Promise<PPIPhoto> {
+// Phone photos are 2-8 MB; customers open PPI reports on weak signal. Shrink to a
+// 1600px JPEG before upload; if the browser can't read the photo, upload it as is.
+async function shrinkForUpload(file: File): Promise<File> {
+  if (!file.type.startsWith('image/')) return file;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise<Blob | null>(ok => c.toBlob(ok, 'image/jpeg', 0.8));
+    return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+  } catch { return file; } finally { URL.revokeObjectURL(url); }
+}
+async function uploadPPIPhoto(ppiId: string, original: File): Promise<PPIPhoto> {
+  const file = await shrinkForUpload(original);
   const formData = new FormData();
   formData.append('file', file, file.name);
   formData.append('bookingId', ppiId);
@@ -8824,6 +8840,10 @@ const SEED_NOTES: Record<string, string[]> = {
 // ── PRE-PURCHASE INSPECTION PAGE (customer/public-facing) ────────────────────
 // Read-only view of a completed (or in-progress) PPI. Same print pattern as
 // InvoicePage/EstimatePage — window.print() -> Save as PDF is the export.
+// Inspection photos for the customer: a public route that only serves photos listed on
+// this report (functions/ppi-photo.js), the small copy unless full is asked for.
+const ppiPhotoUrl = (ppiId: string, key: string, full = false) => `/ppi-photo?id=${encodeURIComponent(ppiId)}&key=${encodeURIComponent(key)}${full ? '&full=1' : ''}`;
+
 export function PPIPage() {
   const viewer = useDocViewer({ history: false });
   useGlobalErrorReporting({ page: 'public-ppi' });
@@ -8832,19 +8852,45 @@ export function PPIPage() {
   const [record, setRecord] = useState<PPIRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
+  // Bad signal: try three times (2s, 5s apart) before showing a Try Again button.
   useEffect(() => {
     if (!ppiId) { setNotFound(true); setLoading(false); return; }
-    getPPIPublic(ppiId).then(r => {
-      if (!r) setNotFound(true);
-      else setRecord(r);
-      setLoading(false);
-    });
-  }, [ppiId]);
+    let live = true;
+    setLoading(true); setFailed(false);
+    (async () => {
+      for (let i = 0; i < 3; i++) {
+        try {
+          const r = await Promise.race([getPPIPublic(ppiId), new Promise<never>((_, bad) => setTimeout(() => bad(new Error('timeout')), 20000))]);
+          if (!live) return;
+          if (!r) setNotFound(true); else setRecord(r);
+          setLoading(false);
+          return;
+        } catch {
+          if (i < 2) await new Promise(ok => setTimeout(ok, i === 0 ? 2000 : 5000));
+        }
+      }
+      if (live) { setFailed(true); setLoading(false); }
+    })();
+    return () => { live = false; };
+  }, [ppiId, attempt]);
 
   if (loading) return (
     <div className="min-h-screen bg-[#0f0f0f] flex items-center justify-center">
-      <div className="text-gray-600 text-sm font-bold uppercase tracking-widest">Loading…</div>
+      <div className="text-gray-500 text-base font-bold uppercase tracking-widest">Loading inspection…</div>
+    </div>
+  );
+
+  if (failed) return (
+    <div className="min-h-screen bg-[#0f0f0f] flex items-center justify-center px-4">
+      <div className="text-center max-w-sm">
+        <h1 className="text-white text-2xl font-black mb-3">Weak connection</h1>
+        <div className="text-gray-400 text-base mb-6">The report couldn't load. Move to a better signal or Wi-Fi and try again.</div>
+        <button onClick={() => setAttempt(a => a + 1)} className="w-full bg-red-600 hover:bg-red-500 text-white text-sm font-bold uppercase tracking-widest px-8 py-4">Try Again</button>
+        <a href="tel:4807570476" className="block text-gray-500 text-sm mt-4">Or call 480-757-0476</a>
+      </div>
     </div>
   );
 
@@ -8853,8 +8899,8 @@ export function PPIPage() {
       <div className="text-center">
         <div className="text-4xl mb-4">⚠️</div>
         <h1 className="text-white text-2xl font-black mb-3">Inspection Not Found</h1>
-        <div className="text-gray-500 text-sm mb-6">This link may be invalid. Please call us.</div>
-        <a href="tel:4807570476" className="inline-block bg-blue-600 text-white text-xs font-bold uppercase tracking-widest px-8 py-4">Call 480-757-0476</a>
+        <div className="text-gray-500 text-base mb-6">This link may be invalid. Please call us.</div>
+        <a href="tel:4807570476" className="inline-block bg-red-600 text-white text-sm font-bold uppercase tracking-widest px-8 py-4">Call 480-757-0476</a>
       </div>
     </div>
   );
@@ -8871,75 +8917,78 @@ export function PPIPage() {
     : null;
 
   const statusPill = (s: PPIItemStatus) => {
-    const pill = 'shrink-0 text-sm font-bold uppercase tracking-wider px-3 py-1';
+    const pill = 'shrink-0 text-sm sm:text-base font-bold uppercase tracking-wider px-3 py-1';
     if (s === 'pass') return <span className={`${pill} text-emerald-400 bg-emerald-900/30`}>Pass</span>;
     if (s === 'fail') return <span className={`${pill} text-red-400 bg-red-900/40`}>Fail</span>;
-    if (s === 'na') return <span className={`${pill} text-gray-400 bg-gray-800/60`}>N/A</span>;
-    return <span className={`${pill} text-gray-500 bg-gray-800/40`}>Not Checked</span>;
+    if (s === 'na') return <span className={`${pill} text-gray-400 bg-white/5`}>N/A</span>;
+    return <span className={`${pill} text-gray-500 bg-white/5`}>Not Checked</span>;
   };
+  const info: [string, string][] = [
+    ['Vehicle', record.vehicle],
+    ['VIN', record.vin],
+    ['Customer', `${record.fname} ${record.lname}`.trim()],
+    ['Phone', record.phone],
+  ].filter((r): r is [string, string] => !!r[1]);
 
   return (
     <div className="min-h-screen bg-[#0f0f0f] py-0 sm:py-12 px-0 sm:px-4 print:py-0 print:px-0 print:min-h-0">
       <style>{`@media print { ${PRINT_DOC_STYLES} }`}</style>
       <div className="max-w-3xl mx-auto print-full print-doc">
-        <div className="bg-gray-950 sm:border border-gray-800">
-          <div className="border-b border-red-700 bg-gray-900">
-            <img src="/banner.PNG" alt="GID Garage" className="w-full h-auto block print-banner" />
-          </div>
-          <div className="p-5 sm:p-8">
-            <div className="flex items-start justify-between mb-6 flex-wrap gap-2">
-              <div>
-                <h1 className="text-white text-2xl sm:text-3xl font-black mb-1">{record.name || 'Pre-Purchase Inspection'}</h1>
-                <div className="text-gray-400 text-sm">{record.status === 'COMPLETE' ? `Completed ${completedDateStr}` : 'In Progress — not yet finalized'}</div>
-              </div>
+        <div className="sm:bg-white/5 sm:border border-white/10">
+          <div className="px-5 sm:px-8 pt-8 pb-6 border-b border-white/10">
+            <a href="/" className="text-red-500 text-sm font-bold uppercase tracking-[0.25em]">GID Garage · Flagstaff, AZ</a>
+            <h1 className="text-white text-4xl sm:text-5xl font-black tracking-tight leading-[1.05] mt-2">Pre-Purchase Inspection</h1>
+            {record.name && <div className="text-gray-300 text-xl sm:text-2xl font-bold mt-2">{record.name}</div>}
+            <div className="flex items-center gap-3 flex-wrap mt-3">
+              <div className="text-gray-400 text-base">{record.status === 'COMPLETE' ? `Completed ${completedDateStr}` : 'In progress, not yet finalized'}</div>
               {record.status === 'COMPLETE' && (
-                <span className={`text-sm font-bold uppercase tracking-widest px-3 py-1.5 ${failCount === 0 ? 'bg-emerald-900/30 text-emerald-400' : 'bg-yellow-900/30 text-yellow-400'}`}>
+                <span className={`text-sm sm:text-base font-bold uppercase tracking-widest px-3 py-1.5 ${failCount === 0 ? 'bg-emerald-900/30 text-emerald-400' : 'bg-yellow-900/30 text-yellow-400'}`}>
                   {failCount === 0 ? 'No Issues Found' : `${failCount} Item${failCount === 1 ? '' : 's'} Flagged`}
                 </span>
               )}
             </div>
+          </div>
 
-            <div className="bg-gray-900 border border-gray-700 border-l-4 border-l-blue-600 px-5 py-4 mb-8">
-              <table className="w-full">
-                <tbody>
-                  <tr><td className="text-gray-500 text-xs font-bold uppercase tracking-wider py-1.5 pr-3">VIN</td><td className="text-white text-base text-right font-mono py-1">{record.vin || '—'}</td></tr>
-                  <tr><td className="text-gray-500 text-xs font-bold uppercase tracking-wider py-1.5 pr-3">Vehicle</td><td className="text-white text-base text-right py-1">{record.vehicle || '—'}</td></tr>
-                  <tr><td className="text-gray-500 text-xs font-bold uppercase tracking-wider py-1.5 pr-3">Customer</td><td className="text-white text-base text-right py-1">{record.fname} {record.lname}</td></tr>
-                  {record.phone && <tr><td className="text-gray-500 text-xs font-bold uppercase tracking-wider py-1.5 pr-3">Phone</td><td className="text-white text-base text-right py-1">{record.phone}</td></tr>}
-                </tbody>
-              </table>
-            </div>
+          <div className="divide-y divide-white/10 border-b border-white/10">
+            {info.map(([label, val]) => (
+              <div key={label} className="flex justify-between items-baseline gap-4 px-5 sm:px-8 py-3.5">
+                <span className="text-gray-500 text-sm font-bold uppercase tracking-wider shrink-0">{label}</span>
+                <span className={`text-right text-lg sm:text-xl ${label === 'VIN' ? 'text-gray-300 font-mono text-base sm:text-lg break-all' : 'text-white font-semibold'}`}>{val}</span>
+              </div>
+            ))}
+          </div>
 
+          <div className="px-5 sm:px-8 py-8">
             {record.status === 'COMPLETE' && failCount > 0 && (
-              <div className="bg-red-950/30 border border-red-900 border-l-4 border-l-red-600 px-5 py-4 mb-8 page-break-avoid">
-                <div className="text-red-400 text-sm font-bold uppercase tracking-widest mb-2">What we flagged</div>
-                <ul className="space-y-2">
+              <div className="bg-red-950/30 border border-red-900 border-l-4 border-l-red-600 px-5 py-4 mb-10 page-break-avoid">
+                <div className="text-red-400 text-base font-bold uppercase tracking-widest mb-3">What we flagged</div>
+                <ul className="space-y-2.5">
                   {record.checklist.filter(it => it.status === 'fail').map(it => (
-                    <li key={it.id} className="text-white text-base leading-snug"><span className="font-bold">{it.label}</span>{it.note ? <span className="text-gray-300">: {it.note}</span> : null}</li>
+                    <li key={it.id} className="text-white text-lg leading-snug"><span className="font-bold">{it.label}</span>{it.note ? <span className="text-gray-300">: {it.note}</span> : null}</li>
                   ))}
                 </ul>
               </div>
             )}
 
-            <div className="space-y-8 mb-8">
+            <div className="space-y-10 mb-10">
               {grouped.map(([category, items]) => (
                 <div key={category} className="page-break-avoid">
-                  <div className="text-blue-400 text-sm font-bold uppercase tracking-widest mb-2 border-b border-gray-800 pb-2">{category}</div>
-                  <div className="divide-y divide-gray-800/60">
+                  <div className="text-white text-lg sm:text-xl font-black uppercase tracking-widest mb-1 border-b border-white/20 pb-2">{category}</div>
+                  <div className="divide-y divide-white/10">
                     {items.map(it => (
-                      <div key={it.id} className={`page-break-avoid py-2.5 ${it.status === 'fail' ? 'bg-red-950/20 border-l-2 border-l-red-600 pl-3 -ml-0' : ''}`}>
+                      <div key={it.id} className={`page-break-avoid py-3.5 ${it.status === 'fail' ? 'bg-red-950/20 border-l-2 border-l-red-600 pl-3' : ''}`}>
                         <div className="flex items-center justify-between gap-3">
-                          <div className="text-gray-100 text-base flex-1">{it.label}</div>
+                          <div className="text-gray-100 text-lg flex-1">{it.label}</div>
                           {statusPill(it.status)}
                         </div>
                         {it.note && (
-                          <div className={`text-sm mt-1 leading-relaxed ${it.status === 'fail' ? 'text-red-300' : 'text-gray-400'}`}>{it.note}</div>
+                          <div className={`text-base mt-1.5 leading-relaxed ${it.status === 'fail' ? 'text-red-300' : 'text-gray-400'}`}>{it.note}</div>
                         )}
                         {it.photos && it.photos.length > 0 && (
-                          <div className="grid grid-cols-2 sm:grid-cols-3 print:grid-cols-4 gap-2 mt-2.5">
+                          <div className="grid grid-cols-2 sm:grid-cols-3 print:grid-cols-4 gap-2 mt-3">
                             {it.photos.map(p => (
-                              <button type="button" key={p.key} onClick={() => viewer.open({ url: p.url, name: p.name })} className="block">
-                                <img src={p.url} alt={p.name} loading="lazy" className="w-full aspect-[4/3] object-cover border border-gray-700" />
+                              <button type="button" key={p.key} onClick={() => viewer.open({ url: ppiPhotoUrl(record.id, p.key, true), name: p.name })} className="block bg-white/5">
+                                <img src={ppiPhotoUrl(record.id, p.key)} alt={p.name} loading="lazy" decoding="async" className="w-full aspect-[4/3] object-cover border border-white/10" />
                               </button>
                             ))}
                           </div>
@@ -8952,17 +9001,17 @@ export function PPIPage() {
             </div>
 
             {record.overallNotes && (
-              <div className="bg-gray-900 border border-gray-700 px-5 py-4 mb-8">
-                <div className="text-gray-400 text-sm font-bold uppercase tracking-widest mb-2">Overall Notes</div>
-                <div className="text-gray-100 text-base leading-relaxed whitespace-pre-wrap">{record.overallNotes}</div>
+              <div className="bg-white/5 border border-white/10 px-5 py-5 mb-8">
+                <div className="text-gray-500 text-sm font-bold uppercase tracking-widest mb-2">Overall Notes</div>
+                <div className="text-white text-lg leading-relaxed whitespace-pre-wrap">{record.overallNotes}</div>
               </div>
             )}
 
-            <button onClick={() => window.print()} className="no-print w-full border border-gray-700 text-gray-400 hover:border-white hover:text-white text-sm font-bold uppercase tracking-widest py-3.5 transition-colors">
+            <button onClick={() => window.print()} className="no-print w-full border border-white/20 text-gray-300 hover:border-white hover:text-white text-sm font-bold uppercase tracking-widest py-4 transition-colors">
               Export / Print This Inspection
             </button>
-            <div className="text-gray-500 text-sm leading-relaxed mt-4">{DIAGNOSTIC_SHORT}</div>
-            <div className="text-gray-500 text-sm text-center mt-4">Questions? Call or text <span className="text-gray-300">480-757-0476</span> · GID Garage · Flagstaff, AZ</div>
+            <div className="text-gray-500 text-base leading-relaxed mt-5">{DIAGNOSTIC_SHORT}</div>
+            <div className="text-gray-500 text-base text-center mt-5">Questions? Call or text <span className="text-gray-300">480-757-0476</span> · GID Garage · Flagstaff, AZ</div>
           </div>
         </div>
       </div>
@@ -8970,6 +9019,7 @@ export function PPIPage() {
     </div>
   );
 }
+
 
 function usePersistentNotes(categoryId: string) {
   const [notes, setNotes] = useState<HubNote[]>([]);
