@@ -18,6 +18,7 @@ export const jobOps = () => (opsPromise ||= import('../../JobOps').then(async m 
 }));
 
 const full = new Map<string, Job>();
+const localAt = new Map<string, number>(); // id -> time of the last local edit (putJob)
 const pending = new Map<string, Promise<Job | null>>();
 let list: { at: number; jobs: Job[] } | null = null;
 let listPending: Promise<Job[]> | null = null;
@@ -35,9 +36,13 @@ export function cachedJob(id: string): Job | undefined { return full.get(id); }
 export function loadJob(id: string, fresh = false): Promise<Job | null> {
   if (!fresh && full.has(id)) return Promise.resolve(full.get(id)!);
   if (!fresh && pending.has(id)) return pending.get(id)!;
+  const started = Date.now();
   const p = jobOps().then(m => m.getJobById(id)).then(job => {
     pending.delete(id);
-    if (job) { full.set(id, job); remember(job); notify(); }
+    // A refresh that started before a local edit (putJob) would put the old copy back.
+    if (job && (localAt.get(id) || 0) > started) return full.get(id) ?? job;
+    const old = full.get(id);
+    if (job && (!old || JSON.stringify(old) !== JSON.stringify(job))) { full.set(id, job); remember(job); notify(); }
     return job;
   }, e => { pending.delete(id); throw e; });
   pending.set(id, p);
@@ -60,6 +65,7 @@ export function loadAllJobs(fresh = false): Promise<Job[]> {
 
 // After any write: update every cached copy so all open views agree.
 export function putJob(job: Job, title?: string) {
+  localAt.set(job.id, Date.now());
   if ((job as { status?: string }).status === 'deleted') {
     full.delete(job.id);
     if (list) list = { ...list, jobs: list.jobs.filter(j => j.id !== job.id) };
@@ -79,8 +85,14 @@ export function useJobs(ids: string[]) {
     const fn = () => bump(n => n + 1);
     listeners.add(fn);
     setError(null);
-    for (const id of key.split(',').filter(Boolean)) loadJob(id).catch(e => setError(e instanceof Error ? e.message : String(e)));
-    return () => { listeners.delete(fn); };
+    const ids = key.split(',').filter(Boolean);
+    for (const id of ids) loadJob(id).catch(e => setError(e instanceof Error ? e.message : String(e)));
+    // Changes made elsewhere (admin, the phone, a customer signing or paying) show up
+    // while the card is open: re-read every 30 s while visible and on return to the tab.
+    const refresh = () => { if (!document.hidden) for (const id of ids.slice(0, 8)) loadJob(id, true).catch(() => {}); };
+    const t = setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { listeners.delete(fn); clearInterval(t); document.removeEventListener('visibilitychange', refresh); };
   }, [key]);
   return { jobs: ids.map(id => full.get(id) ?? null), error };
 }
