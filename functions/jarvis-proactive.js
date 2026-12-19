@@ -28,6 +28,7 @@ import { leadFollowUpReason, unpaidJobs, isCancelled, reminderRepeatDays, nextRe
 import { createSeoStore } from './_lib/seo/store.js';
 import { createSeoOps } from './_lib/seo/ops.js';
 import { runHealth } from './_lib/alerts.js';
+import { runGalleryPick } from './_lib/gallery.js';
 import { callbackList, callbackText } from '../shared/callback-list.js';
 import { pollMetaLeads, newLeadAlert, readJson, writeJson } from './_lib/jarvis-feeds.js';
 
@@ -594,6 +595,17 @@ export async function onRequestPost({ request, env }) {
       if (sent) actions.push(`health_alert:${sent}`);
     } catch (error) {
       errors.push(`health: ${String(error?.message || error)}`);
+    }
+  }
+
+  // Homepage "From the Garage" photos: judge up to 6 new job photos once an hour
+  // (newest first; nothing new = one cheap read). Isolated: never blocks anything else.
+  if (Number(parts.minute) === 23 && env.GID_PHOTOS && env.ANTHROPIC_API_KEY) {
+    try {
+      const r = await runGalleryPick({ env, fetchImpl: (u, i) => fetch(u, i), now });
+      if (r.judged) actions.push(`gallery:${r.picked}/${r.judged}`);
+    } catch (error) {
+      errors.push(`gallery: ${String(error?.message || error)}`);
     }
   }
 
