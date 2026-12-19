@@ -2241,7 +2241,7 @@ export function useAutoSave(key: string, value: string, dirty: boolean, save: (k
 
 // Helper payouts (/admin/pay) — net profit subtracts them on the day paid.
 // [] until pay_migration.sql has run (the server answers [] then).
-export type HelperPayout = { paid_on: string; amount: number };
+export type HelperPayout = { paid_on: string; amount: number; owner_draw?: boolean };
 export function useHelperPayouts(): HelperPayout[] {
   const [payouts, setPayouts] = useState<HelperPayout[]>([]);
   useEffect(() => { adminPost('pay-payouts').then((r: unknown) => setPayouts(Array.isArray(r) ? r as HelperPayout[] : []), () => {}); }, []);
@@ -10556,7 +10556,9 @@ function RevenuePanel() {
 
   const allEntries = rows.flatMap(revenueEntriesFor).filter(e => e.date);
   // Helper pay comes off net profit on the day it was paid (noon UTC = same Arizona day).
-  const allNetProfitEntries = [...rows.flatMap(netProfitEntriesFor), ...helperPayouts.map(p => ({ date: `${p.paid_on}T12:00:00Z`, amount: -Number(p.amount || 0) }))].filter(e => e.date);
+  // The owner's own pay never does (laborPaid in shared/business-metrics.js skips owner_draw;
+  // this chart counted it and showed November $250 under the dashboard).
+  const allNetProfitEntries = [...rows.flatMap(netProfitEntriesFor), ...helperPayouts.filter(p => p.owner_draw !== true).map(p => ({ date: `${p.paid_on}T12:00:00Z`, amount: -Number(p.amount || 0) }))].filter(e => e.date);
 
   const now = new Date();
   const nowPhx = phoenixDateParts(now);
