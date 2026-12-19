@@ -8842,7 +8842,8 @@ const SEED_NOTES: Record<string, string[]> = {
 // InvoicePage/EstimatePage — window.print() -> Save as PDF is the export.
 // Inspection photos for the customer: a public route that only serves photos listed on
 // this report (functions/ppi-photo.js), the small copy unless full is asked for.
-const ppiPhotoUrl = (ppiId: string, key: string, full = false) => `/ppi-photo?id=${encodeURIComponent(ppiId)}&key=${encodeURIComponent(key)}${full ? '&full=1' : ''}`;
+// The viewer opens this same URL, so a tapped photo shows instantly from cache.
+const ppiPhotoUrl = (ppiId: string, key: string) => `/ppi-photo?id=${encodeURIComponent(ppiId)}&key=${encodeURIComponent(key)}`;
 
 export function PPIPage() {
   const viewer = useDocViewer({ history: false });
@@ -8936,7 +8937,7 @@ export function PPIPage() {
       <div className="max-w-3xl mx-auto print-full print-doc">
         <div className="sm:bg-white/5 sm:border border-white/10">
           <div className="px-5 sm:px-8 pt-8 pb-6 border-b border-white/10">
-            <a href="/" className="text-red-500 text-sm font-bold uppercase tracking-[0.25em]">GID Garage · Flagstaff, AZ</a>
+            <a href="/" className="text-red-500 text-lg sm:text-xl font-black uppercase tracking-[0.2em]">GID Garage · Flagstaff, AZ</a>
             <h1 className="text-white text-4xl sm:text-5xl font-black tracking-tight leading-[1.05] mt-2">Pre-Purchase Inspection</h1>
             {record.name && <div className="text-gray-300 text-xl sm:text-2xl font-bold mt-2">{record.name}</div>}
             <div className="flex items-center gap-3 flex-wrap mt-3">
@@ -8987,7 +8988,7 @@ export function PPIPage() {
                         {it.photos && it.photos.length > 0 && (
                           <div className="grid grid-cols-2 sm:grid-cols-3 print:grid-cols-4 gap-2 mt-3">
                             {it.photos.map(p => (
-                              <button type="button" key={p.key} onClick={() => viewer.open({ url: ppiPhotoUrl(record.id, p.key, true), name: p.name })} className="block bg-white/5">
+                              <button type="button" key={p.key} onClick={() => viewer.open({ url: ppiPhotoUrl(record.id, p.key), name: p.name })} className="block bg-white/5">
                                 <img src={ppiPhotoUrl(record.id, p.key)} alt={p.name} loading="lazy" decoding="async" className="w-full aspect-[4/3] object-cover border border-white/10" />
                               </button>
                             ))}
