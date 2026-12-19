@@ -3998,7 +3998,9 @@ export function JobDetailPanel({ job: initialJob, onClose, onJobUpdate, backLabe
     setJob(initialJob);
   }, [initialJob]);
 
-  const [tab, setTab] = useState<'overview' | 'estimate' | 'payment' | 'inspection'>('overview');
+  const [tab, setTab] = useState<'overview' | 'estimate' | 'payment' | 'inspection' | 'ppi'>('overview');
+  // Pre-purchase inspection jobs get the PPI checklist where Inspection usually is (owner, 2026-12-18).
+  const ppiJob = isPPIJob(job);
   const [editingAppt, setEditingAppt] = useState(false);
   const [apptSaving, setApptSaving] = useState(false);
   const [apptErr, setApptErr] = useState<string | null>(null);
@@ -4250,12 +4252,12 @@ export function JobDetailPanel({ job: initialJob, onClose, onJobUpdate, backLabe
 
         {/* Tabs */}
         <div className="no-print flex border-b border-gray-800">
-          {(['overview', 'estimate', 'payment', 'inspection'] as const).map(t => (
+          {(['overview', 'estimate', 'payment', ppiJob ? 'ppi' : 'inspection'] as const).map(t => (
             <button key={t} onClick={() => setTab(t)}
               className={`text-xs font-bold uppercase tracking-widest px-5 py-3 transition-colors border-b-2 -mb-px ${
                 tab === t ? 'border-red-600 text-white' : 'border-transparent text-gray-600 hover:text-gray-300'
               }`}>
-              {t === 'overview' ? '📋 Overview' : t === 'estimate' ? '📝 Estimate' : t === 'payment' ? '💳 Payment' : '🔍 Inspection'}
+              {t === 'overview' ? '📋 Overview' : t === 'estimate' ? '📝 Estimate' : t === 'payment' ? '💳 Payment' : t === 'ppi' ? '🔍 PPI' : '🔍 Inspection'}
             </button>
           ))}
         </div>
@@ -4601,7 +4603,8 @@ export function JobDetailPanel({ job: initialJob, onClose, onJobUpdate, backLabe
 
 
           {/* INSPECTION TAB */}
-          {tab === 'inspection' && <InspectionPanel job={job} onUpdate={handleUpdate} />}
+          {tab === 'inspection' && !ppiJob && <InspectionPanel job={job} onUpdate={handleUpdate} />}
+          {tab === 'ppi' && ppiJob && <JobPPITab job={job} />}
         </div>
       </div>
 
@@ -5855,25 +5858,303 @@ export function ExternalLeadModal({ onClose, onAdded, jobs, inspection = false }
 // VIN, customer, phone, or email) -> form/checklist with Save & Close
 // (resume later) -> Complete -> copy link / send email, mirroring
 // ExternalLeadModal's step-3 pattern.
-function PrePIModal({ onClose, onNewEstimate }: { onClose: () => void; onNewEstimate: () => void }) {
+// ── PPI EDITOR ───────────────────────────────────────────────────────────────
+// One editor for the PrePI window and the job's PPI tab (owner, 2026-12-18):
+// autosaves 1.5s after any change (no Save button), several photos at once,
+// big Pass/Fail/N/A buttons, "All pass" per section, progress, and the share
+// step (link, email, customer view) right at the bottom.
+export const isPPIJob = (job: Job) =>
+  job.service === 'ppi' || (job.lineItems || []).some(li => li.label === PPI_LINE_LABEL) || String(job.notes || '').startsWith(`[${PPI_LINE_LABEL}]`);
+
+function ppiRow(rec: PPIRecord, completing = false) {
+  const now = new Date().toISOString();
+  return {
+    id: rec.id, name: rec.name, vin: rec.vin, fname: rec.fname, lname: rec.lname, phone: rec.phone, email: rec.email, vehicle: rec.vehicle,
+    checklist: JSON.stringify(rec.checklist), overall_notes: rec.overallNotes,
+    status: completing ? 'COMPLETE' : rec.status, updated_at: now,
+    ...(completing ? { completed_at: now } : {}),
+  };
+}
+
+export function PPIEditor({ initial, onClose }: { initial: PPIRecord; onClose?: () => void }) {
   const viewer = useDocViewer();
-  const [mode, setMode] = useState<'loading' | 'picker' | 'form' | 'done'>('loading');
+  const [record, setRecord] = useState<PPIRecord>(initial);
+  const [dirty, setDirty] = useState(false);
+  const [save, setSave] = useState<'saved' | 'saving' | 'error'>('saved');
+  const [uploading, setUploading] = useState<Record<string, number>>({});
+  const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
+  const [err, setErr] = useState<string | null>(null);
+  const [completing, setCompleting] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [sendTo, setSendTo] = useState(initial.email || '');
+  const [sending, setSending] = useState(false);
+  const [sentOk, setSentOk] = useState(false);
+  const created = useRef(!!initial.createdAt);
+  const latest = useRef(record); latest.current = record;
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const photoInput = useRef<HTMLInputElement>(null);
+  const photoItem = useRef<string | null>(null);
+
+  const edit = (fn: (r: PPIRecord) => PPIRecord) => { setRecord(fn); setDirty(true); };
+  // Saves run one at a time; the first one creates the row.
+  const persist = (completing = false) => {
+    const run = queue.current.then(async () => {
+      const row = ppiRow(latest.current, completing);
+      setSave('saving');
+      if (created.current) await patchPPI(row.id, row);
+      else { await insertPPI(row); created.current = true; }
+      setSave('saved');
+    });
+    queue.current = run.catch(() => { setSave('error'); });
+    return run;
+  };
+  useEffect(() => {
+    if (!dirty) return;
+    const t = setTimeout(() => { setDirty(false); void persist().catch(() => {}); }, 1500);
+    return () => clearTimeout(t);
+  }, [record, dirty]);
+  const dirtyRef = useRef(dirty); dirtyRef.current = dirty;
+  const uploadingCount = useRef(0); uploadingCount.current = Object.values(uploading).reduce((a, b) => a + b, 0);
+  // Leaving with a change not yet saved: save it now, and warn on tab close.
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => { if (dirtyRef.current || uploadingCount.current) { e.preventDefault(); e.returnValue = ''; } };
+    window.addEventListener('beforeunload', warn);
+    return () => { window.removeEventListener('beforeunload', warn); if (dirtyRef.current) void persist().catch(() => {}); };
+  }, []);
+
+  function setField(k: keyof PPIRecord, v: string) {
+    const next = k === 'vin' ? cleanVin(v) : v;
+    edit(r => ({ ...r, [k]: next }));
+    setFieldErr(p => ({ ...p, [k]: '' }));
+    if (k === 'vin' && next.length === 17 && vinCheckDigitOk(next)) {
+      decodeVin(next)
+        .then(d => edit(prev => (prev.vin === next ? { ...prev, vehicle: d.short } : prev)))
+        .catch(() => setFieldErr(p => ({ ...p, vin: 'Could not decode this VIN. Check for a typo.' })));
+    }
+  }
+  const setItem = (id: string, patch: Partial<PPIChecklistItem>) => edit(r => ({ ...r, checklist: r.checklist.map(it => (it.id === id ? { ...it, ...patch } : it)) }));
+  function setStatus(it: PPIChecklistItem, s: PPIItemStatus) {
+    const next = it.status === s ? '' : s;
+    setItem(it.id, { status: next as PPIItemStatus });
+    if (next === 'fail') setTimeout(() => document.getElementById(`ppi-note-${it.id}`)?.focus(), 50);
+  }
+  const allPass = (items: PPIChecklistItem[]) => edit(r => ({ ...r, checklist: r.checklist.map(it => (items.some(x => x.id === it.id) && !it.status ? { ...it, status: 'pass' as PPIItemStatus } : it)) }));
+
+  function pickPhotos(itemId: string) { photoItem.current = itemId; photoInput.current?.click(); }
+  async function onPhotos(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    const itemId = photoItem.current;
+    e.target.value = '';
+    if (!files.length || !itemId) return;
+    setErr(null);
+    setUploading(u => ({ ...u, [itemId]: (u[itemId] || 0) + files.length }));
+    let failed = 0;
+    // Three at a time: fast on good signal, doesn't choke a weak one.
+    const todo = [...files];
+    await Promise.all([0, 1, 2].map(async () => {
+      for (let f = todo.shift(); f; f = todo.shift()) {
+        try {
+          const photo = await uploadPPIPhoto(latest.current.id, f);
+          edit(r => ({ ...r, checklist: r.checklist.map(it => (it.id === itemId ? { ...it, photos: [...it.photos, photo] } : it)) }));
+        } catch { failed++; }
+        setUploading(u => ({ ...u, [itemId]: Math.max(0, (u[itemId] || 1) - 1) }));
+      }
+    }));
+    if (failed) setErr(`${failed} photo${failed === 1 ? '' : 's'} didn't upload. Try ${failed === 1 ? 'it' : 'them'} again.`);
+  }
+  const removePhoto = (itemId: string, key: string) => edit(r => ({ ...r, checklist: r.checklist.map(it => (it.id === itemId ? { ...it, photos: it.photos.filter(p => p.key !== key) } : it)) }));
+
+  async function complete() {
+    const errs: Record<string, string> = {};
+    if (!record.vin) errs.vin = 'Required';
+    if (!record.fname) errs.fname = 'Required';
+    if (!record.phone) errs.phone = 'Required';
+    setFieldErr(errs);
+    if (Object.keys(errs).length) { setErr('Fill in the boxes marked in red first.'); window.scrollTo?.({ top: 0, behavior: 'smooth' }); return; }
+    if (uploadingCount.current) { setErr('Wait for the photos to finish uploading.'); return; }
+    setCompleting(true); setErr(null); setDirty(false);
+    try {
+      await persist(true);
+      setRecord(r => ({ ...r, status: 'COMPLETE', completedAt: new Date().toISOString() }));
+    } catch (e: any) { setErr(e.message ?? 'Could not complete. Try again.'); }
+    finally { setCompleting(false); }
+  }
+  const docUrl = `https://gidgarage.com/ppi?id=${record.id}`;
+  function copyLink() {
+    navigator.clipboard.writeText(docUrl).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); })
+      .catch(() => alert(`Couldn't copy automatically. Here's the link:\n\n${docUrl}`));
+  }
+  async function sendEmail() {
+    if (!sendTo) return;
+    setSending(true); setErr(null);
+    try { await sendPPIEmail(record, sendTo); setSentOk(true); }
+    catch (e: any) { setErr(e.message ?? 'Send failed. Try again.'); }
+    finally { setSending(false); }
+  }
+
+  const inp = (k: 'name' | 'vin' | 'fname' | 'lname' | 'phone' | 'email' | 'vehicle', label: string, opts: { placeholder?: string; uppercase?: boolean; type?: string } = {}) => (
+    <div>
+      <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${fieldErr[k] ? 'text-red-500' : 'text-gray-500'}`}>{label}</label>
+      <input type={opts.type || 'text'} placeholder={opts.placeholder} value={record[k]} onChange={e => setField(k, e.target.value)}
+        className={`w-full bg-white/5 text-white text-base px-3 py-3 outline-none border transition-colors ${opts.uppercase ? 'uppercase tracking-wider font-mono' : ''} ${fieldErr[k] ? 'border-red-500' : 'border-white/10 focus:border-red-600'}`} />
+      {fieldErr[k] && <div className="text-red-500 text-xs mt-0.5">{fieldErr[k]}</div>}
+    </div>
+  );
+  const grouped = Object.entries(record.checklist.reduce<Record<string, PPIChecklistItem[]>>((acc, it) => { (acc[it.category] ||= []).push(it); return acc; }, {}));
+  const done = record.checklist.filter(it => it.status).length;
+  const fails = record.checklist.filter(it => it.status === 'fail').length;
+  const busy = uploadingCount.current > 0;
+  const saveLabel = busy ? 'Uploading photos…' : save === 'error' ? 'Not saved. Check signal' : save === 'saving' || dirty ? 'Saving…' : created.current ? '✓ Saved' : 'Not started';
+
+  return (
+    <div>
+      <input ref={photoInput} type="file" accept="image/*" multiple className="hidden" onChange={onPhotos} />
+
+      {/* Sticky progress + save state, so it's always clear nothing is lost. */}
+      <div className="sticky top-0 z-10 bg-[#0f0f0f]/95 backdrop-blur border-b border-white/10 -mx-1 px-1 py-2.5 mb-5 flex items-center gap-3">
+        <div className="flex-1">
+          <div className="flex justify-between text-xs font-bold uppercase tracking-wider mb-1">
+            <span className="text-gray-400">{done} / {record.checklist.length} checked{fails ? <span className="text-red-400"> · {fails} failed</span> : null}</span>
+            <span className={save === 'error' ? 'text-red-400' : busy || save === 'saving' || dirty ? 'text-yellow-400' : 'text-emerald-400'}>{saveLabel}</span>
+          </div>
+          <div className="h-1.5 bg-white/10"><div className="h-full bg-red-600 transition-all" style={{ width: `${(done / Math.max(1, record.checklist.length)) * 100}%` }} /></div>
+        </div>
+        {save === 'error' && <button onClick={() => void persist().catch(() => {})} className="text-xs font-bold uppercase tracking-wider border border-red-700 text-red-300 px-3 py-2">Retry</button>}
+      </div>
+
+      <div className="mb-3">{inp('name', 'Name This Inspection', { placeholder: 'e.g. "2019 F-150 for Smith"' })}</div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+        {inp('vin', 'VIN', { placeholder: '1FTFW1E5...', uppercase: true })}
+        {inp('vehicle', 'Vehicle (Year/Make/Model)', { placeholder: '2019 Ford F-150' })}
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+        {inp('fname', 'Customer First Name')}
+        {inp('lname', 'Customer Last Name')}
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
+        {inp('phone', 'Phone', { type: 'tel', placeholder: '(555) 555-5555' })}
+        {inp('email', 'Email', { type: 'email', placeholder: 'customer@email.com' })}
+      </div>
+
+      <div className="space-y-8 mb-8">
+        {grouped.map(([category, items]) => {
+          const left = items.filter(it => !it.status).length;
+          return (
+            <div key={category}>
+              <div className="flex items-center justify-between gap-3 border-b border-white/20 pb-2 mb-3">
+                <div className="text-white text-base font-black uppercase tracking-widest">{category} <span className="text-gray-500 text-xs font-bold">{items.length - left}/{items.length}</span></div>
+                {left > 0 && <button type="button" onClick={() => allPass(items)} className="text-xs font-bold uppercase tracking-wider border border-emerald-800 text-emerald-400 hover:bg-emerald-900/30 px-3 py-1.5">Rest pass ✓</button>}
+              </div>
+              <div className="space-y-2">
+                {items.map(it => (
+                  <div key={it.id} className={`bg-white/5 border px-3 py-3 ${it.status === 'fail' ? 'border-red-800' : 'border-white/10'}`}>
+                    <div className="flex items-center justify-between gap-3 mb-2.5">
+                      <div className="text-gray-100 text-base flex-1">{it.label}</div>
+                      <div className="flex gap-1.5 flex-shrink-0">
+                        {(['pass', 'fail', 'na'] as PPIItemStatus[]).map(s => (
+                          <button key={s} type="button" onClick={() => setStatus(it, s)}
+                            className={`min-w-[52px] py-2 text-xs font-bold uppercase tracking-wider border transition-colors ${
+                              it.status === s
+                                ? s === 'pass' ? 'bg-emerald-600 border-emerald-600 text-white' : s === 'fail' ? 'bg-red-600 border-red-600 text-white' : 'bg-gray-600 border-gray-600 text-white'
+                                : 'border-white/15 text-gray-500 hover:text-white hover:border-gray-400'}`}>
+                            {s === 'na' ? 'N/A' : s === 'pass' ? 'Pass' : 'Fail'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <input id={`ppi-note-${it.id}`} type="text" value={it.note} onChange={e => setItem(it.id, { note: e.target.value })}
+                      placeholder={it.status === 'fail' ? 'What did you find?' : 'Note (optional)…'}
+                      className={`w-full bg-black/40 border text-white text-sm px-3 py-2.5 outline-none mb-2.5 ${it.status === 'fail' ? 'border-red-900 focus:border-red-600' : 'border-white/10 focus:border-red-600'}`} />
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {it.photos.map(p => (
+                        <div key={p.key} className="relative flex-shrink-0">
+                          <button type="button" onClick={() => viewer.open({ url: p.url, name: p.name })}>
+                            <img src={p.url} alt={p.name} loading="lazy" className="w-16 h-16 object-cover border border-white/15" />
+                          </button>
+                          <button type="button" onClick={() => removePhoto(it.id, p.key)} aria-label="Remove photo"
+                            className="absolute -top-2 -right-2 w-6 h-6 bg-red-600 hover:bg-red-500 text-white text-xs flex items-center justify-center leading-none">✕</button>
+                        </div>
+                      ))}
+                      {Array.from({ length: uploading[it.id] || 0 }).map((_, i) => (
+                        <div key={`up-${i}`} className="w-16 h-16 flex-shrink-0 border border-white/15 bg-white/5 flex items-center justify-center text-gray-500 text-xs animate-pulse">Uploading</div>
+                      ))}
+                      <button type="button" onClick={() => pickPhotos(it.id)}
+                        className="h-16 px-3 flex-shrink-0 border border-dashed border-white/20 text-gray-400 hover:border-red-600 hover:text-white text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors">
+                        📷 {it.photos.length ? 'More' : 'Photos'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <label className="block text-xs font-bold uppercase tracking-wider mb-1 text-gray-500">Overall Notes</label>
+      <textarea value={record.overallNotes} onChange={e => setField('overallNotes', e.target.value)} rows={4}
+        placeholder="Summary, recommendations, anything worth flagging up front…"
+        className="w-full bg-white/5 border border-white/10 text-white text-base px-3 py-3 outline-none focus:border-red-600 mb-5" />
+
+      {err && <div className="text-red-400 text-sm mb-3">{err}</div>}
+
+      {record.status !== 'COMPLETE' ? (
+        <div className="flex gap-2">
+          {onClose && <button onClick={onClose} className="flex-1 border border-white/20 hover:border-white text-white text-sm font-bold uppercase tracking-widest py-3.5">Close</button>}
+          <button onClick={complete} disabled={completing} className="flex-[2] bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-sm font-bold uppercase tracking-widest py-3.5">
+            {completing ? 'Completing…' : 'Complete & Share'}
+          </button>
+        </div>
+      ) : (
+        <div className="bg-white/5 border border-white/10 p-4 space-y-3">
+          <div className="text-emerald-400 text-sm font-bold uppercase tracking-widest">✓ Complete · changes still save and show on the customer's report</div>
+          <div className="flex gap-2">
+            <input readOnly value={docUrl} onClick={e => (e.target as HTMLInputElement).select()} className="flex-1 min-w-0 bg-black/40 border border-white/10 text-gray-300 text-xs px-3 py-2.5 outline-none font-mono" />
+            <button onClick={copyLink} className={`px-4 py-2.5 text-xs font-bold uppercase tracking-widest flex-shrink-0 ${copied ? 'bg-emerald-600 text-white' : 'bg-white/10 text-white hover:bg-white/20'}`}>{copied ? '✓ Copied' : 'Copy'}</button>
+          </div>
+          <a href={docUrl} target="_blank" rel="noopener noreferrer" className="block text-center border border-white/20 hover:border-white text-white text-xs font-bold uppercase tracking-widest py-2.5">Open what the customer sees</a>
+          <div className="flex gap-2">
+            <input type="email" value={sendTo} onChange={e => { setSendTo(e.target.value); setSentOk(false); }} placeholder="customer@email.com"
+              className="flex-1 min-w-0 bg-black/40 border border-white/10 text-white text-sm px-3 py-2.5 outline-none focus:border-red-600" />
+            <button onClick={sendEmail} disabled={sending || !sendTo} className={`px-4 py-2.5 text-xs font-bold uppercase tracking-widest flex-shrink-0 disabled:opacity-50 ${sentOk ? 'bg-emerald-600 text-white' : 'bg-red-600 hover:bg-red-500 text-white'}`}>
+              {sending ? 'Sending…' : sentOk ? '✓ Sent' : 'Email it'}
+            </button>
+          </div>
+          {onClose && <button onClick={onClose} className="w-full border border-white/20 hover:border-white text-white text-sm font-bold uppercase tracking-widest py-3">Done</button>}
+        </div>
+      )}
+      <DocViewerModal doc={viewer.doc} onClose={viewer.close} />
+    </div>
+  );
+}
+
+// The job's PPI tab: opens PPI-<job id>, or starts one filled in from the job.
+function JobPPITab({ job }: { job: Job }) {
+  const [rec, setRec] = useState<PPIRecord | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setRec(null); setFailed(false);
+    adminPost('get-ppi', { id: `PPI-${job.id}` }).then((row: any) => {
+      if (!live) return;
+      setRec(row ? mapPPI(row) : {
+        id: `PPI-${job.id}`, name: '', vin: job.vin || '', fname: job.fname || '', lname: job.lname || '', phone: job.phone || '', email: job.email || '', vehicle: job.vehicle || '',
+        checklist: defaultPPIChecklist(), overallNotes: '', status: 'DRAFT', createdAt: '', updatedAt: '', completedAt: null,
+      });
+    }, () => live && setFailed(true));
+    return () => { live = false; };
+  }, [job.id]);
+  if (failed) return <div className="text-red-400 text-sm">Couldn't load the inspection. Check signal and reopen the tab.</div>;
+  if (!rec) return <div className="text-gray-500 text-xs font-bold uppercase tracking-widest py-8 text-center">Loading inspection…</div>;
+  return <PPIEditor key={rec.id} initial={rec} />;
+}
+
+function PrePIModal({ onClose, onNewEstimate }: { onClose: () => void; onNewEstimate: () => void }) {
+  const [mode, setMode] = useState<'loading' | 'picker' | 'form'>('loading');
   const [allPPIs, setAllPPIs] = useState<PPIRecord[]>([]);
   const [search, setSearch] = useState('');
   const [record, setRecord] = useState<PPIRecord | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [completing, setCompleting] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
-  const [savedFlash, setSavedFlash] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [sendTo, setSendTo] = useState('');
-  const [sending, setSending] = useState(false);
-  const [sentOk, setSentOk] = useState(false);
-  const [uploadingItemId, setUploadingItemId] = useState<string | null>(null);
   const backdropDown = useRef(false);
-  const photoInputRef = useRef<HTMLInputElement>(null);
-  const photoInputItemId = useRef<string | null>(null);
 
   useEffect(() => {
     listAllPPIs()
@@ -5897,165 +6178,6 @@ function PrePIModal({ onClose, onNewEstimate }: { onClose: () => void; onNewEsti
     setMode('form');
   }
 
-  function setField(k: keyof PPIRecord, v: string) {
-    if (!record) return;
-    const next = k === 'vin' ? cleanVin(v) : v;
-    setRecord({ ...record, [k]: next });
-    setFieldErr(p => ({ ...p, [k]: '' }));
-    // Full valid VIN: overwrite Vehicle with the NHTSA decode (year make model).
-    if (k === 'vin' && next.length === 17 && vinCheckDigitOk(next)) {
-      decodeVin(next)
-        .then(d => setRecord(prev => (prev && prev.vin === next ? { ...prev, vehicle: d.short } : prev)))
-        .catch(() => setFieldErr(p => ({ ...p, vin: 'Could not decode this VIN. Check for a typo.' })));
-    }
-  }
-  function setItem(id: string, patch: Partial<PPIChecklistItem>) {
-    if (!record) return;
-    setRecord({ ...record, checklist: record.checklist.map(it => it.id === id ? { ...it, ...patch } : it) });
-  }
-
-  function triggerPhotoPicker(itemId: string) {
-    photoInputItemId.current = itemId;
-    photoInputRef.current?.click();
-  }
-  async function handlePhotoFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    const itemId = photoInputItemId.current;
-    e.target.value = '';
-    if (!file || !itemId || !record) return;
-    setUploadingItemId(itemId);
-    setErr(null);
-    try {
-      const photo = await uploadPPIPhoto(record.id, file);
-      setRecord(prev => prev ? { ...prev, checklist: prev.checklist.map(it => it.id === itemId ? { ...it, photos: [...it.photos, photo] } : it) } : prev);
-    } catch (e: any) {
-      setErr(e.message ?? 'Photo upload failed. Try again.');
-    } finally {
-      setUploadingItemId(null);
-    }
-  }
-  function removeItemPhoto(itemId: string, key: string) {
-    if (!record) return;
-    setRecord({ ...record, checklist: record.checklist.map(it => it.id === itemId ? { ...it, photos: it.photos.filter(p => p.key !== key) } : it) });
-  }
-
-  function validate(): boolean {
-    if (!record) return false;
-    const errs: Record<string, string> = {};
-    if (!record.vin) errs.vin = 'Required';
-    if (!record.fname) errs.fname = 'Required';
-    if (!record.phone) errs.phone = 'Required';
-    setFieldErr(errs);
-    return Object.keys(errs).length === 0;
-  }
-
-  function toRow(rec: PPIRecord, status: 'DRAFT' | 'COMPLETE') {
-    const now = new Date().toISOString();
-    return {
-      id: rec.id,
-      name: rec.name,
-      vin: rec.vin,
-      fname: rec.fname,
-      lname: rec.lname,
-      phone: rec.phone,
-      email: rec.email,
-      vehicle: rec.vehicle,
-      checklist: JSON.stringify(rec.checklist),
-      overall_notes: rec.overallNotes,
-      status,
-      updated_at: now,
-      ...(status === 'COMPLETE' ? { completed_at: now } : {}),
-    };
-  }
-
-  async function handleSaveAndClose() {
-    if (!record) return;
-    if (!validate()) return;
-    setSaving(true);
-    setErr(null);
-    try {
-      const isNewRow = !record.createdAt;
-      if (isNewRow) {
-        await insertPPI(toRow(record, 'DRAFT'));
-      } else {
-        await patchPPI(record.id, toRow(record, 'DRAFT'));
-      }
-      setSavedFlash(true);
-      setTimeout(() => { setSavedFlash(false); onClose(); }, 700);
-    } catch (e: any) {
-      setErr(e.message ?? 'Save failed. Try again.');
-      setSaving(false);
-    }
-  }
-
-  async function handleComplete() {
-    if (!record) return;
-    if (!validate()) return;
-    setCompleting(true);
-    setErr(null);
-    try {
-      const isNewRow = !record.createdAt;
-      if (isNewRow) {
-        const saved = await insertPPI(toRow(record, 'COMPLETE'));
-        setRecord(saved);
-      } else {
-        await patchPPI(record.id, toRow(record, 'COMPLETE'));
-        setRecord({ ...record, status: 'COMPLETE' });
-      }
-      setSendTo(record.email || '');
-      setMode('done');
-    } catch (e: any) {
-      setErr(e.message ?? 'Could not complete. Try again.');
-    } finally {
-      setCompleting(false);
-    }
-  }
-
-  const docUrl = record ? `https://gidgarage.com/ppi?id=${record.id}` : '';
-  function copyLink() {
-    navigator.clipboard.writeText(docUrl).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); })
-      .catch(() => alert(`Couldn't copy automatically — here's the link:\n\n${docUrl}`));
-  }
-  async function handleSendEmail() {
-    if (!record || !sendTo) return;
-    setSending(true);
-    setErr(null);
-    try {
-      await sendPPIEmail(record, sendTo);
-      setSentOk(true);
-    } catch (e: any) {
-      setErr(e.message ?? 'Send failed. Try again.');
-    } finally {
-      setSending(false);
-    }
-  }
-
-  function exportPPI() {
-    if (!record) return;
-    window.open(docUrl, '_blank', 'noopener,noreferrer');
-  }
-
-  const inp = (k: 'name' | 'vin' | 'fname' | 'lname' | 'phone' | 'email' | 'vehicle', label: string, opts: { placeholder?: string; uppercase?: boolean; type?: string } = {}) => (
-    <div>
-      <label className={`block text-xs font-bold uppercase tracking-wider mb-1 ${fieldErr[k] ? 'text-red-500' : 'text-gray-500'}`}>{label}</label>
-      <input
-        type={opts.type || 'text'}
-        placeholder={opts.placeholder}
-        value={record ? (record as any)[k] : ''}
-        onChange={e => setField(k, e.target.value)}
-        className={`w-full bg-gray-900 text-white text-sm px-3 py-2.5 outline-none border transition-colors ${opts.uppercase ? 'uppercase tracking-wider font-mono' : ''} ${fieldErr[k] ? 'border-red-500' : 'border-gray-700 focus:border-blue-600'}`}
-      />
-      {fieldErr[k] && <div className="text-red-500 text-xs mt-0.5">{fieldErr[k]}</div>}
-    </div>
-  );
-
-  const grouped = record ? Object.entries(
-    record.checklist.reduce<Record<string, PPIChecklistItem[]>>((acc, it) => {
-      (acc[it.category] ||= []).push(it);
-      return acc;
-    }, {})
-  ) : [];
-
   const filteredList = allPPIs.filter(p => {
     if (!search.trim()) return true;
     const q = search.trim().toLowerCase();
@@ -6070,16 +6192,13 @@ function PrePIModal({ onClose, onNewEstimate }: { onClose: () => void; onNewEsti
 
   return (
     <div
-      className="fixed inset-0 z-[9999] bg-black/80 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] bg-black/80 flex items-center justify-center p-0 sm:p-4"
       onMouseDown={e => { backdropDown.current = e.target === e.currentTarget; }}
-      onClick={e => { if (e.target === e.currentTarget && backdropDown.current) onClose(); backdropDown.current = false; }}
+      onClick={e => { if (e.target === e.currentTarget && backdropDown.current && mode !== 'form') onClose(); backdropDown.current = false; }}
     >
-      <div className="bg-[#0f0f0f] border border-gray-800 w-full max-w-2xl p-7 relative overflow-y-auto max-h-[90vh]">
-        <button onClick={onClose} className="absolute top-4 right-4 w-8 h-8 border border-gray-700 text-gray-500 hover:border-blue-600 hover:text-white flex items-center justify-center transition-colors">✕</button>
-        <div className="w-8 h-1 bg-blue-500 mb-4" />
-
-        {/* hidden file input shared by every checklist item's photo button */}
-        <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoFileChosen} />
+      <div className="bg-[#0f0f0f] border border-gray-800 w-full max-w-2xl p-5 sm:p-7 relative overflow-y-auto h-full sm:h-auto sm:max-h-[92vh]">
+        <button onClick={onClose} className="absolute top-4 right-4 z-20 w-9 h-9 border border-gray-700 text-gray-400 hover:border-red-600 hover:text-white flex items-center justify-center transition-colors">✕</button>
+        <div className="w-8 h-1 bg-red-600 mb-4" />
 
         {mode === 'loading' && (
           <div className="text-gray-600 text-xs font-bold uppercase tracking-widest py-8 text-center">Loading…</div>
@@ -6092,7 +6211,7 @@ function PrePIModal({ onClose, onNewEstimate }: { onClose: () => void; onNewEsti
 
             <button
               onClick={onNewEstimate}
-              className="w-full bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold uppercase tracking-widest py-3.5 transition-colors mb-2 flex items-center justify-center gap-2"
+              className="w-full bg-red-600 hover:bg-red-500 text-white text-sm font-bold uppercase tracking-widest py-3.5 transition-colors mb-2 flex items-center justify-center gap-2"
             >
               <span className="text-base leading-none">+</span> New Inspection Estimate
             </button>
@@ -6107,7 +6226,7 @@ function PrePIModal({ onClose, onNewEstimate }: { onClose: () => void; onNewEsti
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                   placeholder="Search by name, VIN, customer, phone, or email…"
-                  className="w-full bg-gray-900 border border-gray-700 text-white px-3 py-2 text-sm focus:border-blue-600 outline-none mb-3"
+                  className="w-full bg-gray-900 border border-gray-700 text-white px-3 py-2 text-sm focus:border-red-600 outline-none mb-3"
                 />
                 <div className="space-y-1.5 max-h-[40vh] overflow-y-auto">
                   {filteredList.length === 0 && (
@@ -6117,7 +6236,7 @@ function PrePIModal({ onClose, onNewEstimate }: { onClose: () => void; onNewEsti
                     <button
                       key={d.id}
                       onClick={() => openRecord(d)}
-                      className="w-full text-left bg-gray-900 border border-gray-800 hover:border-blue-700 px-4 py-3 transition-colors flex items-center justify-between gap-3"
+                      className="w-full text-left bg-gray-900 border border-gray-800 hover:border-red-700 px-4 py-3 transition-colors flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <div className="text-white text-sm font-bold truncate">
@@ -6126,7 +6245,7 @@ function PrePIModal({ onClose, onNewEstimate }: { onClose: () => void; onNewEsti
                         </div>
                         <div className="text-gray-500 text-xs truncate">{d.vehicle || 'No vehicle info yet'} {(d.fname || d.lname) && d.name && `· ${d.fname} ${d.lname}`}</div>
                       </div>
-                      <span className={`text-xs font-bold uppercase tracking-wider flex-shrink-0 px-2 py-1 ${d.status === 'COMPLETE' ? 'bg-blue-900/30 text-blue-400' : 'bg-gray-800 text-gray-500'}`}>
+                      <span className={`text-xs font-bold uppercase tracking-wider flex-shrink-0 px-2 py-1 ${d.status === 'COMPLETE' ? 'bg-emerald-900/30 text-emerald-400' : 'bg-gray-800 text-gray-500'}`}>
                         {d.status === 'COMPLETE' ? 'Complete' : 'Draft'}
                       </span>
                     </button>
@@ -6139,179 +6258,12 @@ function PrePIModal({ onClose, onNewEstimate }: { onClose: () => void; onNewEsti
 
         {mode === 'form' && record && (
           <>
-            <h2 className="text-xl font-black text-white mb-1">Pre-Purchase Inspection</h2>
-            <div className="text-gray-500 text-xs mb-5">Fill out what you can now — save and come back anytime before completing.</div>
-
-            <div className="mb-3">
-              {inp('name', 'Name This Inspection', { placeholder: 'e.g. "2019 F-150 — Smith"' })}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-              {inp('vin', 'VIN', { placeholder: '1FTFW1E5...', uppercase: true })}
-              {inp('vehicle', 'Vehicle (Year/Make/Model)', { placeholder: '2019 Ford F-150' })}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-              {inp('fname', 'Customer First Name')}
-              {inp('lname', 'Customer Last Name')}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
-              {inp('phone', 'Phone', { type: 'tel', placeholder: '(555) 555-5555' })}
-              {inp('email', 'Email', { type: 'email', placeholder: 'customer@email.com' })}
-            </div>
-
-            <div className="space-y-5 mb-6">
-              {grouped.map(([category, items]) => (
-                <div key={category}>
-                  <div className="text-blue-400 text-xs font-bold uppercase tracking-widest mb-2 border-b border-gray-800 pb-1.5">{category}</div>
-                  <div className="space-y-2">
-                    {items.map(it => (
-                      <div key={it.id} className="bg-gray-900/60 border border-gray-800 px-3 py-2.5">
-                        <div className="flex items-center justify-between gap-3 mb-2">
-                          <div className="text-gray-300 text-xs flex-1">{it.label}</div>
-                          <div className="flex gap-1 flex-shrink-0">
-                            {(['pass', 'fail', 'na'] as PPIItemStatus[]).map(s => (
-                              <button
-                                key={s}
-                                type="button"
-                                onClick={() => setItem(it.id, { status: it.status === s ? '' : s })}
-                                className={`w-9 py-1 text-xs font-bold uppercase tracking-wider border transition-colors ${
-                                  it.status === s
-                                    ? s === 'pass' ? 'bg-emerald-600 border-emerald-600 text-white'
-                                    : s === 'fail' ? 'bg-red-600 border-red-600 text-white'
-                                    : 'bg-gray-600 border-gray-600 text-white'
-                                    : 'border-gray-700 text-gray-600 hover:text-white hover:border-gray-500'
-                                }`}
-                              >
-                                {s === 'na' ? 'N/A' : s === 'pass' ? '✓' : '✕'}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <input
-                          type="text"
-                          value={it.note}
-                          onChange={e => setItem(it.id, { note: e.target.value })}
-                          placeholder="Note (optional)…"
-                          className={`w-full bg-gray-950 border text-white text-xs px-2.5 py-1.5 outline-none mb-2 ${it.status === 'fail' ? 'border-red-900/50 focus:border-red-600' : 'border-gray-800 focus:border-blue-600'}`}
-                        />
-
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {it.photos.map(p => (
-                            <div key={p.key} className="relative group flex-shrink-0">
-                              <button type="button" onClick={() => viewer.open({ url: p.url, name: p.name })}>
-                                <img src={p.url} alt={p.name} className="w-10 h-10 object-cover border border-gray-700" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => removeItemPhoto(it.id, p.key)}
-                                className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-red-600 hover:bg-red-500 text-white text-xs flex items-center justify-center leading-none"
-                              >✕</button>
-                            </div>
-                          ))}
-                          <button
-                            type="button"
-                            onClick={() => triggerPhotoPicker(it.id)}
-                            disabled={uploadingItemId === it.id}
-                            className="w-10 h-10 flex-shrink-0 border border-dashed border-gray-700 text-gray-600 hover:border-blue-600 hover:text-blue-400 text-base flex items-center justify-center transition-colors disabled:opacity-40"
-                            title="Add photo"
-                          >
-                            {uploadingItemId === it.id ? '…' : '📷'}
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <label className="block text-xs font-bold uppercase tracking-wider mb-1 text-gray-500">Overall Notes</label>
-            <textarea
-              value={record.overallNotes}
-              onChange={e => setField('overallNotes', e.target.value)}
-              rows={3}
-              placeholder="Summary, recommendations, anything worth flagging up front…"
-              className="w-full bg-gray-900 border border-gray-700 text-white text-sm px-3 py-2.5 outline-none focus:border-blue-600 mb-5 resize-none"
-            />
-
-            {err && <div className="text-red-500 text-xs mb-3">{err}</div>}
-
-            <div className="flex gap-2">
-              <button
-                onClick={handleSaveAndClose}
-                disabled={saving || completing}
-                className={`flex-1 border text-sm font-bold uppercase tracking-widest py-3 transition-colors disabled:opacity-50 ${savedFlash ? 'border-emerald-600 text-emerald-400' : 'border-gray-700 hover:border-white text-white'}`}
-              >
-                {savedFlash ? '✓ Saved' : saving ? 'Saving…' : 'Save & Close'}
-              </button>
-              <button
-                onClick={handleComplete}
-                disabled={saving || completing}
-                className="flex-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-sm font-bold uppercase tracking-widest py-3 transition-colors"
-              >
-                {completing ? 'Completing…' : 'Complete Inspection'}
-              </button>
-            </div>
-          </>
-        )}
-
-        {mode === 'done' && record && (
-          <>
-            <h2 className="text-xl font-black text-white mb-1">✓ Inspection Complete</h2>
-            <div className="text-gray-500 text-xs mb-5">{record.name || `${record.fname} ${record.lname}`} · {record.vehicle} · <span className="font-mono">{record.vin}</span></div>
-
-            <label className="block text-xs font-bold uppercase tracking-wider mb-1 text-gray-500">PrePI Link</label>
-            <div className="flex gap-2 mb-3">
-              <input
-                readOnly
-                value={docUrl}
-                onClick={e => (e.target as HTMLInputElement).select()}
-                className="flex-1 bg-gray-900 border border-gray-700 text-gray-300 text-xs px-3 py-2.5 outline-none font-mono"
-              />
-              <button
-                onClick={copyLink}
-                className={`px-4 py-2.5 text-xs font-bold uppercase tracking-widest transition-colors flex-shrink-0 ${copied ? 'bg-emerald-600 text-white' : 'bg-gray-800 text-white hover:bg-gray-700'}`}
-              >
-                {copied ? '✓ Copied' : 'Copy'}
-              </button>
-            </div>
-
-            <button
-              onClick={exportPPI}
-              className="w-full border border-gray-700 hover:border-blue-600 text-white text-xs font-bold uppercase tracking-widest py-2.5 transition-colors mb-5"
-            >
-              Export / Print PPI
-            </button>
-
-            <label className="block text-xs font-bold uppercase tracking-wider mb-1 text-gray-500">Or send it to an email</label>
-            <div className="flex gap-2 mb-2">
-              <input
-                type="email"
-                value={sendTo}
-                onChange={e => { setSendTo(e.target.value); setSentOk(false); }}
-                placeholder="customer@email.com"
-                className="flex-1 bg-gray-900 border border-gray-700 text-white text-sm px-3 py-2.5 outline-none focus:border-blue-600"
-              />
-              <button
-                onClick={handleSendEmail}
-                disabled={sending || !sendTo}
-                className={`px-4 py-2.5 text-xs font-bold uppercase tracking-widest transition-colors flex-shrink-0 disabled:opacity-50 ${sentOk ? 'bg-emerald-600 text-white' : 'bg-blue-600 hover:bg-blue-500 text-white'}`}
-              >
-                {sending ? 'Sending…' : sentOk ? '✓ Sent' : 'Send'}
-              </button>
-            </div>
-            {err && <div className="text-red-500 text-xs mb-3">{err}</div>}
-
-            <button
-              onClick={onClose}
-              className="w-full border border-gray-700 hover:border-blue-600 text-white text-sm font-bold uppercase tracking-widest py-3 transition-colors mt-4"
-            >
-              Done
-            </button>
+            <h2 className="text-xl font-black text-white mb-1 pr-12">Pre-Purchase Inspection</h2>
+            <div className="text-gray-500 text-xs mb-3">Everything saves by itself as you go.</div>
+            <PPIEditor key={record.id} initial={record} onClose={onClose} />
           </>
         )}
       </div>
-      <DocViewerModal doc={viewer.doc} onClose={viewer.close} />
     </div>
   );
 }

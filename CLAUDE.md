@@ -271,6 +271,12 @@ Jarvis is the interactive command interface for GID Garage, not primarily a chat
 - **Checklist template:** Hub → Next-Visit Checklist (`business_settings.next_visit_checklist`, `next_visit_migration.sql`, which the owner runs). The default list is in `shared/next-visit.js`.
 - **Tests:** `tests/next-visit.test.js`, `tests/labor-hours.test.js`.
 
+# 0.375 PRE-PURCHASE INSPECTIONS (2026-12-18)
+
+- **Editor:** `PPIEditor` in `src/JobOps.tsx` is the one checklist editor. It's used by the PrePI window and by the job's **PPI** tab, which replaces Inspection on PPI jobs (`isPPIJob`: service `ppi`, the inspection line item, or the `[Pre-Purchase Inspection]` note tag). A job's inspection is `PPI-<job id>`; the tab starts one from the job's details when none exists.
+- It autosaves 1.5 s after a change (the first save creates the row), uploads several photos at once (3 in parallel, shrunk to a 1600px JPEG on the phone first), and offers "Rest pass" per section. Complete & Share sits at the bottom.
+- **Customer report:** `/ppi?id=` (`PPIPage`). Its photos come from the public `/ppi-photo`, which serves only keys listed on that inspection and prefers the `small/<key>` copy. Never point customer pages at `/admin-photo-serve` (Access-only).
+
 # 0.36 FLEET (2026-10-01; plan and owner decisions: FLEET_PLAN.md)
 
 - **Hierarchy:** Fleet → Company (permanent 4-digit Fleet #) → Vehicles → Unit #N → its record.
