@@ -3,7 +3,7 @@
 // call / text / navigate, move the status along, photos & videos, the
 // next-visit check, parts cost, and getting paid. Reuses the admin panels and
 // the same bookings rows/calls as /admin; admin itself is unchanged.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getAllJobs, getJobById, patchJob, syncTaxRate, resolveServiceName, useAutoSave, PhotoPanel, VideoPanel, PartsCostPanel, PaymentPanel, PlateLookup, SnapButton, type Job } from '../JobOps';
 import { cleanVin, decodeVin, vinCheckDigitOk } from '../vinDecode';
 import { NextVisitCheck } from '../nextVisit/NextVisitCheck';
@@ -180,7 +180,19 @@ function JobScreen({ id, onBack, onChanged }: { id: string; onBack: () => void; 
   const [voiceNote, setVoiceNote] = useState('');
 
   useEffect(() => { getJobById(id).then(j => { if (!j) setError('Job not found.'); else { setJob(j); setNotes(j.estimateNotes || ''); } }, e => setError(String(e?.message || e))); }, [id]);
-  const update = (j: Job) => { setJob(j); onChanged(); };
+  const localAt = useRef(0); // a refresh that started before a local change is stale
+  // Changes made elsewhere (admin, the customer signing or paying, photos from another
+  // device) show up here too: re-read every 30 s while on screen and on return to the app.
+  // The notes box keeps its own state, so a refresh never overwrites typing.
+  useEffect(() => {
+    let last = '';
+    const refresh = () => { if (document.hidden) return; const started = Date.now(); getJobById(id).then(j => { if (started < localAt.current) return; const sig = j ? JSON.stringify(j) : ''; if (j && last && sig !== last) setJob(p => (p && p.id === j.id ? j : p)); if (j) last = sig; }).catch(() => {}); };
+    refresh();
+    const t = setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', refresh); };
+  }, [id]);
+  const update = (j: Job) => { localAt.current = Date.now(); setJob(j); onChanged(); };
   // Notes = the admin Estimate tab's Scope Notes; saved 3s after typing stops.
   const notesDirty = !!job && job.id === id && notes !== (job.estimateNotes || '');
   useAutoSave(id, notes, notesDirty, async (jid, v) => {

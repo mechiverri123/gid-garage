@@ -324,6 +324,24 @@ export interface JobPhoto {
 
 // job_videos also holds labeled links (kind: 'link', note = the label), so links
 // need no new column; every reader splits them with isJobLink.
+// Photos/videos added elsewhere (the phone, the Tech app) while a panel is open: add the
+// ones that are NEW on the server since the panel last looked (`seen`), keeping local order
+// and unsaved notes. One already seen is never re-added, so a delete made here can't come
+// back from a refresh that raced the save.
+// ponytail: additions only; a photo deleted on another device stays here until reopen.
+function useServerAdditions<T extends { id?: string; key?: string }>(entityId: string, server: T[] | undefined, set: (f: (cur: T[]) => T[]) => void) {
+  const seen = useRef<{ id: string; ids: Set<string | undefined> } | null>(null);
+  useEffect(() => {
+    const idOf = (x: T) => x.id || x.key;
+    const ids = new Set((server || []).map(idOf));
+    const before = seen.current?.id === entityId ? seen.current.ids : null;
+    seen.current = { id: entityId, ids };
+    if (!before) return; // first look at this job: the panel's own sync loads it
+    const fresh = (server || []).filter(x => !before.has(idOf(x)));
+    if (fresh.length) set(cur => { const have = new Set(cur.map(idOf)); const add = fresh.filter(x => !have.has(idOf(x))); return add.length ? [...cur, ...add] : cur; });
+  }, [entityId, server]);
+}
+
 export interface JobVideo {
   id: string;
   key?: string;
@@ -1204,6 +1222,7 @@ function AdminPhotoPanel({ entityId, onSave, initialPhotos, onPhotosChange }: {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entityId, initialPhotos]);
+  useServerAdditions(entityId, initialPhotos, setPhotos);
 
   async function savePhotosToDb(updated: typeof photos) {
     try {
@@ -1630,6 +1649,7 @@ export function PhotoPanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) => 
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job.id, job.jobPhotos]);
+  useServerAdditions(job.id, job.jobPhotos, setPhotos);
 
   async function persist(updated: JobPhoto[]) {
     await patchJob(job.id, { job_photos: JSON.stringify(updated) });
@@ -1868,6 +1888,7 @@ export function VideoPanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) => 
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job.id, job.jobVideos]);
+  useServerAdditions(job.id, job.jobVideos, setVideos);
 
   async function persist(updated: JobVideo[]) {
     await patchJob(job.id, { job_videos: JSON.stringify(updated) });
@@ -6796,6 +6817,7 @@ export function JobsTab() {
   const selectedIdRef = useRef<string | null>(null);
   selectedIdRef.current = selected?.id ?? null;
   const lastRow = useRef<{ id: string; row: string } | null>(null);
+  const localAt = useRef(0); // a refresh that started before a local edit is stale
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<JobStatus | 'ALL'>('ALL');
   const [showPrePI, setShowPrePI] = useState(false);
@@ -6913,13 +6935,18 @@ export function JobsTab() {
         return;
       }
       setJobs(fresh);
-      const openId = selectedIdRef.current, openRow = fresh.find(j => j.id === openId);
-      if (openId && openRow) {
-        const row = JSON.stringify(openRow), last = lastRow.current;
-        lastRow.current = { id: openId, row };
-        if (last?.id === openId && last.row !== row) {
-          getJobById(openId).then(full => { if (full) setSelected(p => (p?.id === full.id ? full : p)); }).catch(() => {});
-        }
+      // The open job is reloaded in full every poll: photos, videos, inspection and
+      // next-visit answers aren't in the list row, so a row comparison misses them.
+      // Applied only when the full record actually changed.
+      const openId = selectedIdRef.current;
+      if (openId && fresh.some(j => j.id === openId)) {
+        const started = Date.now();
+        getJobById(openId).then(full => {
+          if (!full || started < localAt.current) return;
+          const row = JSON.stringify(full), last = lastRow.current;
+          lastRow.current = { id: openId, row };
+          if (last?.id === openId && last.row !== row) setSelected(p => (p?.id === full.id ? full : p));
+        }).catch(() => {});
       }
       setSelected(prev => {
         if (!prev) return null;
@@ -6994,6 +7021,7 @@ export function JobsTab() {
       return;
     }
     setJobs(prev => prev.map(j => j.id === updated.id ? updated : j));
+    localAt.current = Date.now();
     setSelected(prev => (prev && prev.id === updated.id ? updated : prev)); // a late autosave never reopens a closed job
   }
 
