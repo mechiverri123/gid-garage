@@ -8871,28 +8871,29 @@ export function PPIPage() {
     : null;
 
   const statusPill = (s: PPIItemStatus) => {
-    if (s === 'pass') return <span className="text-emerald-400 bg-emerald-900/30 text-xs font-bold uppercase tracking-wider px-2.5 py-1">Pass</span>;
-    if (s === 'fail') return <span className="text-red-400 bg-red-900/30 text-xs font-bold uppercase tracking-wider px-2.5 py-1">Fail</span>;
-    if (s === 'na') return <span className="text-gray-500 bg-gray-800/50 text-xs font-bold uppercase tracking-wider px-2.5 py-1">N/A</span>;
-    return <span className="text-gray-600 bg-gray-800/30 text-xs font-bold uppercase tracking-wider px-2.5 py-1">Not Checked</span>;
+    const pill = 'shrink-0 text-sm font-bold uppercase tracking-wider px-3 py-1';
+    if (s === 'pass') return <span className={`${pill} text-emerald-400 bg-emerald-900/30`}>Pass</span>;
+    if (s === 'fail') return <span className={`${pill} text-red-400 bg-red-900/40`}>Fail</span>;
+    if (s === 'na') return <span className={`${pill} text-gray-400 bg-gray-800/60`}>N/A</span>;
+    return <span className={`${pill} text-gray-500 bg-gray-800/40`}>Not Checked</span>;
   };
 
   return (
-    <div className="min-h-screen bg-[#0f0f0f] py-12 px-4 print:py-0 print:px-0 print:min-h-0">
+    <div className="min-h-screen bg-[#0f0f0f] py-0 sm:py-12 px-0 sm:px-4 print:py-0 print:px-0 print:min-h-0">
       <style>{`@media print { ${PRINT_DOC_STYLES} }`}</style>
-      <div className="max-w-2xl mx-auto print-full print-doc">
-        <div className="bg-gray-950 border border-gray-800">
+      <div className="max-w-3xl mx-auto print-full print-doc">
+        <div className="bg-gray-950 sm:border border-gray-800">
           <div className="border-b border-red-700 bg-gray-900">
             <img src="/banner.PNG" alt="GID Garage" className="w-full h-auto block print-banner" />
           </div>
-          <div className="p-8">
+          <div className="p-5 sm:p-8">
             <div className="flex items-start justify-between mb-6 flex-wrap gap-2">
               <div>
-                <h1 className="text-white text-2xl font-black mb-1">{record.name || 'Pre-Purchase Inspection'}</h1>
-                <div className="text-gray-500 text-xs">{record.status === 'COMPLETE' ? `Completed ${completedDateStr}` : 'In Progress — not yet finalized'}</div>
+                <h1 className="text-white text-2xl sm:text-3xl font-black mb-1">{record.name || 'Pre-Purchase Inspection'}</h1>
+                <div className="text-gray-400 text-sm">{record.status === 'COMPLETE' ? `Completed ${completedDateStr}` : 'In Progress — not yet finalized'}</div>
               </div>
               {record.status === 'COMPLETE' && (
-                <span className={`text-xs font-bold uppercase tracking-widest px-3 py-1.5 ${failCount === 0 ? 'bg-emerald-900/30 text-emerald-400' : 'bg-yellow-900/30 text-yellow-400'}`}>
+                <span className={`text-sm font-bold uppercase tracking-widest px-3 py-1.5 ${failCount === 0 ? 'bg-emerald-900/30 text-emerald-400' : 'bg-yellow-900/30 text-yellow-400'}`}>
                   {failCount === 0 ? 'No Issues Found' : `${failCount} Item${failCount === 1 ? '' : 's'} Flagged`}
                 </span>
               )}
@@ -8901,33 +8902,44 @@ export function PPIPage() {
             <div className="bg-gray-900 border border-gray-700 border-l-4 border-l-blue-600 px-5 py-4 mb-8">
               <table className="w-full">
                 <tbody>
-                  <tr><td className="text-gray-500 text-xs font-bold uppercase tracking-wider py-1">VIN</td><td className="text-white text-sm text-right font-mono py-1">{record.vin || '—'}</td></tr>
-                  <tr><td className="text-gray-500 text-xs font-bold uppercase tracking-wider py-1">Vehicle</td><td className="text-white text-sm text-right py-1">{record.vehicle || '—'}</td></tr>
-                  <tr><td className="text-gray-500 text-xs font-bold uppercase tracking-wider py-1">Customer</td><td className="text-white text-sm text-right py-1">{record.fname} {record.lname}</td></tr>
-                  {record.phone && <tr><td className="text-gray-500 text-xs font-bold uppercase tracking-wider py-1">Phone</td><td className="text-white text-sm text-right py-1">{record.phone}</td></tr>}
+                  <tr><td className="text-gray-500 text-xs font-bold uppercase tracking-wider py-1.5 pr-3">VIN</td><td className="text-white text-base text-right font-mono py-1">{record.vin || '—'}</td></tr>
+                  <tr><td className="text-gray-500 text-xs font-bold uppercase tracking-wider py-1.5 pr-3">Vehicle</td><td className="text-white text-base text-right py-1">{record.vehicle || '—'}</td></tr>
+                  <tr><td className="text-gray-500 text-xs font-bold uppercase tracking-wider py-1.5 pr-3">Customer</td><td className="text-white text-base text-right py-1">{record.fname} {record.lname}</td></tr>
+                  {record.phone && <tr><td className="text-gray-500 text-xs font-bold uppercase tracking-wider py-1.5 pr-3">Phone</td><td className="text-white text-base text-right py-1">{record.phone}</td></tr>}
                 </tbody>
               </table>
             </div>
 
-            <div className="space-y-6 mb-8">
+            {record.status === 'COMPLETE' && failCount > 0 && (
+              <div className="bg-red-950/30 border border-red-900 border-l-4 border-l-red-600 px-5 py-4 mb-8 page-break-avoid">
+                <div className="text-red-400 text-sm font-bold uppercase tracking-widest mb-2">What we flagged</div>
+                <ul className="space-y-2">
+                  {record.checklist.filter(it => it.status === 'fail').map(it => (
+                    <li key={it.id} className="text-white text-base leading-snug"><span className="font-bold">{it.label}</span>{it.note ? <span className="text-gray-300">: {it.note}</span> : null}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="space-y-8 mb-8">
               {grouped.map(([category, items]) => (
                 <div key={category} className="page-break-avoid">
-                  <div className="text-blue-400 text-xs font-bold uppercase tracking-widest mb-2 border-b border-gray-800 pb-1.5">{category}</div>
-                  <div className="space-y-1.5">
+                  <div className="text-blue-400 text-sm font-bold uppercase tracking-widest mb-2 border-b border-gray-800 pb-2">{category}</div>
+                  <div className="divide-y divide-gray-800/60">
                     {items.map(it => (
-                      <div key={it.id} className="page-break-avoid">
-                        <div className="flex items-center justify-between gap-3 py-1">
-                          <div className="text-gray-300 text-xs flex-1">{it.label}</div>
+                      <div key={it.id} className={`page-break-avoid py-2.5 ${it.status === 'fail' ? 'bg-red-950/20 border-l-2 border-l-red-600 pl-3 -ml-0' : ''}`}>
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="text-gray-100 text-base flex-1">{it.label}</div>
                           {statusPill(it.status)}
                         </div>
                         {it.note && (
-                          <div className={`text-xs pl-3 pb-1 italic ${it.status === 'fail' ? 'text-red-400' : 'text-gray-500'}`}>— {it.note}</div>
+                          <div className={`text-sm mt-1 leading-relaxed ${it.status === 'fail' ? 'text-red-300' : 'text-gray-400'}`}>{it.note}</div>
                         )}
                         {it.photos && it.photos.length > 0 && (
-                          <div className="flex items-center gap-1.5 flex-wrap pl-3 pb-2">
+                          <div className="grid grid-cols-2 sm:grid-cols-3 print:grid-cols-4 gap-2 mt-2.5">
                             {it.photos.map(p => (
-                              <button type="button" key={p.key} onClick={() => viewer.open({ url: p.url, name: p.name })}>
-                                <img src={p.url} alt={p.name} className="w-14 h-14 object-cover border border-gray-700" />
+                              <button type="button" key={p.key} onClick={() => viewer.open({ url: p.url, name: p.name })} className="block">
+                                <img src={p.url} alt={p.name} loading="lazy" className="w-full aspect-[4/3] object-cover border border-gray-700" />
                               </button>
                             ))}
                           </div>
@@ -8941,16 +8953,16 @@ export function PPIPage() {
 
             {record.overallNotes && (
               <div className="bg-gray-900 border border-gray-700 px-5 py-4 mb-8">
-                <div className="text-gray-500 text-xs font-bold uppercase tracking-widest mb-2">Overall Notes</div>
-                <div className="text-gray-300 text-sm whitespace-pre-wrap">{record.overallNotes}</div>
+                <div className="text-gray-400 text-sm font-bold uppercase tracking-widest mb-2">Overall Notes</div>
+                <div className="text-gray-100 text-base leading-relaxed whitespace-pre-wrap">{record.overallNotes}</div>
               </div>
             )}
 
-            <button onClick={() => window.print()} className="no-print w-full border border-gray-700 text-gray-400 hover:border-white hover:text-white text-xs font-bold uppercase tracking-widest py-3 transition-colors">
+            <button onClick={() => window.print()} className="no-print w-full border border-gray-700 text-gray-400 hover:border-white hover:text-white text-sm font-bold uppercase tracking-widest py-3.5 transition-colors">
               Export / Print This Inspection
             </button>
-            <div className="text-gray-500 text-xs leading-relaxed mt-4">{DIAGNOSTIC_SHORT}</div>
-            <div className="text-gray-700 text-xs text-center mt-4">Questions? Call or text <span className="text-gray-500">480-757-0476</span> · GID Garage · Flagstaff, AZ</div>
+            <div className="text-gray-500 text-sm leading-relaxed mt-4">{DIAGNOSTIC_SHORT}</div>
+            <div className="text-gray-500 text-sm text-center mt-4">Questions? Call or text <span className="text-gray-300">480-757-0476</span> · GID Garage · Flagstaff, AZ</div>
           </div>
         </div>
       </div>
