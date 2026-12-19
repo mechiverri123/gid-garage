@@ -37,9 +37,9 @@ test('daily run: strips camera data, skips sideways and big originals, picks the
   const objs = { 'a.jpg': jpeg(1), 'side.jpg': jpeg(6), 'big.jpg': new Uint8Array(1_600_000) };
   const store = new Map();
   const bucket = {
-    get: async k => (k === GALLERY_KEY ? (store.has(k) ? { json: async () => JSON.parse(store.get(k)) } : null)
+    get: async k => (k.startsWith('gallery/') ? (store.has(k) ? { size: store.get(k).length, body: store.get(k), httpMetadata: { contentType: 'image/jpeg' } } : null) : k === GALLERY_KEY ? (store.has(k) ? { json: async () => JSON.parse(store.get(k)) } : null)
       : objs[k] ? { size: objs[k].length, httpMetadata: { contentType: 'image/jpeg' }, arrayBuffer: async () => objs[k].buffer } : null),
-    put: async (k, v) => store.set(k, v), head: async k => (store.has(k) ? {} : null),
+    put: async (k, v) => store.set(k, v), delete: async k => store.delete(k), head: async k => (store.has(k) ? {} : null),
   };
   const calls = [];
   const fetchImpl = async (url, init = {}) => {
@@ -47,13 +47,19 @@ test('daily run: strips camera data, skips sideways and big originals, picks the
     if (url.includes('/bookings?')) return new Response(JSON.stringify([{ date: '2026-12-15', job_photos: [{ key: 'a.jpg' }, { key: 'side.jpg' }, { key: 'big.jpg' }] }]));
     if (url.includes('api.anthropic.com')) {
       const body = JSON.parse(init.body);
-      assert.equal(body.messages[0].content[0].type, 'image');
+      const src = body.messages[0].content[0].source;
+      assert.equal(src.type, 'url', 'no base64 from the worker');
+      // The AI's fetch of the signed link gets the cleaned copy; a forged link gets nothing.
+      const got = await onRequestGet({ request: new Request(src.url), env });
+      assert.equal(got.status, 200);
+      assert.ok(!Buffer.from(await got.arrayBuffer()).includes(Buffer.from('Exif')));
+      assert.equal((await onRequestGet({ request: new Request(src.url.replace(/sig=./, 'sig=0')), env })).status, 404);
       return new Response(JSON.stringify({ content: [{ type: 'text', text: '{"ok":true,"score":9,"caption":"New brake pads"}' }], usage: { input_tokens: 1500, output_tokens: 20 } }));
     }
     return new Response('[]'); // budget reads / usage writes
   };
   const env = { GID_PHOTOS: bucket, ANTHROPIC_API_KEY: 'k', SUPABASE_URL: 'https://x', SUPABASE_SERVICE_KEY: 's' };
-  const r = await runGalleryPick({ env, fetchImpl, now: new Date('2026-12-18T20:00:00Z') });
+  const r = await runGalleryPick({ env, fetchImpl, now: new Date() });
   assert.equal(r.judged, 1); assert.equal(r.picked, 1);
   assert.equal(calls.filter(u => u.includes('anthropic')).length, 1, 'only the clean, small photo goes to the AI');
   const st = JSON.parse(store.get(GALLERY_KEY));
