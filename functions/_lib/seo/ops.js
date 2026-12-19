@@ -43,9 +43,14 @@ const numify = r => ({ ...r, clicks: Number(r.clicks || 0), impressions: Number(
 
 export function createSeoOps({ store, env = {}, now = new Date() }) {
   const safe = p => p.catch(() => []);
-  const gscPeriod = async w => (await safe(store.rpc('seo_gsc_period', { p_from: w.from, p_to: w.to }))).map(numify);
-  const gbpPeriod = w => safe(store.select('seo_gbp_daily', { select: 'date,metric,value', date: `gte.${w.from}`, and: `(date.lte.${w.to})` }));
-  const settings = async () => (await safe(store.select('seo_settings', { id: 'eq.default', limit: '1' })))[0] || {};
+  // Reads repeated within one ops instance (one request / one sync slice) are fetched once:
+  // the analysis asked for the same Search Console period 14 times and went past the
+  // sync's 40-subrequest budget, so it had not finished since 2026-10-17.
+  const memo = new Map();
+  const once = (key, load) => { if (!memo.has(key)) memo.set(key, load()); return memo.get(key); };
+  const gscPeriod = w => once(`gsc:${w.from}:${w.to}`, async () => (await safe(store.rpc('seo_gsc_period', { p_from: w.from, p_to: w.to }))).map(numify));
+  const gbpPeriod = w => once(`gbp:${w.from}:${w.to}`, () => safe(store.select('seo_gbp_daily', { select: 'date,metric,value', date: `gte.${w.from}`, and: `(date.lte.${w.to})` })));
+  const settings = () => once('settings', async () => (await safe(store.select('seo_settings', { id: 'eq.default', limit: '1' })))[0] || {});
   // Canonical catalog + the owner's confirmations (seo_settings.services).
   const servicesNow = async () => resolveServices((await settings()).services);
 

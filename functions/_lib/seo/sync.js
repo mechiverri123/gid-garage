@@ -66,6 +66,8 @@ export async function runSeoSync({ env, store: baseStore, fetch: injectedFetch =
     return { mode, results: [], idle: true, more: false, runStatus: runRow.status, summary: { pulled: 0, skipped: {}, deferred: 0, errors: [] }, budget: { ...budget.used } };
   }
   const run = continuing ? prevRun : { mode, startedAt: now.toISOString(), done: [], pulled: 0, errors: [], phase: 'providers' };
+  // The analysis slice is all Supabase reads (~40 of them): give it the headroom it needs.
+  if (run.phase === 'analysis') budget.raiseTotal?.(44);
 
   const setRun = (status, detail, error = null) => store.upsert('seo_provider_status', [{ provider: SYNC_RUN_KEY, status, detail, cursor: { run }, last_error: error, last_sync_at: status === 'running' ? null : now.toISOString(), updated_at: now.toISOString() }], 'provider');
   await setRun('running', `${mode}${manual ? ' (manual)' : ' (cron)'}`);

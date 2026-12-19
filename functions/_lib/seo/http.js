@@ -19,6 +19,7 @@ export class SubrequestBudgetExceeded extends Error {}
 export function subrequestBudget({ external = 20, total = 40, reserve = 5 } = {}) {
   const used = { external: 0, total: 0 };
   let cap = total;
+  const limits = { external, total, reserve };
   const take = isExternal => {
     if (used.total >= cap || (isExternal && used.external >= external)) {
       throw new SubrequestBudgetExceeded(`subrequest budget reached (${used.external}/${external} external, ${used.total}/${cap} total)`);
@@ -28,10 +29,13 @@ export function subrequestBudget({ external = 20, total = 40, reserve = 5 } = {}
   };
   return {
     used,
-    limits: { external, total, reserve },
+    limits,
     // async so an exhausted budget is a rejected promise, like a failed fetch
     wrap: (fetchFn, isExternal) => async (...args) => { take(isExternal); return fetchFn(...args); },
     left: () => ({ external: external - used.external, total: cap - used.total }),
     openReserve: () => { cap = total + reserve; },
+    // A slice that makes no external calls (the analysis) may use more of the platform's 50;
+    // total + reserve must stay under 50.
+    raiseTotal: n => { total = Math.min(n, 50 - reserve - 1); cap = Math.max(cap, total); limits.total = total; },
   };
 }

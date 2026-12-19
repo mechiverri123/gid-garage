@@ -146,3 +146,16 @@ test('AI crawlers get llms.txt and per-service structured data', () => {
   assert.equal(JSON.parse(serviceSchema(SERVICE_PAGES.find(p => p.serviceId === 'brakes'))).offers, undefined); // quoted, no public price
   assert.equal(s.provider.name, 'GID Garage Mobile Mechanic');
 });
+
+test('SEO analysis: repeated reads are fetched once and the analysis slice gets room under 50 subrequests', async () => {
+  const { createSeoOps } = await import('../functions/_lib/seo/ops.js');
+  const { subrequestBudget } = await import('../functions/_lib/seo/http.js');
+  let rpcs = 0;
+  const store = { rpc: async fn => { if (fn === 'seo_gsc_period') rpcs++; return []; }, select: async () => [], selectAll: async () => [] };
+  const ops = createSeoOps({ store, now: NOW });
+  const before = rpcs;
+  await Promise.all([ops.overview({ days: 28 }), ops.overview({ days: 28 })]).catch(() => {});
+  assert.ok(rpcs - before <= 2, `same Search Console periods fetched once (got ${rpcs - before})`);
+  const b = subrequestBudget(); b.raiseTotal(44); b.openReserve();
+  assert.ok(b.limits.total + b.limits.reserve < 50, 'never past the platform limit');
+});
