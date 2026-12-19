@@ -705,12 +705,7 @@ const GARAGE_SHOTS = [
   { src: 'afba.jpg', caption: 'Cabin air filter — old vs. new' },
   { src: '/photos/home-oil-change.webp', caption: 'Full synthetic oil change' },
   { src: '/photos/home-radiator-hose.webp', caption: 'Radiator hose replacement' },
-  { src: 'IMG_1052.jpeg', caption: 'Brake pads — old vs. new' },
-  { src: 'IMG_1100.jpeg', caption: 'New strut assembly installed' },
-  { src: 'IMG_1179.jpeg', caption: 'Brake pads seated in caliper' },
-  { src: 'IMG_1292.jpeg', caption: 'Control arms — old vs. new' },
   { src: '/photos/home-spark-plugs.webp', caption: 'Spark plugs — old vs. new' },
-  { src: 'IMG_0915.jpeg', caption: 'Coolant temp sensor — old vs. new' },
 ].map(s => ({ ...s, src: s.src.startsWith('/') ? s.src : img(s.src) }));
 const TILES = 8;
 
@@ -722,29 +717,38 @@ function RealJobsStrip() {
     }).catch(() => {});
   }, []);
 
-  // Desktop: TILES on screen; every 4s one tile (in turn) fades to the next unseen photo.
-  const [slots, setSlots] = useState<number[]>(() => Array.from({ length: TILES }, (_, i) => i));
-  const [fading, setFading] = useState(-1);
+  // Desktop: TILES on screen; every 4s one tile (in turn, scattered) crossfades to the next
+  // unseen photo. The new photo is downloaded first, then fades in over the old one (1.6s),
+  // so there's never a dark gap or a half-loaded image.
+  type Slot = { cur: number; prev: number | null };
+  const [slots, setSlots] = useState<Slot[]>(() => Array.from({ length: TILES }, (_, i) => ({ cur: i, prev: null })));
   const nextPhoto = useRef(TILES);
-  useEffect(() => { setSlots(Array.from({ length: Math.min(TILES, shots.length) }, (_, i) => i)); nextPhoto.current = TILES; }, [shots]);
+  const broken = useRef(new Set<number>()); // photos that failed to load are skipped from then on
+  const swapNow = useRef<(slot: number) => void>(() => {});
+  useEffect(() => { setSlots(Array.from({ length: Math.min(TILES, shots.length) }, (_, i) => ({ cur: i, prev: null }))); nextPhoto.current = TILES; }, [shots]);
   useEffect(() => {
     if (shots.length <= TILES || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    let turn = 0;
-    const t = setInterval(() => {
-      if (document.hidden) return;
-      const slot = turn++ % TILES;
-      setFading(slot);
-      setTimeout(() => {
-        setSlots(cur => {
-          let n = nextPhoto.current % shots.length;
-          for (let k = 0; k < shots.length && cur.includes(n); k++) n = (n + 1) % shots.length;
-          nextPhoto.current = n + 1;
-          return cur.map((v, i) => (i === slot ? n : v));
-        });
-        setFading(-1);
-      }, 450);
-    }, 4000);
-    return () => clearInterval(t);
+    const order = [0, 5, 2, 7, 4, 1, 6, 3];
+    const bad = broken.current;
+    let turn = 0, live = true, onScreen: number[] = [];
+    setSlots(cur => { onScreen = cur.map(s => s.cur); return cur; });
+    const swap = (slot: number, tries: number) => {
+      let n = nextPhoto.current % shots.length;
+      for (let k = 0; k < shots.length && (onScreen.includes(n) || bad.has(n)); k++) n = (n + 1) % shots.length;
+      nextPhoto.current = n + 1;
+      if (onScreen.includes(n) || bad.has(n)) return;
+      onScreen = onScreen.map((v, i) => (i === slot ? n : v)); // reserved now, so two swaps never pick the same photo
+      const pre = new Image();
+      pre.onload = () => {
+        if (!live) return;
+        setSlots(now => now.map((s, i) => (i === slot ? { cur: n, prev: s.cur } : s)));
+      };
+      pre.onerror = () => { bad.add(n); if (live && tries > 0) swap(slot, tries - 1); };
+      pre.src = shots[n].src;
+    };
+    swapNow.current = slot => swap(slot, 3);
+    const t = setInterval(() => { if (!document.hidden) swap(order[turn++ % order.length], 3); }, 4000);
+    return () => { live = false; clearInterval(t); swapNow.current = () => {}; };
   }, [shots]);
 
   // Phones: the row slides on by itself every 4s until the visitor touches it.
@@ -760,7 +764,7 @@ function RealJobsStrip() {
       const step = card ? card.offsetWidth + 12 : el.clientWidth * 0.7;
       const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
       el.scrollTo({ left: atEnd ? 0 : el.scrollLeft + step, behavior: 'smooth' });
-    }, 4000);
+    }, 5000);
     return () => clearInterval(t);
   }, [shots]);
 
@@ -786,14 +790,17 @@ function RealJobsStrip() {
       <div className="hidden md:block max-w-7xl mx-auto px-5 md:px-8">
         <div className="text-red-500 text-xs font-bold uppercase tracking-[0.25em] mb-6 text-center">From the Garage</div>
         <div className="grid grid-cols-4 gap-3">
-          {slots.map((n, i) => {
-            const s = shots[n];
+          {slots.map((slot, i) => {
+            const s = shots[slot.cur];
+            const before = slot.prev != null ? shots[slot.prev] : null;
             if (!s) return null;
             return (
               <Reveal key={i} delay={i * 80}>
-                <figure key={n} data-shot className="relative aspect-square overflow-hidden group bg-white/5">
-                  <img src={s.src} alt={s.caption} loading="lazy" decoding="async" onError={hide}
-                    className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-500 ${fading === i ? 'opacity-0' : 'opacity-100'}`} />
+                <figure data-shot className="relative aspect-square overflow-hidden group bg-white/5">
+                  {before && <img src={before.src} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover" />}
+                  <img key={slot.cur} src={s.src} alt={s.caption} loading={before ? 'eager' : 'lazy'} decoding="async"
+                    onError={e => { e.currentTarget.style.opacity = '0'; broken.current.add(slot.cur); swapNow.current(i); }}
+                    className={`absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 ${before ? 'garage-fade' : ''}`} />
                   <figcaption className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 to-transparent pt-8 pb-2.5 px-3 text-white text-xs font-semibold opacity-0 group-hover:opacity-100 transition-opacity duration-500">{s.caption}</figcaption>
                 </figure>
               </Reveal>

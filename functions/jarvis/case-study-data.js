@@ -18,6 +18,7 @@ import { readBudget, addUsage, anthropicUsd, pricing } from '../_lib/ai-budget.j
 import { SERVICE_PAGES } from '../../shared/site-pages.js';
 import { phoenixToday } from '../../shared/business-rules.js';
 import { runGalleryPick, readGallery, saveGallery } from '../_lib/gallery.js';
+import { PER_PRESS } from '../../shared/garage-gallery.js';
 import {
   CASE_DATA_PATH, SITEMAP_PATH, parseCaseData, caseDataFile, validateCaseStudy, withStudy, withoutStudy,
   sitemapWith, sitemapWithout, draftInput, DRAFT_SYSTEM, parseDraft, monthOf, slugify,
@@ -111,7 +112,7 @@ export async function handleCaseStudies({ request, env, verify = verifyAccess, f
       await saveGallery(bucket, st);
       return json({ ok: true });
     }
-    if (body.action === 'gallery-run') return json(await runGalleryPick({ env, fetchImpl, now }));
+    if (body.action === 'gallery-run') return json(await runGalleryPick({ env, fetchImpl, now, limit: PER_PRESS }));
     if (body.action === 'blob') {
       const data = String(body.data || '');
       if (!/^(UklGR|\/9j\/)/.test(data)) return json({ error: 'Photos must be WebP or JPEG.' }, 400); // RIFF/WebP or JPEG magic

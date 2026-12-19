@@ -14,11 +14,13 @@ export async function runGalleryPick({ env, fetchImpl = (...a) => fetch(...a), n
   if (!env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set.');
   const base = `${env.SUPABASE_URL ?? env.VITE_SUPABASE_URL}/rest/v1`;
   const headers = { apikey: env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}` };
-  const q = new URLSearchParams({ select: 'id,date,job_status,job_photos,admin_photos', job_status: 'in.(PAID,COMPLETED,INVOICED)', order: 'date.desc', limit: '80' });
+  // Recent jobs at any stage except cancelled (photos are R2 keys listed on the bookings rows).
+  const q = new URLSearchParams({ select: 'id,date,status,job_status,job_photos,admin_photos', order: 'date.desc', limit: '150' });
   const res = await fetchImpl(`${base}/bookings?${q}`, { headers });
   if (!res.ok) throw new Error(`Could not load jobs (${res.status}).`);
   let state = { ...emptyState(), ...((await readJson(bucket, GALLERY_KEY)) || {}) };
-  const todo = candidates(await res.json(), state);
+  const jobs = (await res.json()).filter(j => j.job_status !== 'CANCELLED' && String(j.status || '').toLowerCase() !== 'cancelled');
+  const todo = candidates(jobs, state);
   const budget = await readBudget({ base, headers, env, now, fetchImpl });
   if (budget.state === 'blocked') return { judged: 0, picked: 0, left: todo.length, detail: 'AI budget used up' };
   let judged = 0, picked = 0;

@@ -10,6 +10,7 @@ export const MAX_PICKED = 40;      // newest kept on the homepage pool
 export const MIN_SCORE = 7;        // out of 10
 export const MAX_BYTES = 1_500_000; // bigger files are old full-size uploads: too slow for the homepage
 export const PER_RUN = 6;          // photos judged per daily run (cost ~0.2¢ each)
+export const PER_PRESS = 12;       // "Pick new photos now" (runs outside the daily request budget)
 
 export const emptyState = () => ({ judged: {}, picked: [], hidden: [] });
 // JPEG only: job photos are JPEGs; PNGs are usually screenshots.
@@ -73,9 +74,10 @@ function exifOrientation(p) {
 export const JUDGE_SYSTEM = [
   "You pick photos for the homepage of GID Garage, a mobile mechanic in Flagstaff, AZ. Judge ONE photo from a real job.",
   'Reject (ok:false) if ANY of these are visible or likely: a person\'s face; a license plate; a VIN sticker or VIN plate; any readable paper, receipt, invoice, label close-up or screen (phone, scan tool, dashboard display); a house, house number, street sign or other location clue; a screenshot; the photo is blurry, dark, sideways or upside down; it is mostly ground, sky or an unrelated object; nothing about car repair is clear.',
-  'Accept only a clear, sharp, well-lit, upright photo where the repair work, a part (old vs new), or the engine bay/brakes/suspension is the obvious subject.',
+  'Accept a clear, sharp, well-lit, upright photo whose obvious subject is the vehicle or the work on it: the repair, a part (old vs new), the engine bay, brakes, suspension, or the vehicle itself (outside or inside) as long as nothing personal shows.',
+  'For a whole-vehicle shot, the license plate must be absent, cropped out or fully unreadable, and the background must not show a house number, street sign, mailbox, people or anything that tells where it is.',
   'Score 1-10 for how good it would look on a professional homepage (10 = crisp, well framed, interesting).',
-  'Caption: 2 to 6 plain words naming what is shown, e.g. "New front brake pads", "Old vs new strut". No brand of car, no customer details.',
+  'Caption: 2 to 6 plain words naming what is shown, e.g. "New front brake pads", "Old vs new strut", "Pickup ready to go". No customer details.',
   'Reply with JSON only: {"ok": true|false, "score": 1-10, "caption": "...", "why": "short reason"}',
 ].join('\n');
 

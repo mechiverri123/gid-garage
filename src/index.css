@@ -152,3 +152,7 @@
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.3s; }
 }
 .vt-logo { view-transition-name: site-logo; }
+
+/* "From the Garage" tiles: the new photo fades in over the old one. */
+@keyframes garage-fade { from { opacity: 0; } to { opacity: 1; } }
+.garage-fade { animation: garage-fade 1.6s ease-in-out both; }
