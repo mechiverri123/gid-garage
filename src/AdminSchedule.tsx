@@ -502,11 +502,19 @@ export function AdminSchedule() {
   const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
 
   // Calendar chips are coloured by job status (owner, 2026-12-30): purple signed or
-  // underway, yellow estimate sent, green paid; plain booked stays red.
+  // underway, yellow estimate sent, green paid; plain booked stays red; signed and
+  // past its time (never started) is a deep, outlined red.
+  function isPast(date: string, time: string) {
+    if (date !== today) return date < today;
+    const now = new Date(); const [h, m] = now.toLocaleTimeString('en-GB', { timeZone: 'America/Phoenix', hour: '2-digit', minute: '2-digit' }).split(':').map(Number);
+    return slotMinutes(time) < 24 * 60 && slotMinutes(time) < h * 60 + m;
+  }
   function chipCls(id: string) {
     const j = fullJobs.find(x => x.id === id);
     const t = j ? jobTag(j).text : 'Booked';
     if (t.startsWith('Paid')) return 'bg-emerald-900/50 hover:bg-emerald-900/80 text-emerald-200 border-emerald-800/70';
+    // Signed but its time has passed and work never started: deep red, never auto-cancelled (owner, 2026-12-30).
+    if (t === 'Signed' && j && isPast(j.date, j.time)) return 'bg-red-950 hover:bg-red-900 text-red-100 border-red-500 font-semibold';
     if (t === 'Signed' || t === 'In progress' || t === 'Done') return 'bg-purple-900/50 hover:bg-purple-900/80 text-purple-200 border-purple-800/70';
     if (t === 'Estimate sent') return 'bg-yellow-900/40 hover:bg-yellow-900/70 text-yellow-200 border-yellow-800/70';
     return 'bg-red-900/50 hover:bg-red-900/80 text-red-300 border-red-900/60';
