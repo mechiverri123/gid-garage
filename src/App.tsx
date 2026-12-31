@@ -999,7 +999,7 @@ let reviewsPromise: Promise<any> | null = null;
 function useGoogleReviews() {
   const [data, setData] = useState<any>(null);
   useEffect(() => {
-    reviewsPromise ??= fetch('/google-reviews').then(r => r.json()).catch(() => null);
+    reviewsPromise ??= fetch(`${location.hostname.endsWith('.gid-garage.pages.dev') ? 'https://gidgarage.com' : ''}/google-reviews`).then(r => r.json()).catch(() => null);
     let live = true;
     reviewsPromise.then(d => { if (live) setData(d); });
     return () => { live = false; };
