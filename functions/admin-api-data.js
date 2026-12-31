@@ -92,6 +92,7 @@ import { verifyAccess } from './_lib/access-auth.js';
 import { handleFleetAction, FleetError } from './_lib/fleet.js';
 import { handlePayAction, PayError } from './_lib/pay.js';
 import { suggestLaborHours } from './_lib/labor-hours.js';
+import { readDurations } from './_lib/job-durations.js';
 import { plateLookup } from './_lib/plate-lookup.js';
 import { jobSummary } from './_lib/job-summary.js';
 import { syncStripePayments } from './_lib/stripe-sync.js';
@@ -901,6 +902,12 @@ export async function onRequestPost({ request, env }) {
         try {
           return json(await readPhoto({ base, headers, env, kind: action === 'read-receipt' ? 'receipt' : payload.kind, mediaType: payload.mediaType, data: payload.data }));
         } catch (e) { return json({ error: e.message }, 400); }
+      }
+
+      // AI-predicted job lengths ({ id: { hours } }) for the New Job day view.
+      case 'job-durations': {
+        const all = await readDurations(env);
+        return json(Object.fromEntries(Object.entries(all).map(([id, d]) => [id, { hours: d.hours }])));
       }
 
       case 'suggest-labor-hours': {

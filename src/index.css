@@ -156,3 +156,19 @@
 /* "From the Garage" tiles: the new photo fades in over the old one. */
 @keyframes garage-fade { from { opacity: 0; } to { opacity: 1; } }
 .garage-fade { animation: garage-fade 1.6s ease-in-out both; }
+
+/* Pill glide (src/glide.tsx): the selected-option highlight slides between options. */
+.glide-pill { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.28s; }
+[data-glide] { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .glide-pill { transition: none; } }
+
+/* Expand the same element: a panel grows open from its own height (grid-rows trick). */
+.grow-open { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.26s ease, opacity 0.2s ease; }
+.grow-open.is-open { grid-template-rows: 1fr; opacity: 1; }
+.grow-open > * { overflow: hidden; min-height: 0; }
+@media (prefers-reduced-motion: reduce) { .grow-open { transition: none; } }
+
+/* Skeleton handoff: a placeholder shimmer that the real row replaces in place. */
+.skel { background: linear-gradient(90deg, rgba(55,65,81,.35) 25%, rgba(75,85,99,.55) 50%, rgba(55,65,81,.35) 75%); background-size: 200% 100%; animation: skel 1.2s linear infinite; }
+@keyframes skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }

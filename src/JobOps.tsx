@@ -20,6 +20,7 @@ import { NextVisitInvoice, NextVisitReport } from './nextVisit/NextVisitPublic';
 import { ChecklistSettings } from './nextVisit/ChecklistSettings';
 import type { NextVisit } from '../shared/next-visit.js';
 import { slotMinutes } from '../shared/booking-slots.js';
+import { ScheduleDayPicker } from './ScheduleDayPicker';
 
 // Emails now sent server-side — BREVO_API_KEY removed from client bundle
 const STRIPE_PK = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string;
@@ -5627,7 +5628,7 @@ export function ExternalLeadModal({ onClose, onAdded, jobs, inspection = false }
         {step === 2 && (
           <>
             <h2 className="text-xl font-black text-white mb-1">Service Date</h2>
-            <div className="text-gray-500 text-xs mb-5">{f.fname} {f.lname} · {f.vehicle} — when is this job scheduled? Defaults to today; move it if it's booked out.</div>
+            <div className="text-gray-500 text-xs mb-5">{f.fname} {f.lname} · {f.vehicle} — pick the day, check what's already on it, then pick a time.</div>
 
             <label className="flex items-center gap-2.5 mb-4 cursor-pointer select-none">
               <input
@@ -5639,27 +5640,9 @@ export function ExternalLeadModal({ onClose, onAdded, jobs, inspection = false }
               <span className="text-gray-300 text-sm">Don't know yet — send the estimate, figure out timing later</span>
             </label>
 
-            <div className={`grid grid-cols-2 gap-3 mb-5 transition-opacity ${dateUnknown ? 'opacity-40 pointer-events-none' : ''}`}>
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider mb-1 text-gray-500">Service Date</label>
-                <input
-                  type="date"
-                  value={f.date}
-                  onChange={e => set('date', e.target.value)}
-                  disabled={dateUnknown}
-                  className="w-full bg-gray-900 text-white text-sm px-3 py-2.5 outline-none border border-gray-700 focus:border-indigo-600 transition-colors"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider mb-1 text-gray-500">Time (optional)</label>
-                <input
-                  type="time"
-                  value={f.time ? from12h(f.time) : ''}
-                  onChange={e => set('time', e.target.value ? to12h(e.target.value) : '')}
-                  disabled={dateUnknown}
-                  className="w-full bg-gray-900 text-white text-sm px-3 py-2.5 outline-none border border-gray-700 focus:border-indigo-600 transition-colors"
-                />
-              </div>
+            <div className={`transition-opacity ${dateUnknown ? 'opacity-40 pointer-events-none' : ''}`} aria-disabled={dateUnknown}>
+              <ScheduleDayPicker jobs={jobs} date={f.date} time={f.time} today={new Date().toLocaleDateString('en-CA', { timeZone: 'America/Phoenix' })}
+                onDate={d => set('date', d)} onTime={t => set('time', t)} />
             </div>
 
             {dateUnknown && (

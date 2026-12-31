@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import { WEEKDAY_SLOTS, WEEKEND_SLOTS, slotsForDate } from '../shared/booking-slots.js';
 import { SentCheck } from './motion';
+import { useGlide } from './glide';
 import { trackLead, CONVERSION } from './tracking';
 
 const PHONE = '480-757-0476';
@@ -767,6 +768,8 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
   }, [s.calYear, s.calMonth, blackoutDates]);
 
   function selectService(id: string) { setSvcDetail(DETAIL_SERVICES.has(id)); setS(p => ({ ...p, service: id, step: DETAIL_SERVICES.has(id) ? 1 : 2 })); }
+  const dayGlide = useGlide(s.date);
+  const timeGlide = useGlide(s.time);
   function selectDate(k: string) { setS(p => ({ ...p, date: k, time: null, step: 3 })); }
   function selectTime(t: string) { setS(p => ({ ...p, time: t, step: 4 })); }
   function goStep(step: number) { setS(p => ({ ...p, step })); }
@@ -1201,7 +1204,8 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                     <span className="text-white text-sm font-black uppercase tracking-wider">{MONTHS[s.calMonth]} {s.calYear}</span>
                     <button onClick={nextMonth} className="w-7 h-7 border border-gray-700 text-gray-400 hover:border-red-600 hover:text-white flex items-center justify-center transition-colors">›</button>
                   </div>
-                  <div className="grid grid-cols-7 gap-1 mb-2">
+                  <div ref={dayGlide.box} className="relative grid grid-cols-7 gap-1 mb-2">
+                    {dayGlide.pill}
                     {DAY_LABELS.map(d => <div key={d} className="text-center text-gray-400 text-xs font-bold uppercase py-1">{d}</div>)}
                     {Array.from({ length: firstDay }).map((_, i) => <div key={`e${i}`} />)}
                     {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(d => {
@@ -1209,8 +1213,8 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                       const avail = isAvailableSync(s.calYear, s.calMonth, d);
                       const sel = s.date === k;
                       return (
-                        <button key={d} disabled={!avail} onClick={() => selectDate(k)}
-                          className={`text-xs font-bold py-2 transition-all ${sel ? 'bg-red-600 text-white border border-red-600' : avail ? 'bg-gray-900 text-white border border-gray-800 hover:border-red-600' : 'text-gray-700 cursor-default'}`}>
+                        <button key={d} disabled={!avail} onClick={() => selectDate(k)} data-glide={k}
+                          className={`text-xs font-bold py-2 transition-colors ${sel ? 'text-white border border-red-600' : avail ? 'bg-gray-900 text-white border border-gray-800 hover:border-red-600' : 'text-gray-700 cursor-default'}`}>
                           {d}
                         </button>
                       );
@@ -1223,7 +1227,8 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                 {s.step === 3 && s.date && (<>
                   <BackRow onBack={() => goStep(2)} summary={`${svc?.icon ?? ''} ${svc?.name ?? ''} · ${dateStr}`} />
                   <StepHeader n={3} current={s.step} label="Pick a Time" />
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-2">
+                  <div ref={timeGlide.box} className="relative grid grid-cols-3 sm:grid-cols-4 gap-2 mb-2">
+                    {timeGlide.pill}
                     {timeSlots.filter(t => {
                       const now = getPhoenixNow();
                       const todayKey = dateKey(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1232,9 +1237,9 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                     }).map(t => {
                       const isTaken = bookedTimes.includes(t);
                       return (
-                        <button key={t} disabled={isTaken} onClick={() => selectTime(t)}
-                          className={`text-xs font-bold py-2.5 border transition-all ${s.time === t ? 'bg-red-600 border-red-600 text-white' : isTaken ? 'bg-gray-900 border-gray-800 text-gray-700 cursor-default' : 'bg-gray-900 border-gray-800 text-white hover:border-red-600'}`}>
-                          {isTaken ? '—' : t}
+                        <button key={t} disabled={isTaken} onClick={() => selectTime(t)} data-glide={t} aria-label={isTaken ? `${t}, already booked` : t}
+                          className={`text-xs font-bold py-2.5 border transition-colors ${s.time === t ? 'border-red-600 text-white' : isTaken ? 'bg-gray-900 border-gray-800 text-gray-700 cursor-default' : 'bg-gray-900 border-gray-800 text-white hover:border-red-600'}`}>
+                          {isTaken ? <span className="line-through decoration-gray-700">{t}</span> : t}
                         </button>
                       );
                     })}

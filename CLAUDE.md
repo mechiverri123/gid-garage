@@ -130,6 +130,13 @@ Treat all business data, customer data, schedules, payments, outbound messages, 
 - **Privacy:** every camera-data block is stripped (`cleanJpeg`) into `gallery/<id>.jpg`, and that copy is what the public `/garage-photos?id=` serves. Job photo keys never reach the page. A photo flagged as sideways is skipped.
 - **Owner control:** `/jarvis/case-studies` → Homepage photos (Hide/Show, "Pick new photos now"). Tests are in `tests/garage-gallery.test.js`.
 
+# 0.486 JOB LENGTHS ON THE CALENDAR (2026-12-30)
+
+- **Rule (owner):** a signed job keeps the booking calendar busy for its AI-predicted length + 1 hour (`busySlots`/`takenFromRows` in `shared/booking-slots.js`). Unsigned bookings keep only their own slot.
+- **Predictions:** `functions/_lib/job-durations.js` `predictDurations`, run every 10 min by the proactive worker (minute%10==4, at most 3 AI calls, reuses `suggestLaborHours`), once per job and again only if its scope changes. Stored in R2 `private/job-durations.json`, never the database. `takenByDate` is the one "taken times" query for the website calendar, the next-visit page and Josh.
+- **New Job → Service date** (`src/ScheduleDayPicker.tsx`): a 14-day strip, that day's jobs with status tags (`jobTag`), and a 7 AM–7 PM time grid; busy times stay tappable with a warning naming the job (owner may overbook). Lengths come from `/admin-api-data` `job-durations`.
+- **Motion helpers:** `src/glide.tsx` (`useGlide`, the selection pill that slides between options) and `.grow-open` / `.skel` in `index.css`; all off under reduced motion. Tests `tests/job-durations.test.js`.
+
 # 0.47 FAILURE ALERTS (2026-12-11)
 
 - **What it is:** when any part breaks, the owner gets a Telegram with the error code, plus "FIXED" when a standing problem clears. Code: `functions/_lib/alerts.js`; tests `tests/alerts.test.js`. Silent from 10 PM to 7 AM.
