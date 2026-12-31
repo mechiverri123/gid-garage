@@ -323,7 +323,7 @@ function Nav({ openBooking }: { openBooking: () => void }) {
 // The first open appointment (tomorrow on), from the same booked times and
 // blacked-out days the booking form reads. Nothing shows if it can't load.
 function useNextOpening() {
-  const [v, setV] = useState<{ date: string; time: string } | null>(null);
+  const [v, setV] = useState<{ date: string; time: string; openDays: number } | null>(null);
   useEffect(() => {
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Phoenix' });
     const post = (action: string, args = {}) => fetch('/api-customer', {
@@ -332,7 +332,14 @@ function useNextOpening() {
     Promise.all([
       post('booked-slots-range', { from: addDays(today, 1), to: addDays(today, 21) }),
       post('blackout-dates').catch(() => []),
-    ]).then(([takenByDate, blackout]) => setV(nextOpening({ today, takenByDate, blackout })))
+    ]).then(([takenByDate, blackout]) => {
+      const first = nextOpening({ today, takenByDate, blackout });
+      // Days in the next 7 that still have any opening: shown only when it's
+      // really tight (2 or fewer), never invented (owner, 2026-12-30).
+      const openDays = Array.from({ length: 7 }, (_, i) => addDays(today, i + 1))
+        .filter(d => nextOpening({ today: addDays(d, -1), takenByDate, blackout, days: 1 })?.date === d).length;
+      setV(first ? { ...first, openDays } : null);
+    })
       .catch(() => {});
   }, []);
   return v;
@@ -404,7 +411,8 @@ function Hero({ openBooking }: { openBooking: () => void }) {
                       <span className="absolute inset-0 rounded-full bg-green-400 opacity-75 animate-ping motion-reduce:hidden" />
                       <span className="relative w-2.5 h-2.5 rounded-full bg-green-400" />
                     </span>
-                    <span>Next opening: <span className="font-bold text-white">{openingLabel(opening)}</span></span>
+                    <span>Next opening: <span className="font-bold text-white">{openingLabel(opening)}</span>
+                      {opening.openDays <= 2 && <span className="block text-amber-300 text-sm font-semibold">Only {opening.openDays} {opening.openDays === 1 ? 'day' : 'days'} left with openings this week</span>}</span>
                   </button>
                 )}
               </div>
@@ -421,7 +429,7 @@ function Hero({ openBooking }: { openBooking: () => void }) {
             <a href="#reviews-mobile" className="md:hidden mt-10 flex flex-col items-center text-center active:opacity-70">
               <span className="text-yellow-400 text-2xl tracking-[0.2em] leading-none">★★★★★</span>
               <span className="mt-3 text-white text-lg font-bold">See what neighbors have to say</span>
-              <span className="mt-1 text-white/60 text-sm min-h-[1.25rem]">{reviews?.rating != null ? `${reviews.rating.toFixed(1)} stars · ${reviews.totalReviews} Google reviews` : ''}</span>
+              <span className="mt-1 text-white/60 text-sm min-h-[1.25rem]">{reviews?.rating != null ? `${reviews.rating.toFixed(1)} stars · ${reviews.totalReviews} Google reviews${reviews.newLast30 > 0 ? ` · ${reviews.newLast30} new in 30 days` : ''}` : ''}</span>
               <ChevronDown className="mt-2 w-6 h-6 text-red-500 animate-bounce" aria-hidden="true" />
             </a>
           </Reveal>
@@ -1040,7 +1048,7 @@ function MobileReviewStrip({ openBooking }: { openBooking: () => void }) {
       <div className="px-5 mt-6">
         <button onClick={openBooking} className="btn-primary w-full text-sm py-4">Book a Visit</button>
         <a href={GBP_REVIEW_URL} target="_blank" rel="noopener noreferrer" className="block mt-4 text-center text-white/60 text-sm underline underline-offset-4">
-          Read all {data.totalReviews ?? ''} reviews on Google
+          Read all {data.totalReviews ?? ''} reviews on Google{data.newLast30 > 0 ? ` (${data.newLast30} new in the last 30 days)` : ''}
         </a>
       </div>
     </section>
@@ -1081,7 +1089,7 @@ function GoogleReviewsSection() {
             <div className="flex items-center justify-center gap-2">
               <Stars rating={data.rating} />
               <span className="text-white font-bold">{data.rating.toFixed(1)}</span>
-              {data.totalReviews != null && <span className="text-white/60 text-sm">({data.totalReviews} reviews)</span>}
+              {data.totalReviews != null && <span className="text-white/60 text-sm">({data.totalReviews} reviews{data.newLast30 > 0 ? `, ${data.newLast30} in the last 30 days` : ''})</span>}
             </div>
           )}
         </div>

@@ -994,8 +994,16 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                 <h2 className="text-3xl font-black text-white tracking-tight mb-6">Book a Visit</h2>
 
                 {s.service !== 'other' && (
-                  <div className="flex gap-1 mb-8">
-                    {[1,2,3,4].map(n => <div key={n} className={`h-0.5 flex-1 transition-colors duration-300 ${n <= s.step ? 'bg-red-600' : 'bg-gray-800'}`} />)}
+                  <div className="mb-8">
+                    <div className="flex gap-1">
+                      {[1,2,3,4].map(n => <div key={n} className={`h-0.5 flex-1 transition-colors duration-300 ${n <= s.step ? 'bg-red-600' : 'bg-gray-800'}`} />)}
+                    </div>
+                    {/* Endowed progress (Nunes & Drèze 2006): show what's already done, so it reads as started, not new. */}
+                    {s.step > 1 && (
+                      <div className="mt-2 text-xs text-gray-400">
+                        Step {s.step} of 4 · <span className="text-gray-300">{[svc?.name, s.step > 2 && dateStr, s.step > 3 && s.time].filter(Boolean).join(' · ')}</span> <span className="text-green-400">✓</span>
+                      </div>
+                    )}
                   </div>
                 )}
                 {s.service === 'other' && <div className="h-0.5 bg-red-600 mb-8" />}
