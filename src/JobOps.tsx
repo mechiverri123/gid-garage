@@ -217,32 +217,6 @@ function taxRatePercentLabel(rate: number = TAX_RATE): string { return (rate * 1
 const TAX_EXEMPT_TYPES: LineItem['type'][] = ['labor', 'mobile', 'discount'];
 function calcTax(subtotal: number) { return Math.round(subtotal * TAX_RATE * 100) / 100; }
 
-// Convert "14:30" (native <input type="time"> value) → "2:30 PM" (display format used everywhere else).
-// Returns '' if the input was cleared, so callers can decide how to handle "no time set"
-// instead of silently saving something like "NaN:00 AM".
-function to12h(t: string): string {
-  if (!t) return '';
-  const [hStr, mStr] = t.split(':');
-  const h = parseInt(hStr, 10);
-  const m = mStr ?? '00';
-  const period = h >= 12 ? 'PM' : 'AM';
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12}:${m} ${period}`;
-}
-// Convert "2:30 PM" → "14:30" so the native time input can show the current value.
-// Returns '' for anything that isn't a real time (e.g. "TBD", blank) — so the
-// input shows empty/unset instead of silently defaulting to 12:00 PM.
-function from12h(t: string): string {
-  const m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-  if (!m) return '';
-  let h = parseInt(m[1], 10);
-  const min = m[2];
-  const period = m[3].toUpperCase();
-  if (period === 'PM' && h !== 12) h += 12;
-  if (period === 'AM' && h === 12) h = 0;
-  return `${String(h).padStart(2, '0')}:${min}`;
-}
-
 // External leads and any job without a set time get "TBD" — reads badly
 // stitched into a sentence like "we'll see you on {date} at TBD.", so callers
 // use this instead of interpolating job.time directly.
@@ -4032,6 +4006,9 @@ export function JobDetailPanel({ job: initialJob, onClose, onJobUpdate, backLabe
   const [identityPrompt, setIdentityPrompt] = useState<{ changes: string; others: number; open: number } | null>(null);
   const [editDate, setEditDate] = useState(job.date);
   const [editTime, setEditTime] = useState(job.time);
+  // The day picker needs the other jobs; Fleet and the Jarvis editor don't pass them, so load once on edit.
+  const [pickerJobs, setPickerJobs] = useState<Job[] | null>(null);
+  useEffect(() => { if (editingAppt && !allJobs.length && !pickerJobs) getAllJobs().then(setPickerJobs, () => setPickerJobs([])); }, [editingAppt]);
   const [editFname, setEditFname] = useState(job.fname || '');
   const [editLname, setEditLname] = useState(job.lname || '');
   const [editVehicle, setEditVehicle] = useState(job.vehicle || '');
@@ -4361,18 +4338,8 @@ export function JobDetailPanel({ job: initialJob, onClose, onJobUpdate, backLabe
                         className="w-full bg-gray-900 text-white text-sm px-3 py-2 outline-none border border-gray-700 focus:border-red-600 transition-colors" />
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-gray-500 text-xs font-bold uppercase tracking-wider mb-1">Date</label>
-                      <input type="date" value={editDate} onChange={e => setEditDate(e.target.value)}
-                        className="w-full bg-gray-900 text-white text-sm px-3 py-2 outline-none border border-gray-700 focus:border-red-600 transition-colors" />
-                    </div>
-                    <div>
-                      <label className="block text-gray-500 text-xs font-bold uppercase tracking-wider mb-1">Time</label>
-                      <input type="time" value={from12h(editTime)} onChange={e => setEditTime(to12h(e.target.value))}
-                        className="w-full bg-gray-900 text-white text-sm px-3 py-2 outline-none border border-gray-700 focus:border-red-600 transition-colors" />
-                    </div>
-                  </div>
+                  <ScheduleDayPicker jobs={(pickerJobs ?? allJobs).filter(j => j.id !== job.id)} date={editDate} time={editTime === 'TBD' ? '' : editTime}
+                    today={new Date().toLocaleDateString('en-CA', { timeZone: 'America/Phoenix' })} onDate={setEditDate} onTime={setEditTime} />
                   <div>
                     <label className="block text-gray-500 text-xs font-bold uppercase tracking-wider mb-1">Vehicle</label>
                     <input type="text" value={editVehicle} onChange={e => setEditVehicle(e.target.value)} placeholder="Year Make Model Trim Engine"
