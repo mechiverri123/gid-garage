@@ -43,9 +43,15 @@ async function fetchFromGoogle(env) {
   };
 }
 
-export async function onRequestGet({ env }) {
+// Test links (<branch>.gid-garage.pages.dev) have no Google key, so they read
+// these public reviews from the live site; only those origins get CORS.
+const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.gid-garage\.pages\.dev$/;
+
+export async function onRequestGet({ env, request }) {
   const bucket = env.GID_PHOTOS;
-  const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=1800' };
+  const origin = request?.headers?.get('Origin') || '';
+  const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=1800', Vary: 'Origin',
+    ...(PREVIEW_ORIGIN.test(origin) ? { 'Access-Control-Allow-Origin': origin } : {}) };
 
   let cached = null;
   if (bucket) {
