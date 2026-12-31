@@ -63,8 +63,18 @@ export function ScheduleDayPicker({ jobs, date, time, onDate, onTime, today }: {
 
   return (
     <div className="mb-5">
-      <div className="text-sm font-semibold text-gray-300 mb-2">Day</div>
-      <div ref={days.box} className="relative flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1 snap-x" role="radiogroup" aria-label="Service day">
+      <div className="flex items-baseline justify-between mb-2">
+        <div className="text-sm font-semibold text-gray-300">Day</div>
+        {/* Arrows page 3 days at a time on a computer; phones just swipe. */}
+        <div className="hidden sm:flex gap-1">
+          {([-1, 1] as const).map(dir => (
+            <button key={dir} type="button" aria-label={dir < 0 ? 'Earlier days' : 'Later days'}
+              onClick={() => days.box.current?.scrollBy({ left: dir * 3 * 64, behavior: 'smooth' })}
+              className="w-8 h-7 border border-gray-700 text-gray-300 hover:border-indigo-500 hover:text-white transition-colors">{dir < 0 ? '‹' : '›'}</button>
+          ))}
+        </div>
+      </div>
+      <div ref={days.box} className="relative flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Service day">
         {days.pill}
         {strip.map(d => {
           const n = count(d), sel = d === date;

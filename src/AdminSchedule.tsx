@@ -4,6 +4,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { JobsTab, BusinessHub, MileageTab, JobDetailPanel, getJobById, getAllJobs, OwnerPayPanel, CustomersTab, type Job } from './JobOps';
 import { FleetAdminTab } from './fleet/FleetAdminTab';
+import { jobTag } from './ScheduleDayPicker';
 import { HelperPay } from './pay/HelperPay';
 import { WEEKEND_SLOTS, slotMinutes } from '../shared/booking-slots.js';
 import { DAY_LABELS, MONTHS, SERVICES, adminPost, updateSupabaseBooking, deleteLocalBooking, getSupabaseBookings, dateKey, deleteSupabaseBooking, getSlotsForDate, updateLocalBooking, updateLocalGarageNotes, updateSupabaseGarageNotes, type Booking } from './BookingWidget';
@@ -500,6 +501,17 @@ export function AdminSchedule() {
   const firstDay = new Date(calYear, calMonth, 1).getDay();
   const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
 
+  // Calendar chips are coloured by job status (owner, 2026-12-30): purple signed or
+  // underway, yellow estimate sent, green paid; plain booked stays red.
+  function chipCls(id: string) {
+    const j = fullJobs.find(x => x.id === id);
+    const t = j ? jobTag(j).text : 'Booked';
+    if (t.startsWith('Paid')) return 'bg-emerald-900/50 hover:bg-emerald-900/80 text-emerald-200 border-emerald-800/70';
+    if (t === 'Signed' || t === 'In progress' || t === 'Done') return 'bg-purple-900/50 hover:bg-purple-900/80 text-purple-200 border-purple-800/70';
+    if (t === 'Estimate sent') return 'bg-yellow-900/40 hover:bg-yellow-900/70 text-yellow-200 border-yellow-800/70';
+    return 'bg-red-900/50 hover:bg-red-900/80 text-red-300 border-red-900/60';
+  }
+
   function bookingsForDay(dateStr: string) {
     return bookings.filter(b => b.date === dateStr && b.status !== 'cancelled')
       .sort((a, b) => slotMinutes(a.time) - slotMinutes(b.time));
@@ -651,16 +663,15 @@ export function AdminSchedule() {
                     }}
                   >
                     <div className={`font-bold mb-1 ${isToday ? 'text-red-500' : 'text-gray-400'}`}>{d}</div>
-                    {dayBookings.slice(0, 2).map(b => (
+                    {dayBookings.map(b => (
                       <button key={b.id} onClick={() => setSelectedJobId(b.id)}
                         draggable
                         onDragStart={e => { e.dataTransfer.setData('text/plain', b.id); setDraggingId(b.id); }}
                         onDragEnd={() => { setDraggingId(null); setDropTargetKey(null); }}
-                        className={`w-full text-left bg-red-900/50 hover:bg-red-900/80 text-red-300 text-xs px-1 py-0.5 mb-0.5 truncate transition-colors cursor-grab active:cursor-grabbing ${draggingId === b.id ? 'opacity-40' : ''}`}>
+                        className={`w-full text-left border ${chipCls(b.id)} text-xs px-1 py-0.5 mb-0.5 truncate transition-colors cursor-grab active:cursor-grabbing ${draggingId === b.id ? 'opacity-40' : ''}`}>
                         {b.time} {b.fname}
                       </button>
                     ))}
-                    {dayBookings.length > 2 && <div className="text-gray-400 text-xs">+{dayBookings.length - 2} more</div>}
                   </div>
                 );
               })}
@@ -715,7 +726,7 @@ export function AdminSchedule() {
                             draggable
                             onDragStart={e => { e.dataTransfer.setData('text/plain', b.id); setDraggingId(b.id); }}
                             onDragEnd={() => { setDraggingId(null); setDropTargetKey(null); }}
-                            className={`w-full text-left bg-red-900/50 hover:bg-red-900/80 text-red-300 text-xs px-1 py-0.5 truncate transition-colors cursor-grab active:cursor-grabbing ${draggingId === b.id ? 'opacity-40' : ''}`}>
+                            className={`w-full text-left border ${chipCls(b.id)} text-xs px-1 py-0.5 truncate transition-colors cursor-grab active:cursor-grabbing ${draggingId === b.id ? 'opacity-40' : ''}`}>
                             {b.fname} {b.lname[0]}.
                           </button>
                         ))}
@@ -770,7 +781,7 @@ export function AdminSchedule() {
                                     draggable
                                     onDragStart={e => { e.dataTransfer.setData('text/plain', b.id); setDraggingId(b.id); }}
                                     onDragEnd={() => { setDraggingId(null); setDropTargetKey(null); }}
-                                    className={`w-full text-left bg-red-900/40 hover:bg-red-900/70 border border-red-900/60 px-3 py-2 transition-colors cursor-grab active:cursor-grabbing ${draggingId === b.id ? 'opacity-40' : ''}`}>
+                                    className={`w-full text-left border ${chipCls(b.id)} px-3 py-2 transition-colors cursor-grab active:cursor-grabbing ${draggingId === b.id ? 'opacity-40' : ''}`}>
                                     <span className="text-white text-sm font-bold">{b.fname} {b.lname}</span>
                                     <span className="text-gray-400 text-xs ml-2">{si?.icon} {si?.name}</span>
                                     <span className="text-gray-400 text-xs block mt-0.5">{b.vehicle}</span>
