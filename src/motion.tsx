@@ -12,11 +12,11 @@ export const reducedMotion = () => typeof window !== 'undefined' && window.match
 // animation scrubbed across the stage plays while the visitor is looking at it
 // instead of racing past. Pure CSS sticky: smooth, no scroll-jacking.
 // Scrub against `stageRef` from 'top top' to 'bottom bottom' for the held part.
-export function Stage({ stageRef, hold = '70vh', className = '', innerClassName = '', children }: {
-  stageRef: RefObject<HTMLElement>; hold?: string; className?: string; innerClassName?: string; children: ReactNode;
+export function Stage({ stageRef, hold = '70vh', className = '', innerClassName = '', id, children }: {
+  stageRef: RefObject<HTMLElement>; hold?: string; className?: string; innerClassName?: string; id?: string; children: ReactNode;
 }) {
   return (
-    <section ref={stageRef} className={`relative ${className}`}>
+    <section ref={stageRef} id={id} className={`relative ${className}`}>
       <div className={`sticky top-0 min-h-[100svh] flex items-center overflow-hidden ${innerClassName}`}>
         <div className="w-full">{children}</div>
       </div>

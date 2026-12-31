@@ -217,3 +217,13 @@ html[data-bw-dir]::view-transition-old(root), html[data-bw-dir]::view-transition
 @keyframes field-err { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .field-err { animation: none; } }
 html[data-bw-dir] .vt-logo { view-transition-name: none; }
+
+/* Phones: photos zoom and unmask as they scroll into view (CSS scroll-driven
+   animation, runs off the main thread). Browsers without it show them still. */
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .sd-zoom { animation: sd-zoom linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
+    .rail > figure img { animation: sd-zoom linear both; animation-timeline: view(inline); animation-range: entry 0% cover 50%; }
+  }
+}
+@keyframes sd-zoom { from { transform: scale(1.18); clip-path: inset(12% 0 12% 0); filter: brightness(.6); } to { transform: scale(1); clip-path: inset(0); filter: none; } }

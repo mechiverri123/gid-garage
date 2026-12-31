@@ -103,7 +103,38 @@ const services = [
   },
 ];
 
-const MOBILE_SERVICE_PRICE: Record<string, string> = { oil: '$79.99 full synthetic', diag: '$99.99 flat', full: 'Free with any service' };
+const MOBILE_SERVICE_PRICE: Record<string, string> = { oil: '$79.99 full synthetic', diag: '$99.99 flat' };
+
+// Phones: a sideways swipe row done properly (owner, 2026-12-30): the next card
+// peeks in, each swipe stops on one card, and dots (or a bar, for long rows)
+// show where you are. Nothing moves by itself (Baymard: no autorotation on mobile).
+// Children set their own width and `snap-start`.
+function SwipeRail({ label, children }: { label: string; children: React.ReactNode[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  const n = children.length;
+  const onScroll = () => {
+    const el = ref.current, card = el?.firstElementChild as HTMLElement | null;
+    if (el && card) setAt(Math.min(n - 1, Math.round(el.scrollLeft / (card.offsetWidth + 12))));
+  };
+  return (
+    <div role="region" aria-roledescription="carousel" aria-label={label}>
+      <div ref={ref} onScroll={onScroll}
+        className="rail flex gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain snap-x snap-mandatory scroll-px-5 px-5 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {children}
+      </div>
+      {n > 1 && (n <= 8 ? (
+        <div className="flex justify-center gap-1.5 mt-3" aria-hidden="true">
+          {children.map((_, i) => <span key={i} className={`h-1.5 rounded-full transition-all duration-300 ${i === at ? 'w-5 bg-red-600' : 'w-1.5 bg-white/25'}`} />)}
+        </div>
+      ) : (
+        <div className="mx-5 mt-3 h-0.5 bg-white/10" aria-hidden="true">
+          <div className="h-full bg-red-600 transition-[width] duration-300" style={{ width: `${((at + 1) / n) * 100}%` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 // Fades + rises content into place the first time it enters the viewport.
 // Pure IntersectionObserver, no animation library — keeps the bundle small.
@@ -215,12 +246,12 @@ function MissionStatement() {
           </Reveal>
         </div>
         <Reveal delay={100}>
-          <div className="grid grid-cols-2 gap-4 md:gap-6 pl-5 pr-5 md:pl-0 md:pr-0">
+          <div className="grid grid-cols-2 gap-1 md:gap-6 md:pl-0 md:pr-0">
             <div className="relative aspect-[3/5] overflow-hidden bg-white/5">
               <img
                 src="/opt/rotor-new-install-640.webp"
                 alt="New rotor and hub installed on a mobile brake job"
-                className="absolute inset-0 w-full h-full object-cover"
+                className="sd-zoom absolute inset-0 w-full h-full object-cover"
                 loading="lazy"
                 decoding="async"
                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
@@ -230,7 +261,7 @@ function MissionStatement() {
               <img
                 src="/opt/caliper-new-pads-640.webp"
                 alt="Caliper with fresh brake pads reinstalled"
-                className="absolute inset-0 w-full h-full object-cover"
+                className="sd-zoom absolute inset-0 w-full h-full object-cover"
                 loading="lazy"
                 decoding="async"
                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
@@ -383,6 +414,12 @@ function Hero({ openBooking }: { openBooking: () => void }) {
               </div>
             </Reveal>
           </div>
+          {/* Phones: signposts to what's further down (NN/g: signpost long mobile pages). */}
+          <nav aria-label="On this page" className="md:hidden mt-8 -mx-5 px-5 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {[['Prices', '#services'], ['Reviews', '#reviews-mobile'], ['Before & After', '#before-after'], ['Areas', '#area']].map(([l, h]) => (
+              <a key={h} href={h} className="flex-shrink-0 border border-white/15 bg-white/5 active:bg-white/15 text-white text-sm font-semibold px-4 py-2.5 rounded-full">{l}</a>
+            ))}
+          </nav>
           {/* Phones: one clear, centered invitation to the reviews (social proof
               before asking for the booking). The rating line holds its height
               while it loads, so nothing jumps. */}
@@ -577,15 +614,17 @@ function Services({ onBookService }: { onBookService: (id: string) => void }) {
         </div>
         {/* Phones: scannable tiles, one tap starts a quote for that service.
             Public price policy: only oil and diagnostics show a price. */}
-        <div className="sm:hidden relative grid grid-cols-2 gap-3">
+        <div className="sm:hidden relative -mx-5 border-y border-white/10 divide-y divide-white/10">
           <canvas ref={sparks.ref} aria-hidden="true" className="absolute inset-x-0 -top-10 w-full h-[calc(100%+5rem)] pointer-events-none z-20" />
           {services.map((s, i) => (
-            <Reveal key={s.id} delay={(i % 2) * 90 + Math.floor(i / 2) * 60} className="h-full">
+            <Reveal key={s.id} delay={i * 50}>
             <button onClick={(e) => tapTile(e, s.id)}
-              className="w-full h-full text-left bg-white/5 border border-white/10 border-t-2 border-t-red-600 p-4 active:bg-white/10 active:scale-[0.96] transition-transform duration-150 flex flex-col min-h-[7.5rem]">
-              <div className="text-white font-bold text-base leading-tight">{s.title}</div>
-              <div className="text-red-400 text-sm font-bold mt-1">{MOBILE_SERVICE_PRICE[s.id] ?? 'Free estimate'}</div>
-              <div className="mt-auto pt-3 text-white/60 text-xs font-semibold uppercase tracking-wider">Book a visit →</div>
+              className="w-full text-left px-5 py-5 flex items-center gap-4 active:bg-white/10 transition-colors duration-150">
+              <span className="flex-1 min-w-0">
+                <span className="block text-white font-bold text-lg leading-tight">{s.title}</span>
+                <span className="block text-red-400 text-sm font-bold mt-0.5">{MOBILE_SERVICE_PRICE[s.id] ?? 'Free estimate'}</span>
+              </span>
+              <span className="flex-shrink-0 text-white/40 text-2xl leading-none" aria-hidden="true">›</span>
             </button>
             </Reveal>
           ))}
@@ -615,7 +654,7 @@ function AutoRepair() {
       <div className="max-w-7xl mx-auto px-5 md:px-8">
         <Reveal>
           <div className="text-red-500 text-xs font-bold uppercase tracking-[0.25em] mb-3">Auto Repair · Flagstaff, AZ</div>
-          <h2 className="text-white font-extrabold tracking-tight text-3xl md:text-5xl max-w-3xl">{AUTO_REPAIR.heading}</h2>
+          <h2 className="text-white font-extrabold tracking-tight text-[2.5rem] leading-[1.05] md:text-5xl max-w-3xl">{AUTO_REPAIR.heading}</h2>
           <div className="text-white/60 text-base mt-4 max-w-2xl leading-relaxed">{AUTO_REPAIR.intro}</div>
           <a href="/auto-repair-flagstaff" className="inline-block mt-4 text-sm text-red-400 hover:text-red-300 underline underline-offset-4">Everything we repair, with prices →</a>
         </Reveal>
@@ -659,7 +698,18 @@ function WhyUs() {
             <div className="text-white font-black uppercase tracking-tighter leading-[0.85] text-[14vw] md:text-[6vw]"><Shine>Why Us</Shine></div>
           </Reveal>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-8 mb-8">
+        <div className="md:hidden -mx-5 mb-8">
+          <SwipeRail label="Why GID Garage">
+            {reasons.map(t => (
+              <div key={t.title} className="snap-start [scroll-snap-stop:always] flex-shrink-0 w-[82%] bg-white/5 border border-white/10 border-t-2 border-t-red-600 p-6">
+                <div className="text-red-600 font-black text-6xl tracking-tighter leading-none mb-5">{t.n}</div>
+                <h3 className="text-white font-bold text-2xl mb-2 tracking-tight">{t.title}</h3>
+                <div className="text-white/70 leading-relaxed text-[15px]">{t.desc}</div>
+              </div>
+            ))}
+          </SwipeRail>
+        </div>
+        <div className="hidden md:grid grid-cols-3 gap-8 mb-8">
           {reasons.map((t, i) => (
             <Reveal key={t.title} delay={i * 100}>
               <div className="bg-white/5 border border-white/10 p-5 md:p-8 flex gap-4 md:block hover:border-red-600/30 hover:bg-white/10 hover:-translate-y-1 transition-all duration-300">
@@ -751,41 +801,23 @@ function RealJobsStrip() {
     return () => { live = false; clearInterval(t); swapNow.current = () => {}; };
   }, [shots]);
 
-  // Phones: the row slides on by itself every 4s until the visitor touches it.
-  const row = useRef<HTMLDivElement>(null);
-  const touched = useRef(false);
-  useEffect(() => {
-    const el = row.current;
-    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const t = setInterval(() => {
-      const box = el.getBoundingClientRect();
-      if (touched.current || document.hidden || box.top > window.innerHeight || box.bottom < 0) return;
-      const card = el.firstElementChild as HTMLElement | null;
-      const step = card ? card.offsetWidth + 12 : el.clientWidth * 0.7;
-      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
-      el.scrollTo({ left: atEnd ? 0 : el.scrollLeft + step, behavior: 'smooth' });
-    }, 5000);
-    return () => clearInterval(t);
-  }, [shots]);
-
   const hide = (e: React.SyntheticEvent<HTMLImageElement>) => { (e.currentTarget.closest('[data-shot]') as HTMLElement | null)?.style.setProperty('display', 'none'); };
   return (
     <section className="bg-dark border-t border-white/5 py-16 md:py-20">
       <div className="md:hidden">
         <div className="px-5 mb-5">
           <div className="text-red-500 text-xs font-bold uppercase tracking-[0.25em] mb-1">From the Garage</div>
-          <div className="text-white text-2xl font-extrabold tracking-tight">Real jobs, real parts</div>
+          <div className="text-white text-4xl font-extrabold tracking-tight leading-[1.05]">Real jobs, real parts</div>
           <div className="text-white/50 text-sm mt-1">Recent work from around Flagstaff.</div>
         </div>
-        <div ref={row} onTouchStart={() => { touched.current = true; }} onPointerDown={() => { touched.current = true; }}
-          className="flex gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain snap-x snap-mandatory scroll-px-5 px-5 pb-2 [scrollbar-width:none]">
+        <SwipeRail label="Recent job photos">
           {shots.slice(0, 16).map(s => (
-            <figure key={s.src} data-shot className="snap-start flex-shrink-0 w-[70%] relative aspect-[4/5] overflow-hidden bg-white/5">
+            <figure key={s.src} data-shot className="snap-start flex-shrink-0 w-[82%] relative aspect-[4/5] overflow-hidden bg-white/5">
               <img src={s.src} alt={s.caption} className="w-full h-full object-cover" loading="lazy" decoding="async" onError={hide} />
-              <figcaption className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 to-transparent pt-8 pb-3 px-3 text-white text-xs font-semibold">{s.caption}</figcaption>
+              <figcaption className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 to-transparent pt-8 pb-3 px-3 text-white text-sm font-semibold">{s.caption}</figcaption>
             </figure>
           ))}
-        </div>
+        </SwipeRail>
       </div>
       <div className="hidden md:block max-w-7xl mx-auto px-5 md:px-8">
         <div className="text-red-500 text-xs font-bold uppercase tracking-[0.25em] mb-6 text-center">From the Garage</div>
@@ -890,7 +922,7 @@ function BeforeAfterSlider() {
   const cur = BEFORE_AFTER[pair];
 
   return (
-    <Stage stageRef={stageRef} hold="90vh" className="bg-dark border-t border-white/5" innerClassName="pt-20 pb-8 md:py-12">
+    <Stage stageRef={stageRef} id="before-after" hold="90vh" className="bg-dark border-t border-white/5" innerClassName="pt-20 pb-8 md:py-12">
       <canvas ref={sparks.ref} aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none z-20" />
       <div className="max-w-3xl mx-auto px-5 md:px-8">
         <div className="text-center mb-5">
@@ -990,7 +1022,7 @@ function MobileReviewStrip({ openBooking }: { openBooking: () => void }) {
       <div id="reviews-mobile" className="px-5 flex items-end justify-between gap-4 mb-5">
         <Reveal>
           <div className="text-red-500 text-xs font-bold uppercase tracking-[0.25em] mb-1">Google Reviews</div>
-          <div className="text-white text-2xl font-extrabold tracking-tight"><Shine>Neighbors say it best</Shine></div>
+          <div className="text-white text-[2.25rem] leading-[1.05] font-extrabold tracking-tight"><Shine>Neighbors say it best</Shine></div>
         </Reveal>
         {data.rating != null && (
           <div className="text-right flex-shrink-0">
@@ -999,9 +1031,9 @@ function MobileReviewStrip({ openBooking }: { openBooking: () => void }) {
           </div>
         )}
       </div>
-      <div className="flex gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain snap-x snap-mandatory scroll-px-5 px-5 pb-2 [scrollbar-width:none]">
+      <SwipeRail label="Google reviews">
         {data.reviews.map((r: any, i: number) => (
-          <Reveal key={i} delay={i * 110} className="snap-start flex-shrink-0 w-[82%]">
+          <Reveal key={i} delay={i * 110} className="snap-start [scroll-snap-stop:always] flex-shrink-0 w-[82%]">
           <div className="h-full bg-white/5 border border-white/10 p-5 flex flex-col">
             <Stars rating={r.rating} />
             <div className="text-white/80 text-sm leading-relaxed mt-3 flex-1 line-clamp-5">“{r.text}”</div>
@@ -1009,7 +1041,7 @@ function MobileReviewStrip({ openBooking }: { openBooking: () => void }) {
           </div>
           </Reveal>
         ))}
-      </div>
+      </SwipeRail>
       <div className="px-5 mt-6">
         <button onClick={openBooking} className="btn-primary w-full text-sm py-4">Book a Visit</button>
         <a href={GBP_REVIEW_URL} target="_blank" rel="noopener noreferrer" className="block mt-4 text-center text-white/60 text-sm underline underline-offset-4">
@@ -1169,7 +1201,7 @@ function ServiceMap() {
           })}
         </div>
 
-        <div className="bg-white/5 border border-white/10 p-4 overflow-x-auto">
+        <div className="hidden md:block bg-white/5 border border-white/10 p-4 overflow-x-auto">
           <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="svc-map w-full max-w-2xl mx-auto" xmlns="http://www.w3.org/2000/svg">
             {/* Lines from home to each area */}
             {SERVICE_AREAS.filter(a => !a.isHome).map(area => {
@@ -1219,7 +1251,7 @@ function ServiceMap() {
 
 function BookingSection({ openBooking }: { openBooking: () => void }) {
   return (
-    <section id="booking" className="py-20 md:py-28 bg-dark border-t border-white/5">
+    <section id="booking" className="hidden md:block py-20 md:py-28 bg-dark border-t border-white/5">
       <div className="max-w-2xl mx-auto px-5 md:px-8 text-center">
         <div className="text-4xl md:text-5xl font-extrabold text-white tracking-tight mb-4">Book a Visit</div>
         <div className="text-white/50 text-base mb-2">
@@ -1244,8 +1276,10 @@ const FAQ_ITEMS = [
   { q: 'Do I need to be there while you work?', a: 'Not necessarily — as long as we can access the vehicle and get in touch if anything comes up, plenty of customers have us come by while they\'re at work or running errands.' },
 ];
 
+const FAQ_PHONE = 4; // phones show the top questions; the rest are one tap away
 function FAQ() {
   const [open, setOpen] = useState<number | null>(0);
+  const [all, setAll] = useState(false);
   return (
     <section id="faq" className="py-20 md:py-28 bg-dark border-t border-white/5">
       <div className="max-w-3xl mx-auto px-5 md:px-8">
@@ -1255,7 +1289,7 @@ function FAQ() {
         </div>
         <div className="space-y-3">
           {FAQ_ITEMS.map((item, i) => (
-            <div key={i} className="bg-white/5 border border-white/10 overflow-hidden">
+            <div key={i} className={`bg-white/5 border border-white/10 overflow-hidden ${i >= FAQ_PHONE && !all ? 'max-md:hidden' : ''}`}>
               <button
                 onClick={() => setOpen(open === i ? null : i)}
                 aria-expanded={open === i}
@@ -1272,6 +1306,11 @@ function FAQ() {
             </div>
           ))}
         </div>
+        {!all && FAQ_ITEMS.length > FAQ_PHONE && (
+          <button onClick={() => setAll(true)} className="md:hidden mt-4 w-full border border-white/15 text-white text-sm font-semibold py-3.5 active:bg-white/10">
+            {FAQ_ITEMS.length - FAQ_PHONE} more questions
+          </button>
+        )}
       </div>
     </section>
   );
@@ -1319,8 +1358,8 @@ function Footer() {
               </a>
             </div>
           </div>
-          <div className="flex flex-col gap-2">
-            <div className="text-white text-xs uppercase tracking-widest font-semibold mb-1">Quick Links</div>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-2.5 md:flex md:flex-col md:gap-2">
+            <div className="col-span-2 text-white text-xs uppercase tracking-widest font-semibold mb-1">Quick Links</div>
             {[{ label: 'Services', href: '#services' }, { label: 'Why GID Garage', href: '#why' }, { label: 'Service Area', href: '#area' }, { label: 'Book a Visit', href: '#booking' }].map((l) => (
               <a key={l.label} href={l.href} className="text-white/60 hover:text-white text-sm transition-colors">{l.label}</a>
             ))}
@@ -1329,7 +1368,7 @@ function Footer() {
             <a href="/case-studies" className="text-white/60 hover:text-white text-sm transition-colors">Real Jobs</a>
             <a href="/terms" className="text-white/60 hover:text-white text-sm transition-colors">Terms of Service</a>
             <a href="/privacy" className="text-white/60 hover:text-white text-sm transition-colors">Privacy Policy</a>
-            <a href="/admin" className="text-gray-400 hover:text-white text-xs transition-colors mt-2">Admin ↗</a>
+            <a href="/admin" className="col-span-2 text-gray-400 hover:text-white text-xs transition-colors mt-2">Admin ↗</a>
           </div>
         </div>
         <div className="border-t border-gray-800 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-white/50 text-xs">
