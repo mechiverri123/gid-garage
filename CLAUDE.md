@@ -139,6 +139,15 @@ Treat all business data, customer data, schedules, payments, outbound messages, 
 - **Public booking widget motion:** steps slide forward/back and a tapped service card grows into its page (`move()` in `BookingWidget.tsx`, same-document View Transitions, `.bw-step` in index.css; the logo's own transition name is switched off during it), field errors say how to fix them and ease in (`.field-err`), the Book/Send buttons show the progress bar while saving.
 - **Motion helpers:** `src/glide.tsx` (`useGlide`, the selection pill that slides between options) and `.grow-open` / `.skel` in `index.css`; all off under reduced motion. Tests `tests/job-durations.test.js`.
 
+# 0.487 ADMIN DESIGN SYSTEM (2026-12-31)
+
+- **Look (owner):** /admin, /admin/pay and the Tech app (/jarvis/tech) follow Attio's CRM look: a light sidebar, table views with status dots and pills, one set of buttons and inputs, and a light/dark toggle that wipes the new theme in as a circle from the button (View Transitions). It's the design only; the owner said "don't change functionality".
+- **Rollback:** git tag `backup-pre-admin-redesign-2026-12-30` is the exact site before the redesign.
+- **Scoping:** every rule lives under `.at` (the admin root) or `html[data-at]`, so customer pages and Jarvis (`.jv-skin`) never change. Shared panels (JobDetailPanel, ExternalLeadModal, BusinessHub…) get only class hooks (`at-drawer`, `jdp-*`, `at-dup`); never change their logic for the look.
+- **Files:** `src/admin/theme.css` (tokens and components), `src/admin/AtShell.tsx` (shell, palette Ctrl/⌘K, `useAtTheme`, `ThemeToggle`), `src/admin/parts.tsx` (Avatar, pill, dot), plus the generated `src/admin/theme.gen.css`.
+  - The generated file remaps the old Tailwind color classes to theme tokens. **Re-run `node scripts/gen-admin-theme.mjs` after adding Tailwind color classes to admin files.**
+- **Theme:** localStorage `gg_admin_theme`, defaulting to the system setting. Inter loads only while an admin screen is open.
+
 # 0.47 FAILURE ALERTS (2026-12-11)
 
 - **What it is:** when any part breaks, the owner gets a Telegram with the error code, plus "FIXED" when a standing problem clears. Code: `functions/_lib/alerts.js`; tests `tests/alerts.test.js`. Silent from 10 PM to 7 AM.

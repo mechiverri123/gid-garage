@@ -1,7 +1,9 @@
 // Admin-only screens split out of BookingWidget.tsx so the public booking form
 // (and the homepage) never download admin code: the PIN gate, garage notes,
 // blackout dates and the Schedule dashboard.
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, Fragment } from 'react';
+import { Briefcase, CalendarDays, Users, Truck, Car, Building2, Wallet, HardHat, Sparkles, Smartphone, Globe, Plus, RefreshCw, Bell, BellRing, Lock, ChevronLeft, ChevronRight, CheckCircle2, Layers, CalendarOff, Check, X, Trash2, Delete } from 'lucide-react';
+import { AtShell, AtIcon, Avatar, useAtTheme, type NavItem, type PaletteItem } from './admin/AtShell';
 import { JobsTab, BusinessHub, MileageTab, JobDetailPanel, getJobById, getAllJobs, OwnerPayPanel, CustomersTab, type Job } from './JobOps';
 import { FleetAdminTab } from './fleet/FleetAdminTab';
 import { jobTag } from './ScheduleDayPicker';
@@ -34,27 +36,34 @@ export function AdminPasswordGate({ onUnlock }: { onUnlock: () => void }) {
   function handleBackspace() { setInput(p => p.slice(0, -1)); setError(false); }
   const digits = ['1','2','3','4','5','6','7','8','9','0'];
 
+  useAtTheme();
+  // Typing the PIN works too (desktop), same check as the keypad.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (/^[0-9]$/.test(e.key)) handleKey(e.key); else if (e.key === 'Backspace') handleBackspace(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  });
+  const key = 'h-14 rounded-xl text-xl font-medium transition-colors';
+  const keyStyle = { background: 'var(--at-surface)', border: '1px solid var(--at-border-strong)', boxShadow: 'var(--at-shadow-sm)', color: 'var(--at-text)' };
   return (
-    <div className="min-h-screen bg-dark flex items-center justify-center px-4">
-      <div className="w-full max-w-xs text-center">
-        <div className="text-red-500 text-xs font-bold uppercase tracking-[0.25em] mb-2">Admin Access</div>
-        <h1 className="text-3xl font-black text-white mb-8">Enter PIN</h1>
-        <div className="flex justify-center gap-4 mb-8">
+    <div className="at min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--at-subtle)' }}>
+      <div className="w-full max-w-[340px] at-card p-7 text-center" style={{ boxShadow: 'var(--at-shadow-lg)', borderRadius: 16 }}>
+        <img src="/icons/admin-192.png" alt="" className="w-12 h-12 mx-auto mb-4" style={{ borderRadius: 12 }} />
+        <h1 style={{ fontSize: 19, fontWeight: 650, letterSpacing: '-0.02em' }}>Sign in to GID Garage</h1>
+        <p style={{ color: 'var(--at-text-sec)', fontSize: 13.5 }} className="mt-1 mb-6">Enter your 4-digit admin PIN</p>
+        <div className="flex justify-center gap-3 mb-6">
           {[0,1,2,3].map(i => (
-            <div key={i} className={`w-4 h-4 rounded-full border-2 transition-all duration-150 ${i < input.length ? 'bg-red-600 border-red-600' : 'bg-transparent border-gray-600'}`} />
+            <div key={i} className="w-3 h-3 rounded-full transition-all duration-150" style={{ background: i < input.length ? 'var(--at-primary)' : 'var(--at-hover-strong)', transform: i < input.length ? 'scale(1.15)' : undefined }} />
           ))}
         </div>
-        {error && <div className="text-red-500 text-xs font-bold uppercase tracking-wider mb-4">Incorrect PIN</div>}
-        <div className="grid grid-cols-3 gap-3">
+        {error && <div style={{ color: 'var(--red-fg)', fontSize: 13 }} className="mb-4">That PIN didn't match. Try again.</div>}
+        <div className="grid grid-cols-3 gap-2.5">
           {digits.slice(0, 9).map(d => (
-            <button key={d} onClick={() => handleKey(d)}
-              className="h-14 bg-gray-900 border border-gray-700 text-white text-xl font-bold hover:border-red-600 hover:bg-gray-800 active:bg-gray-700 transition-colors">{d}</button>
+            <button key={d} onClick={() => handleKey(d)} className={key} style={keyStyle}>{d}</button>
           ))}
           <div />
-          <button onClick={() => handleKey('0')}
-            className="h-14 bg-gray-900 border border-gray-700 text-white text-xl font-bold hover:border-red-600 hover:bg-gray-800 active:bg-gray-700 transition-colors">0</button>
-          <button onClick={handleBackspace}
-            className="h-14 bg-gray-900 border border-gray-700 text-gray-400 text-xl font-bold hover:border-red-600 hover:text-white active:bg-gray-700 transition-colors">⌫</button>
+          <button onClick={() => handleKey('0')} className={key} style={keyStyle}>0</button>
+          <button onClick={handleBackspace} className={key} style={{ ...keyStyle, color: 'var(--at-text-sec)' }} aria-label="Delete"><Delete className="mx-auto" width={20} /></button>
         </div>
       </div>
     </div>
@@ -247,6 +256,7 @@ function BlackoutDatesModal({ onClose }: { onClose: () => void }) {
 // ── ADMIN SCHEDULE VIEW ─────────────────────────────────────────────────────
 export function AdminSchedule() {
   const [unlocked, setUnlocked] = useState(() => sessionStorage.getItem('gg_admin_auth') === '1');
+  const [theme, setTheme] = useAtTheme();
   const [bookings, setBookings] = useState<Booking[]>([]);
   // ?tab= deep links from the Command Center sidebar (/admin?tab=customers …).
   const [adminTab, setAdminTab] = useState<'jobs' | 'schedule' | 'customers' | 'fleet' | 'mileage' | 'hub' | 'pay' | 'helpers'>(() => {
@@ -512,12 +522,12 @@ export function AdminSchedule() {
   function chipCls(id: string) {
     const j = fullJobs.find(x => x.id === id);
     const t = j ? jobTag(j).text : 'Booked';
-    if (t.startsWith('Paid')) return 'bg-emerald-900/50 hover:bg-emerald-900/80 text-emerald-200 border-emerald-800/70';
+    if (t.startsWith('Paid')) return 'at-ev-paid';
     // Signed but its time has passed and work never started: deep red, never auto-cancelled (owner, 2026-12-30).
-    if (t === 'Signed' && j && isPast(j.date, j.time)) return 'bg-red-950 hover:bg-red-900 text-red-100 border-red-500 font-semibold';
-    if (t === 'Signed' || t === 'In progress' || t === 'Done') return 'bg-purple-900/50 hover:bg-purple-900/80 text-purple-200 border-purple-800/70';
-    if (t === 'Estimate sent') return 'bg-yellow-900/40 hover:bg-yellow-900/70 text-yellow-200 border-yellow-800/70';
-    return 'bg-red-900/50 hover:bg-red-900/80 text-red-300 border-red-900/60';
+    if (t === 'Signed' && j && isPast(j.date, j.time)) return 'at-ev-late';
+    if (t === 'Signed' || t === 'In progress' || t === 'Done') return 'at-ev-signed';
+    if (t === 'Estimate sent') return 'at-ev-sent';
+    return 'at-ev-booked';
   }
 
   function bookingsForDay(dateStr: string) {
@@ -563,102 +573,90 @@ export function AdminSchedule() {
     return '';
   }
 
+  const navJobsBadge = fullJobs.filter(j => j.jobStatus === 'ESTIMATE_SENT').length;
+  const NAV: NavItem[] = [
+    { id: 'jobs', label: 'Jobs', icon: <Briefcase />, badge: navJobsBadge || undefined },
+    { id: 'schedule', label: 'Schedule', icon: <CalendarDays /> },
+    { id: 'customers', label: 'Customers', icon: <Users />, color: '#266df0', section: 'Records' },
+    { id: 'fleet', label: 'Fleet', icon: <Truck />, color: '#0891b2', section: 'Records' },
+    { id: 'mileage', label: 'Mileage', icon: <Car />, color: '#ea580c', section: 'Records' },
+    { id: 'hub', label: 'Business hub', icon: <Building2 />, color: '#7c3aed', section: 'Business' },
+    { id: 'pay', label: 'Owner pay', icon: <Wallet />, color: '#059669', section: 'Business' },
+    { id: 'helpers', label: 'Team & pay', icon: <HardHat />, color: '#d97706', section: 'Business' },
+    { id: 'jarvis', label: 'Jarvis', icon: <Sparkles />, href: '/jarvis', section: 'Apps' },
+    { id: 'tech', label: 'Tech app', icon: <Smartphone />, href: '/jarvis/tech', section: 'Apps' },
+    { id: 'site', label: 'Website', icon: <Globe />, href: '/', section: 'Apps' },
+  ];
+  const navNow = NAV.find(n => n.id === adminTab)!;
+  const palette: PaletteItem[] = [
+    { id: 'act-new', label: 'New job', group: 'Actions', icon: <Plus width={16} />, run: () => { setAdminTab('jobs'); setTimeout(() => window.dispatchEvent(new Event('at:new-job')), 60); } },
+    { id: 'act-refresh', label: 'Refresh schedule', group: 'Actions', icon: <RefreshCw width={16} />, run: () => { getSupabaseBookings().then(setBookings); } },
+    ...[...fullJobs].sort((a, b) => b.date.localeCompare(a.date)).map(j => ({
+      id: `job-${j.id}`, label: `${j.fname} ${j.lname}`.trim() || 'No name', group: 'Jobs',
+      sub: [j.vehicle, j.dateTbd ? 'Date TBD' : j.date].filter(Boolean).join(' · '),
+      icon: <Avatar name={`${j.fname} ${j.lname}`} />, run: () => setSelectedJobId(j.id),
+    })),
+  ];
+  const evCls = (id: string) => `at-ev ${chipCls(id)} ${draggingId === id ? 'opacity-40' : ''}`;
+  const calHead = (
+    <div className="at-cal-h">
+      <button onClick={() => navCalendar(-1)} className="at-btn at-btn-icon at-btn-sm" aria-label="Previous"><ChevronLeft /></button>
+      <button onClick={() => navCalendar(1)} className="at-btn at-btn-icon at-btn-sm" aria-label="Next"><ChevronRight /></button>
+      <button onClick={() => setCalDate(new Date())} className="at-btn at-btn-sm">Today</button>
+      <span className="at-cal-t ml-1">{calTitle()}</span>
+    </div>
+  );
+
   return (
-    <div className="min-h-screen bg-dark py-12 px-4 md:px-8 overflow-x-hidden">
-      <div className="max-w-6xl mx-auto w-full">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-8">
-          <div>
-            <div className="text-red-500 text-xs font-bold uppercase tracking-[0.25em] mb-1">Admin · GID Garage</div>
-            <h1 className="text-4xl font-black text-white tracking-tight">Schedule</h1>
-          </div>
-          <div className="flex items-center gap-1 flex-wrap sm:flex-nowrap sm:gap-2">
-            {notifPerm !== 'unsupported' && notifPerm !== 'granted' && (
-              <button onClick={requestNotifications}
-                className="border border-yellow-700 text-yellow-600 hover:border-yellow-500 hover:text-yellow-400 text-xs sm:text-xs font-bold uppercase tracking-wide px-1.5 sm:px-3 py-1.5 sm:py-2 transition-colors whitespace-nowrap">🔔 Alerts</button>
-            )}
-            {notifPerm === 'granted' && (
-              <span className="text-xs sm:text-xs text-green-600 font-bold uppercase tracking-wide px-1.5 sm:px-3 py-1.5 sm:py-2 whitespace-nowrap">🔔 On</span>
-            )}
-            <a href="/jarvis"
-              className="border border-gray-700 text-gray-400 hover:border-red-600 hover:text-white text-xs sm:text-xs font-bold uppercase tracking-wide px-1.5 sm:px-3 py-1.5 sm:py-2 transition-colors whitespace-nowrap">🎯 Jarvis</a>
-            <button onClick={() => getSupabaseBookings().then(setBookings)}
-              className="border border-gray-700 text-gray-400 hover:border-red-600 hover:text-white text-xs sm:text-xs font-bold uppercase tracking-wide px-1.5 sm:px-3 py-1.5 sm:py-2 transition-colors whitespace-nowrap">↻ Refresh</button>
-            <button onClick={() => { sessionStorage.removeItem('gg_admin_auth'); setUnlocked(false); }}
-              className="border border-gray-700 text-gray-400 hover:border-red-600 hover:text-white text-xs sm:text-xs font-bold uppercase tracking-wide px-1.5 sm:px-3 py-1.5 sm:py-2 transition-colors whitespace-nowrap">🔒 Lock</button>
-            <a href="/"
-              className="border border-gray-700 text-gray-400 hover:border-red-600 hover:text-white text-xs sm:text-xs font-bold uppercase tracking-wide px-1.5 sm:px-3 py-1.5 sm:py-2 transition-colors whitespace-nowrap">← Site</a>
-          </div>
+    <AtShell nav={NAV} active={adminTab} onNav={id => setAdminTab(id as typeof adminTab)} theme={theme} onTheme={setTheme} palette={palette}
+      title={<>{navNow.color ? <AtIcon color={navNow.color}>{navNow.icon}</AtIcon> : <span className="at-crumb-plain">{navNow.icon}</span>}<span>{navNow.label}</span></>}
+      actions={<button onClick={() => getSupabaseBookings().then(setBookings)} className="at-btn at-btn-sm" title="Reload the schedule"><RefreshCw /> <span className="at-only-wide">Refresh</span></button>}
+      foot={<>
+        {notifPerm !== 'unsupported' && notifPerm !== 'granted' && (
+          <button onClick={requestNotifications} className="at-nav-i"><Bell /> <span>Turn on alerts</span></button>
+        )}
+        {notifPerm === 'granted' && <div className="at-nav-i" style={{ cursor: 'default' }}><BellRing /> <span>Alerts on</span></div>}
+        <button onClick={() => { sessionStorage.removeItem('gg_admin_auth'); setUnlocked(false); }} className="at-nav-i"><Lock /> <span>Lock admin</span></button>
+      </>}>
+
+      {adminTab === 'schedule' && (
+      <div className="at-body space-y-4">
+        <div className="at-kpis">
+          <div className="at-kpi"><div className="at-kpi-l"><CalendarDays /> Upcoming</div><div className="at-kpi-v">{upcoming}</div></div>
+          <div className="at-kpi"><div className="at-kpi-l"><CheckCircle2 /> Completed</div><div className="at-kpi-v">{completed}</div></div>
+          <div className="at-kpi"><div className="at-kpi-l"><Layers /> Total</div><div className="at-kpi-v">{total}</div></div>
         </div>
 
-        {/* Main Tabs */}
-        <div className="flex flex-wrap gap-0 mb-8 border-b border-gray-800">
-          {(['jobs', 'schedule', 'customers', 'fleet', 'mileage', 'hub', 'pay', 'helpers'] as const).map(tab => (
-            <button key={tab} onClick={() => setAdminTab(tab)}
-              className={`text-xs font-bold uppercase tracking-widest px-6 py-3 transition-colors border-b-2 -mb-px ${adminTab === tab ? 'border-red-600 text-white' : 'border-transparent text-gray-400 hover:text-gray-300'}`}>
-              {tab === 'jobs' ? '💼 Jobs' : tab === 'schedule' ? '📅 Schedule' : tab === 'customers' ? '👥 Customers' : tab === 'fleet' ? '🚚 Fleet' : tab === 'mileage' ? '🚗 Mileage' : tab === 'hub' ? '🏢 Hub' : tab === 'pay' ? '💵 Pay' : '👷 Team'}
-            </button>
-          ))}
-        </div>
-
-        {adminTab === 'schedule' && (<>
-        {/* Stats */}
-        <div className="grid grid-cols-3 gap-4 mb-8">
-          {[['Upcoming', upcoming, 'text-red-500'], ['Completed', completed, 'text-green-500'], ['Total', total, 'text-white']].map(([label, val, cls]) => (
-            <div key={label as string} className="bg-gray-900 border border-gray-800 p-5">
-              <div className={`text-3xl font-black ${cls} mb-1`}>{val}</div>
-              <div className="text-gray-400 text-xs font-bold uppercase tracking-wider">{label}</div>
-            </div>
-          ))}
-        </div>
-
-        {/* Filter + View toggles */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-          <div className="flex gap-2 flex-wrap">
-            {(['all','confirmed','completed','cancelled'] as const).map(f => (
-              <button key={f} onClick={() => setFilter(f)}
-                className={`text-xs font-bold uppercase tracking-wider px-3 py-1.5 border transition-colors ${filter === f ? 'bg-red-600 border-red-600 text-white' : 'border-gray-700 text-gray-400 hover:border-red-600 hover:text-white'}`}>
-                {f}
-              </button>
+        <div className="at-bar">
+          <div className="at-seg" role="group" aria-label="Calendar view">
+            {(['month', 'week', 'day', 'list'] as const).map(v => (
+              <button key={v} onClick={() => setView(v)} aria-pressed={view === v}>{v[0].toUpperCase() + v.slice(1)}</button>
             ))}
           </div>
-          <div className="flex gap-2 items-center">
-            <button onClick={() => setShowBlackoutManager(true)}
-              className="text-xs font-bold uppercase tracking-wider px-3 py-1.5 border border-yellow-800/60 text-yellow-700 hover:border-yellow-600 hover:text-yellow-500 transition-colors">
-              🚫 Blackout Dates
-            </button>
-            {(['list','month','week','day'] as const).map(v => (
-              <button key={v} onClick={() => setView(v)}
-                className={`text-xs font-bold uppercase tracking-wider px-3 py-1.5 border transition-colors ${view === v ? 'bg-gray-700 border-gray-600 text-white' : 'border-gray-800 text-gray-400 hover:text-white'}`}>
-                {v}
-              </button>
-            ))}
-          </div>
+          <span className="at-sep" />
+          {(['all', 'confirmed', 'completed', 'cancelled'] as const).map(f => (
+            <button key={f} onClick={() => setFilter(f)} aria-pressed={filter === f} className="at-chip">{f[0].toUpperCase() + f.slice(1)}</button>
+          ))}
+          <button onClick={() => setShowBlackoutManager(true)} className="at-btn at-btn-sm ml-auto"><CalendarOff /> Blackout dates</button>
         </div>
 
         {showBlackoutManager && <BlackoutDatesModal onClose={() => setShowBlackoutManager(false)} />}
 
-        {loading && <div className="text-center py-16 text-gray-400 font-bold uppercase tracking-wider text-sm">Loading bookings...</div>}
+        {loading && <div className="at-cal"><div className="skel" style={{ height: 420 }} /></div>}
 
         {/* ── MONTH VIEW ── */}
         {!loading && view === 'month' && (
-          <div className="bg-gray-900 border border-gray-800 p-6 mb-6">
-            <div className="flex items-center justify-between mb-4">
-              <button onClick={() => navCalendar(-1)} className="w-8 h-8 border border-gray-700 text-gray-400 hover:border-red-600 hover:text-white flex items-center justify-center transition-colors">‹</button>
-              <span className="text-white font-black uppercase tracking-wider">{calTitle()}</span>
-              <button onClick={() => navCalendar(1)} className="w-8 h-8 border border-gray-700 text-gray-400 hover:border-red-600 hover:text-white flex items-center justify-center transition-colors">›</button>
-            </div>
-            <div className="grid grid-cols-7 gap-1">
-              {DAY_LABELS.map(d => <div key={d} className="text-center text-gray-400 text-xs font-bold uppercase py-2">{d}</div>)}
-              {Array.from({ length: firstDay }).map((_, i) => <div key={`e${i}`} />)}
+          <div className="at-cal">
+            {calHead}
+            <div className="at-month">
+              {DAY_LABELS.map(d => <div key={d} className="dow">{d}</div>)}
+              {Array.from({ length: firstDay }).map((_, i) => <div key={`e${i}`} className="at-day out" />)}
               {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(d => {
                 const k = dateKey(calYear, calMonth, d);
                 const dayBookings = bookingsForDay(k);
-                const isToday = k === today;
-                const isDropTarget = dropTargetKey === k;
                 return (
                   <div key={d}
-                    className={`min-h-[60px] p-1.5 border text-xs transition-colors ${isDropTarget ? 'border-yellow-500 bg-yellow-900/10' : isToday ? 'border-red-600' : 'border-gray-800'} bg-gray-900`}
+                    className={`at-day ${k === today ? 'today' : ''} ${dropTargetKey === k ? 'drop' : ''}`}
                     onDragOver={e => { if (draggingId) { e.preventDefault(); setDropTargetKey(k); } }}
                     onDragLeave={() => { if (dropTargetKey === k) setDropTargetKey(null); }}
                     onDrop={e => {
@@ -670,106 +668,90 @@ export function AdminSchedule() {
                       }
                     }}
                   >
-                    <div className={`font-bold mb-1 ${isToday ? 'text-red-500' : 'text-gray-400'}`}>{d}</div>
+                    <div className="at-day-n">{d}</div>
                     {dayBookings.map(b => (
                       <button key={b.id} onClick={() => setSelectedJobId(b.id)}
                         draggable
                         onDragStart={e => { e.dataTransfer.setData('text/plain', b.id); setDraggingId(b.id); }}
                         onDragEnd={() => { setDraggingId(null); setDropTargetKey(null); }}
-                        className={`w-full text-left border ${chipCls(b.id)} text-xs px-1 py-0.5 mb-0.5 truncate transition-colors cursor-grab active:cursor-grabbing ${draggingId === b.id ? 'opacity-40' : ''}`}>
-                        {b.time} {b.fname}
+                        className={evCls(b.id)} title={`${b.time} ${b.fname} ${b.lname}`}>
+                        <span className="t">{b.time.replace(':00', '').replace(' ', '').toLowerCase()}</span><span className="n">{b.fname}</span>
                       </button>
                     ))}
                   </div>
                 );
               })}
+              {Array.from({ length: (7 - ((firstDay + daysInMonth) % 7)) % 7 }).map((_, i) => <div key={`t${i}`} className="at-day out" />)}
             </div>
           </div>
         )}
 
         {/* ── WEEK VIEW ── */}
         {!loading && view === 'week' && (
-          <div className="bg-gray-900 border border-gray-800 p-4 mb-6 overflow-x-auto">
-            <div className="flex items-center justify-between mb-4">
-              <button onClick={() => navCalendar(-1)} className="w-8 h-8 border border-gray-700 text-gray-400 hover:border-red-600 hover:text-white flex items-center justify-center transition-colors">‹</button>
-              <span className="text-white font-black uppercase tracking-wider text-sm">{calTitle()}</span>
-              <button onClick={() => navCalendar(1)} className="w-8 h-8 border border-gray-700 text-gray-400 hover:border-red-600 hover:text-white flex items-center justify-center transition-colors">›</button>
-            </div>
-            <div className="min-w-[600px]">
-              {/* Day headers */}
-              <div className="grid grid-cols-8 gap-1 mb-1">
-                <div className="text-gray-700 text-xs font-bold uppercase py-1" />
+          <div className="at-cal">
+            {calHead}
+            <div className="overflow-x-auto">
+              <div className="at-week">
+                <div className="hd" />
                 {weekDates.map(d => {
                   const dKey = dateKey(d.getFullYear(), d.getMonth(), d.getDate());
-                  const isToday = dKey === today;
-                  return (
-                    <div key={dKey} className={`text-center text-xs font-bold uppercase py-1 ${isToday ? 'text-red-500' : 'text-gray-400'}`}>
-                      {DAY_LABELS[d.getDay()]} {d.getDate()}
-                    </div>
-                  );
+                  return <div key={dKey} className={`hd ${dKey === today ? 'today' : ''}`}>{DAY_LABELS[d.getDay()]} {d.getDate()}</div>;
                 })}
+                {ALL_SLOTS.map(slot => (
+                  <Fragment key={slot}>
+                    <div className="slot">{slot}</div>
+                    {weekDates.map(d => {
+                      const dKey = dateKey(d.getFullYear(), d.getMonth(), d.getDate());
+                      const slotBookings = bookings.filter(b => b.date === dKey && b.time === slot && b.status !== 'cancelled');
+                      const cellKey = `${dKey}|${slot}`;
+                      return (
+                        <div key={dKey}
+                          className={dropTargetKey === cellKey ? 'drop' : ''}
+                          onDragOver={e => { if (draggingId) { e.preventDefault(); setDropTargetKey(cellKey); } }}
+                          onDragLeave={() => { if (dropTargetKey === cellKey) setDropTargetKey(null); }}
+                          onDrop={e => {
+                            e.preventDefault();
+                            const id = e.dataTransfer.getData('text/plain') || draggingId;
+                            if (id) handleDropReschedule(id, dKey, slot);
+                          }}
+                        >
+                          {slotBookings.map(b => (
+                            <button key={b.id} onClick={() => setSelectedJobId(b.id)}
+                              draggable
+                              onDragStart={e => { e.dataTransfer.setData('text/plain', b.id); setDraggingId(b.id); }}
+                              onDragEnd={() => { setDraggingId(null); setDropTargetKey(null); }}
+                              className={evCls(b.id)}>
+                              <span className="n">{b.fname} {b.lname[0]}.</span>
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </Fragment>
+                ))}
               </div>
-              {/* Time rows */}
-              {ALL_SLOTS.map(slot => (
-                <div key={slot} className="grid grid-cols-8 gap-1 border-t border-gray-800">
-                  <div className="text-gray-400 text-xs py-2 pr-2 text-right font-mono">{slot}</div>
-                  {weekDates.map(d => {
-                    const dKey = dateKey(d.getFullYear(), d.getMonth(), d.getDate());
-                    const slotBookings = bookings.filter(b => b.date === dKey && b.time === slot && b.status !== 'cancelled');
-                    const cellKey = `${dKey}|${slot}`;
-                    const isDropTarget = dropTargetKey === cellKey;
-                    return (
-                      <div key={dKey}
-                        className={`py-1 min-h-[32px] transition-colors ${isDropTarget ? 'bg-yellow-900/20 outline outline-1 outline-yellow-500' : ''}`}
-                        onDragOver={e => { if (draggingId) { e.preventDefault(); setDropTargetKey(cellKey); } }}
-                        onDragLeave={() => { if (dropTargetKey === cellKey) setDropTargetKey(null); }}
-                        onDrop={e => {
-                          e.preventDefault();
-                          const id = e.dataTransfer.getData('text/plain') || draggingId;
-                          if (id) handleDropReschedule(id, dKey, slot);
-                        }}
-                      >
-                        {slotBookings.map(b => (
-                          <button key={b.id} onClick={() => setSelectedJobId(b.id)}
-                            draggable
-                            onDragStart={e => { e.dataTransfer.setData('text/plain', b.id); setDraggingId(b.id); }}
-                            onDragEnd={() => { setDraggingId(null); setDropTargetKey(null); }}
-                            className={`w-full text-left border ${chipCls(b.id)} text-xs px-1 py-0.5 truncate transition-colors cursor-grab active:cursor-grabbing ${draggingId === b.id ? 'opacity-40' : ''}`}>
-                            {b.fname} {b.lname[0]}.
-                          </button>
-                        ))}
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
             </div>
           </div>
         )}
 
         {/* ── DAY VIEW ── */}
         {!loading && view === 'day' && (
-          <div className="bg-gray-900 border border-gray-800 p-6 mb-6">
-            <div className="flex items-center justify-between mb-4">
-              <button onClick={() => navCalendar(-1)} className="w-8 h-8 border border-gray-700 text-gray-400 hover:border-red-600 hover:text-white flex items-center justify-center transition-colors">‹</button>
-              <span className="text-white font-black uppercase tracking-wider text-sm">{calTitle()}</span>
-              <button onClick={() => navCalendar(1)} className="w-8 h-8 border border-gray-700 text-gray-400 hover:border-red-600 hover:text-white flex items-center justify-center transition-colors">›</button>
-            </div>
+          <div className="at-cal">
+            {calHead}
             {(() => {
               const dKey = dateKey(calDate.getFullYear(), calDate.getMonth(), calDate.getDate());
               const dayBookings = bookingsForDay(dKey);
               const slots = getSlotsForDate(dKey);
               return (
-                <div className="space-y-2">
-                  {dayBookings.length === 0 && (
-                    <div className="text-center py-6 text-gray-400 text-sm font-bold uppercase tracking-wider">No appointments</div>
-                  )}
+                <div>
+                  {dayBookings.length === 0 && <div className="at-empty"><b>No appointments this day</b>Drag a job here from the week view, or add one from Jobs.</div>}
                   {slots.map(slot => {
                     const slotBookings = dayBookings.filter(b => b.time === slot);
                     const isDropTarget = dropTargetKey === `${dKey}|${slot}`;
                     return (
                       <div key={slot}
-                        className={`grid grid-cols-[80px_1fr] gap-3 border-t border-gray-800 pt-2 transition-colors ${isDropTarget ? 'bg-yellow-900/20' : ''}`}
+                        className={`grid grid-cols-[84px_1fr] gap-3 px-3 py-1.5 transition-colors ${isDropTarget ? 'bg-blue-50' : ''}`}
+                        style={{ borderTop: '1px solid var(--at-border)' }}
                         onDragOver={e => { if (draggingId) { e.preventDefault(); setDropTargetKey(`${dKey}|${slot}`); } }}
                         onDragLeave={() => { if (dropTargetKey === `${dKey}|${slot}`) setDropTargetKey(null); }}
                         onDrop={e => {
@@ -778,10 +760,10 @@ export function AdminSchedule() {
                           if (id) handleDropReschedule(id, dKey, slot);
                         }}
                       >
-                        <div className="text-gray-400 text-xs font-mono pt-1">{slot}</div>
+                        <div style={{ color: 'var(--at-text-ter)', fontSize: 12, paddingTop: 6, fontVariantNumeric: 'tabular-nums' }}>{slot}</div>
                         <div className="space-y-1">
                           {slotBookings.length === 0
-                            ? <div className="h-6" />
+                            ? <div className="h-7" />
                             : slotBookings.map(b => {
                                 const si = SERVICES.find(s => s.id === b.service);
                                 return (
@@ -789,10 +771,10 @@ export function AdminSchedule() {
                                     draggable
                                     onDragStart={e => { e.dataTransfer.setData('text/plain', b.id); setDraggingId(b.id); }}
                                     onDragEnd={() => { setDraggingId(null); setDropTargetKey(null); }}
-                                    className={`w-full text-left border ${chipCls(b.id)} px-3 py-2 transition-colors cursor-grab active:cursor-grabbing ${draggingId === b.id ? 'opacity-40' : ''}`}>
-                                    <span className="text-white text-sm font-bold">{b.fname} {b.lname}</span>
-                                    <span className="text-gray-400 text-xs ml-2">{si?.icon} {si?.name}</span>
-                                    <span className="text-gray-400 text-xs block mt-0.5">{b.vehicle}</span>
+                                    className={evCls(b.id)} style={{ padding: '8px 10px', display: 'block' }}>
+                                    <span style={{ fontWeight: 600, fontSize: 13.5 }}>{b.fname} {b.lname}</span>
+                                    <span style={{ opacity: .8, marginLeft: 8, fontSize: 12.5 }}>{si?.name}</span>
+                                    <span style={{ opacity: .7, display: 'block', fontSize: 12.5, marginTop: 2 }}>{b.vehicle}</span>
                                   </button>
                                 );
                               })
@@ -809,44 +791,35 @@ export function AdminSchedule() {
 
         {/* ── LIST VIEW ── */}
         {!loading && view === 'list' && (
-          <div className="space-y-3">
-            {filtered.length === 0 && (
-              <div className="text-center py-16 text-gray-400 font-bold uppercase tracking-wider text-sm">No appointments found</div>
-            )}
+          <div className="space-y-2">
+            {filtered.length === 0 && <div className="at-card at-empty"><b>No appointments found</b>Pick another filter above.</div>}
             {filtered.map(b => {
               const svcInfo = SERVICES.find(s => s.id === b.service);
               const dateStr = new Date(b.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
               const isPast = b.date < today;
+              const tone = b.status === 'confirmed' ? 'red' : b.status === 'completed' ? 'emerald' : b.status === 'pending' ? 'amber' : 'gray';
               return (
-                <div key={b.id} className={`bg-gray-900 border p-5 flex flex-col gap-3 ${b.status === 'cancelled' ? 'border-gray-800 opacity-50' : b.status === 'completed' ? 'border-green-900' : isPast ? 'border-yellow-900/50' : 'border-gray-800 border-l-4 border-l-red-600'}`}>
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <button className="flex items-start gap-4 text-left flex-1" onClick={() => setSelectedJobId(b.id)}>
-                      <div className="text-2xl mt-0.5">{svcInfo?.icon ?? '🔧'}</div>
-                      <div>
-                        <div className="text-white font-bold text-base">{b.fname} {b.lname}</div>
-                        <div className="text-gray-400 text-sm">{svcInfo?.name} · {dateStr} at {b.time}</div>
-                        <div className="text-gray-400 text-xs mt-0.5">{b.vehicle} · {b.phone}</div>
-                        {b.notes && <div className="text-gray-400 text-xs mt-1 italic">"{b.notes}"</div>}
+                <div key={b.id} className={`at-card px-4 py-3 ${b.status === 'cancelled' ? 'opacity-60' : ''}`}>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <button className="flex items-center gap-3 text-left flex-1 min-w-0" onClick={() => setSelectedJobId(b.id)}>
+                      <Avatar name={`${b.fname} ${b.lname}`} lg />
+                      <div className="min-w-0">
+                        <div style={{ fontWeight: 600, fontSize: 14.5 }}>{b.fname} {b.lname}</div>
+                        <div style={{ color: 'var(--at-text-sec)', fontSize: 13 }}>{svcInfo?.name} · {dateStr} at {b.time}{isPast && b.status === 'confirmed' ? ' · past' : ''}</div>
+                        <div style={{ color: 'var(--at-text-ter)', fontSize: 12.5 }}>{b.vehicle} · {b.phone}</div>
+                        {b.notes && <div style={{ color: 'var(--at-text-sec)', fontSize: 12.5, marginTop: 2 }} className="italic">"{b.notes}"</div>}
                       </div>
                     </button>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <span className={`text-xs font-bold uppercase tracking-wider px-2.5 py-1 ${
-                        b.status === 'confirmed' ? 'bg-red-900/40 text-red-400' :
-                        b.status === 'completed' ? 'bg-green-900/40 text-green-400' :
-                        'bg-gray-800 text-gray-400'}`}>
-                        {b.status}
-                      </span>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <span className="at-status mr-1"><span className="at-dot" style={{ background: `var(--${tone === 'gray' ? 'at-text-ter' : tone + '-solid'})` }} />{b.status[0].toUpperCase() + b.status.slice(1)}</span>
                       {b.status === 'confirmed' && (
-                        <button onClick={() => updateStatus(b.id, 'completed')}
-                          className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 border border-green-800 text-green-600 hover:bg-green-900/30 transition-colors">✓ Done</button>
+                        <button onClick={() => updateStatus(b.id, 'completed')} className="at-btn at-btn-sm"><Check /> Done</button>
                       )}
                       {b.status !== 'cancelled' && (
-                        <button onClick={() => { if (confirm('Cancel this appointment?')) updateStatus(b.id, 'cancelled'); }}
-                          className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 border border-gray-700 text-gray-400 hover:border-red-700 hover:text-red-500 transition-colors">✕</button>
+                        <button onClick={() => { if (confirm('Cancel this appointment?')) updateStatus(b.id, 'cancelled'); }} className="at-btn at-btn-sm" title="Cancel appointment"><X /> Cancel</button>
                       )}
                       <button onClick={() => { if (confirm(`Permanently delete ${b.fname} ${b.lname}'s appointment? This cannot be undone.`)) deleteBooking(b.id); }}
-                        title="Delete permanently"
-                        className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 border border-gray-800 text-gray-400 hover:border-red-700 hover:text-red-500 transition-colors">🗑</button>
+                        title="Delete permanently" className="at-btn at-btn-sm at-btn-icon" style={{ color: 'var(--red-fg)' }}><Trash2 style={{ color: 'var(--red-fg)' }} /></button>
                     </div>
                   </div>
                   <GarageNotesField booking={b} onSave={saveGarageNotes} />
@@ -855,20 +828,19 @@ export function AdminSchedule() {
             })}
           </div>
         )}
-        </>)}
-
       </div>
+      )}
 
       {selectedJobId && jobLoading && !selectedJob && (
-        <div data-lenis-prevent className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
-          <div className="text-gray-400 text-sm font-bold uppercase tracking-widest">Loading job…</div>
+        <div data-lenis-prevent className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'var(--at-overlay)' }}>
+          <div className="at-card px-5 py-3 flex items-center gap-2" style={{ fontSize: 13.5, color: 'var(--at-text-sec)' }}><RefreshCw className="animate-spin" width={15} /> Loading job…</div>
         </div>
       )}
 
       {selectedJobId && selectedJob && (
         <JobDetailPanel
           job={selectedJob}
-          backLabel="Back to Calendar"
+          backLabel={adminTab === 'schedule' ? 'Back to Calendar' : 'Back'}
           onClose={() => setSelectedJobId(null)}
           onJobUpdate={handleJobUpdate}
           allJobs={fullJobs}
@@ -877,23 +849,20 @@ export function AdminSchedule() {
 
       {adminTab === 'jobs' && <JobsTab />}
       {adminTab === 'customers' && <CustomersTab />}
-      {adminTab === 'fleet' && <FleetAdminTab />}
-      {adminTab === 'mileage' && <div className="max-w-4xl mx-auto py-4 px-3 sm:px-6"><MileageTab /></div>}
-      {adminTab === 'hub' && <BusinessHub />}
+      {adminTab === 'fleet' && <div className="at-body"><FleetAdminTab /></div>}
+      {adminTab === 'mileage' && <div className="at-body at-body-narrow"><MileageTab /></div>}
+      {adminTab === 'hub' && <div className="at-body"><BusinessHub /></div>}
       {adminTab === 'helpers' && (
-        <div className="max-w-3xl mx-auto py-4 px-3 sm:px-6">
-          <div className="text-red-500 text-xs font-bold uppercase tracking-[0.25em] mb-1">Admin · GID Garage</div>
-          <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight mb-5">Team &amp; Pay <a href="/admin/pay" className="text-gray-400 hover:text-white text-xs font-bold tracking-widest align-middle ml-2">/admin/pay ↗</a></h2>
+        <div className="at-body at-body-narrow">
+          <p style={{ color: 'var(--at-text-sec)', fontSize: 13.5 }} className="mb-4">Helpers' hours, pay owed and payouts. Also at <a href="/admin/pay" style={{ color: 'var(--at-primary-fg)' }}>/admin/pay</a>.</p>
           <HelperPay />
         </div>
       )}
       {adminTab === 'pay' && (
-        <div className="max-w-2xl mx-auto py-4 px-3 sm:px-6">
-          <div className="text-red-500 text-xs font-bold uppercase tracking-[0.25em] mb-1">Admin · GID Garage</div>
-          <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight mb-5">Owner Pay</h2>
+        <div className="at-body at-body-narrow">
           <OwnerPayPanel />
         </div>
       )}
-    </div>
+    </AtShell>
   );
 }

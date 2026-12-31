@@ -5,6 +5,8 @@
 // (shared/business-metrics.js laborPaid). Your own pay for your work is owner
 // pay: never an expense, and separate from the Owner's Equity ledger. Rules: shared/pay.js. Server:
 // functions/_lib/pay.js (pay-* actions in /admin-api-data). Tables: pay_migration.sql.
+import { ArrowLeft, HardHat } from 'lucide-react';
+import { useAtTheme, ThemeToggle } from '../admin/AtShell';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminPost, getAllJobs, type Job } from '../JobOps';
 import { PAY_KINDS, PAYOUT_METHODS, NEC_THRESHOLD, ROLES, balances, entryAmount, cents, weeklySummary } from '../../shared/pay.js';
@@ -357,13 +359,16 @@ function PayoutForm({ people, rows, personId, today, onClose, onSaved }: { peopl
 // /admin/pay on its own: same PIN as /admin (Cloudflare Access already guards /admin/*).
 export default function HelperPayPage({ Gate }: { Gate: React.ComponentType<{ onUnlock: () => void }> }) {
   const [unlocked, setUnlocked] = useState(() => { try { return sessionStorage.getItem('gg_admin_auth') === '1'; } catch { return false; } });
+  const [theme, setTheme] = useAtTheme();
   if (!unlocked) return <Gate onUnlock={() => setUnlocked(true)} />;
   return (
-    <div className="min-h-screen bg-dark text-light px-3 sm:px-6 py-6" style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}>
-      <div className="max-w-3xl mx-auto">
-        <a href="/admin" className="text-gray-500 hover:text-white text-xs font-bold uppercase tracking-widest">← Admin</a>
-        <div className="text-red-600 text-xs font-bold uppercase tracking-[0.25em] mt-4 mb-1">Admin · GID Garage</div>
-        <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight mb-5">Team &amp; Pay</h1>
+    <div className="at min-h-screen" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <header className="at-top">
+        <a href="/admin" className="at-btn at-btn-sm"><ArrowLeft /> Admin</a>
+        <div className="at-crumb"><span className="at-ico" style={{ background: '#d97706' }}><HardHat /></span>Team &amp; pay</div>
+        <div className="at-top-r"><ThemeToggle theme={theme} onChange={setTheme} /></div>
+      </header>
+      <div className="at-body at-body-narrow">
         <HelperPay />
       </div>
     </div>

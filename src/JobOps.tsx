@@ -5,7 +5,9 @@
 
 import { VocabularySettings } from './VocabularySettings';
 import { JobAISummary } from './JobAISummary';
-import { useState, useEffect, useRef, useMemo, Fragment } from 'react';
+import { useState, useEffect, useRef, useMemo, Fragment, type ReactNode } from 'react';
+import { Search, ChevronRight, Copy, CalendarClock, ScanSearch, Plus, User, Car, Wrench, CalendarDays, DollarSign, CircleDot, Tag, Phone, Mail } from 'lucide-react';
+import { Avatar, pill, dot, hueOf } from './admin/parts';
 import type { PointerEvent as RPointerEvent, KeyboardEvent as RKeyboardEvent } from 'react';
 import { decodeVin, cleanVin, cleanPlate, vinCheckDigitOk } from './vinDecode';
 import { resolvePeriodWindow, collectedRevenue, netProfit, laborPaid, cardRevenue, ownerTakeHome, jobContribution, moneyEntriesForJob, jobFromRow, phoenixDateParts, phoenixYmd } from '../shared/business-metrics.js';
@@ -4194,23 +4196,23 @@ export function JobDetailPanel({ job: initialJob, onClose, onJobUpdate, backLabe
     <div className="fixed inset-0 z-50 flex items-start justify-end print-modal-reset" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <style>{`@media print { ${PRINT_DOC_STYLES} }`}</style>
       <div
-        className="relative h-full w-full max-w-xl bg-gray-950 border-l border-gray-800 overflow-y-auto print-modal-inner print-doc"
+        className="at-drawer relative h-full w-full max-w-xl bg-gray-950 border-l border-gray-800 overflow-y-auto print-modal-inner print-doc"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="sticky top-0 bg-gray-950 border-b border-gray-800 px-4 sm:px-6 py-4 flex items-start justify-between gap-3 z-10">
+        <div className="jdp-head sticky top-0 bg-gray-950 border-b border-gray-800 px-4 sm:px-6 py-4 flex items-start justify-between gap-3 z-10">
           <div className="min-w-0 flex-1">
-            <div className="text-red-500 text-xs font-bold uppercase tracking-widest mb-0.5">Job Detail</div>
+            <div className="jdp-kicker text-red-500 text-xs font-bold uppercase tracking-widest mb-0.5">Job Detail</div>
             {job.customerId ? (
               <button
                 onClick={() => setShowCustomerFile(true)}
-                className="text-white font-black text-lg text-left hover:text-red-400 transition-colors underline decoration-dotted decoration-gray-600 hover:decoration-red-400 underline-offset-4"
+                className="jdp-name text-white font-black text-lg text-left hover:text-red-400 transition-colors underline decoration-dotted decoration-gray-600 hover:decoration-red-400 underline-offset-4"
                 title="View customer file"
               >
                 {job.fname} {job.lname}
               </button>
             ) : (
-              <h2 className="text-white font-black text-lg">{job.fname} {job.lname}</h2>
+              <h2 className="jdp-name text-white font-black text-lg">{job.fname} {job.lname}</h2>
             )}
             {/* Service and vehicle on their own lines, each cut to one line (tap shows all) so the Back button always stays on screen. */}
             <div className="text-gray-400 text-sm truncate cursor-pointer" title="Tap to show all" onClick={e => e.currentTarget.classList.toggle('truncate')}>{resolveServiceName(job.service, job.notes)}</div>
@@ -4221,11 +4223,11 @@ export function JobDetailPanel({ job: initialJob, onClose, onJobUpdate, backLabe
               <div className="text-gray-600 text-xs mt-0.5">{dateStr}{apptTimeLabel(job.time)}</div>
             )}
           </div>
-          <button onClick={onClose} className="no-print flex-shrink-0 text-gray-400 hover:text-white text-xs font-bold uppercase tracking-widest border border-gray-700 hover:border-red-600 px-3 py-2 mt-0.5 transition-colors whitespace-nowrap">← {backLabel}</button>
+          <button onClick={onClose} className="jdp-back no-print flex-shrink-0 text-gray-400 hover:text-white text-xs font-bold uppercase tracking-widest border border-gray-700 hover:border-red-600 px-3 py-2 mt-0.5 transition-colors whitespace-nowrap">← {backLabel}</button>
         </div>
 
         {/* Pipeline stepper — interactive status control, not useful on paper */}
-        <div className="no-print px-6 py-4 border-b border-gray-800 overflow-x-auto scrollbar-none" style={{scrollbarWidth:"none",msOverflowStyle:"none"}}>
+        <div className="jdp-pipe no-print px-6 py-4 border-b border-gray-800 overflow-x-auto scrollbar-none" style={{scrollbarWidth:"none",msOverflowStyle:"none"}}>
           <div className="flex items-center gap-0 min-w-max">
             {JOB_PIPELINE.map((s, i) => {
               const cfg = STATUS_CONFIG[s];
@@ -4251,13 +4253,13 @@ export function JobDetailPanel({ job: initialJob, onClose, onJobUpdate, backLabe
         </div>
 
         {/* Tabs */}
-        <div className="no-print flex border-b border-gray-800">
+        <div className="jdp-tabs no-print flex border-b border-gray-800">
           {(['overview', 'estimate', 'payment', ppiJob ? 'ppi' : 'inspection'] as const).map(t => (
             <button key={t} onClick={() => setTab(t)}
               className={`text-xs font-bold uppercase tracking-widest px-5 py-3 transition-colors border-b-2 -mb-px ${
                 tab === t ? 'border-red-600 text-white' : 'border-transparent text-gray-600 hover:text-gray-300'
               }`}>
-              {t === 'overview' ? '📋 Overview' : t === 'estimate' ? '📝 Estimate' : t === 'payment' ? '💳 Payment' : t === 'ppi' ? '🔍 PPI' : '🔍 Inspection'}
+              <span className="at-emo">{t === 'overview' ? '📋' : t === 'estimate' ? '📝' : t === 'payment' ? '💳' : '🔍'} </span>{t === 'overview' ? 'Overview' : t === 'estimate' ? 'Estimate' : t === 'payment' ? 'Payment' : t === 'ppi' ? 'PPI' : 'Inspection'}
             </button>
           ))}
         </div>
@@ -4282,7 +4284,7 @@ export function JobDetailPanel({ job: initialJob, onClose, onJobUpdate, backLabe
 
               {/* Customer & Job info */}
               {!editingAppt ? (
-                <div className="space-y-2">
+                <div className="jdp-attrs space-y-2">
                   {[
                     ['Name', `${job.fname} ${job.lname}`.trim() || '—'],
                     ['Service', resolveServiceName(job.service, job.notes)],
@@ -4945,144 +4947,86 @@ export function CustomersTab() {
   const openCustomer = filtered.find(c => c.key === openKey) || customers.find(c => c.key === openKey);
 
   return (
-    <div className="max-w-6xl mx-auto py-4 px-3 sm:px-6">
-      <style>{`
-        @keyframes cust-card-in {
-          from { opacity: 0; transform: translateY(10px) scale(0.98); }
-          to   { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        .cust-card { animation: cust-card-in 360ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-        @keyframes cust-stat-pop {
-          0%   { opacity: 0; transform: scale(0.85); }
-          60%  { opacity: 1; transform: scale(1.04); }
-          100% { opacity: 1; transform: scale(1); }
-        }
-        .cust-stat { animation: cust-stat-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
-        @keyframes cust-vip-ring {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.45); }
-          50%      { box-shadow: 0 0 0 6px rgba(251, 191, 36, 0); }
-        }
-        .cust-vip { animation: cust-vip-ring 2.2s ease-out infinite; }
-        @media (prefers-reduced-motion: reduce) { .cust-card, .cust-stat, .cust-vip { animation: none; } }
-      `}</style>
-
-      <div className="flex items-center justify-between mb-5">
-        <div>
-          <div className="text-red-500 text-xs font-bold uppercase tracking-widest mb-0.5">Admin · GID Garage</div>
-          <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">Customers</h2>
-        </div>
-      </div>
-
+    <div className="at-body space-y-4">
       {/* Stat strip */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-6">
-        <div className="cust-stat bg-gray-900 border border-gray-800 px-4 py-3" style={{ animationDelay: '0ms' }}>
-          <div className="text-white font-black text-2xl sm:text-3xl leading-none">{Math.round(statCustomers)}</div>
-          <div className="text-gray-500 text-xs font-bold uppercase tracking-wider mt-1">Customers</div>
-        </div>
-        <div className="cust-stat bg-gray-900 border border-gray-800 px-4 py-3" style={{ animationDelay: '60ms' }}>
-          <div className="text-emerald-400 font-black text-2xl sm:text-3xl leading-none">${statRevenue.toFixed(0)}</div>
-          <div className="text-gray-500 text-xs font-bold uppercase tracking-wider mt-1">Lifetime Revenue</div>
-        </div>
-        <div className="cust-stat bg-gray-900 border border-gray-800 px-4 py-3" style={{ animationDelay: '120ms' }}>
-          <div className="text-amber-400 font-black text-2xl sm:text-3xl leading-none">{statRepeatPct.toFixed(0)}%</div>
-          <div className="text-gray-500 text-xs font-bold uppercase tracking-wider mt-1">Repeat Rate</div>
-        </div>
+      <div className="at-kpis">
+        <div className="at-kpi"><div className="at-kpi-l"><User /> Customers</div><div className="at-kpi-v">{Math.round(statCustomers)}</div></div>
+        <div className="at-kpi"><div className="at-kpi-l"><DollarSign /> Lifetime revenue</div><div className="at-kpi-v">${statRevenue.toLocaleString('en-US', { maximumFractionDigits: 0 })}</div></div>
+        <div className="at-kpi"><div className="at-kpi-l"><CircleDot /> Repeat rate</div><div className="at-kpi-v">{statRepeatPct.toFixed(0)}%</div></div>
       </div>
 
       {/* Search + sort */}
-      <div className="flex flex-col sm:flex-row gap-2 mb-5">
-        <ClearableSearch
-          value={search}
-          onChange={setSearch}
-          placeholder="Search name, phone, email, vehicle…"
-          wrapClassName="flex-1"
-          className="bg-gray-900 border border-gray-800 focus:border-red-600 outline-none text-white text-sm px-3 py-2.5 transition-colors placeholder:text-gray-600"
-        />
-        <div className="flex gap-1 bg-gray-900 border border-gray-800 p-1 flex-shrink-0">
+      <div className="at-bar">
+        <div className="at-field flex-1 min-w-[200px] max-w-md">
+          <Search />
+          <ClearableSearch value={search} onChange={setSearch} placeholder="Search name, phone, email, vehicle…" wrapClassName="w-full" className="at-input" />
+        </div>
+        <span className="ml-auto" style={{ fontSize: 13, color: 'var(--at-text-sec)' }}>Sorted by</span>
+        <div className="at-seg" role="group" aria-label="Sort customers">
           {(['recent', 'revenue', 'visits', 'az'] as const).map(s => (
-            <button
-              key={s}
-              onClick={() => setSort(s)}
-              className={`text-xs font-bold uppercase tracking-wider px-2.5 py-1.5 transition-colors ${sort === s ? 'bg-red-600 text-white' : 'text-gray-500 hover:text-gray-300'}`}
-            >
-              {s === 'recent' ? 'Recent' : s === 'revenue' ? 'Top $' : s === 'visits' ? 'Most Visits' : 'A–Z'}
+            <button key={s} onClick={() => setSort(s)} aria-pressed={sort === s}>
+              {s === 'recent' ? 'Recent' : s === 'revenue' ? 'Top $' : s === 'visits' ? 'Most visits' : 'A–Z'}
             </button>
           ))}
         </div>
       </div>
 
-      {loading && (
-        <div className="text-center py-20 text-gray-600 font-bold uppercase tracking-wider text-sm">Loading customers…</div>
-      )}
-
-      {!loading && loadError && (
-        <div className="text-center py-20">
-          <div className="text-red-400 text-sm mb-3">{loadError}</div>
-        </div>
-      )}
-
-      {!loading && !loadError && filtered.length === 0 && (
-        <div className="text-center py-20 text-gray-600 font-bold uppercase tracking-wider text-sm">
-          {search ? 'No customers match that search' : 'No customers yet'}
-        </div>
-      )}
-
-      {!loading && !loadError && filtered.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filtered.map((c, i) => {
-            const fullName = `${c.fname} ${c.lname}`.trim() || 'Unknown';
-            const initials = ((c.fname?.[0] || '') + (c.lname?.[0] || '')).toUpperCase() || '?';
-            const accent = accentFor(fullName || c.key);
-            const isVip = c.key === topRevenueKey;
-            const dotColor = STATUS_CONFIG[c.lastStatus]?.color.replace('text-', 'bg-') ?? 'bg-gray-600';
-            const lastStr = c.lastVisit ? new Date(c.lastVisit + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
-            return (
-              <button
-                key={c.key}
-                onClick={() => setOpenKey(c.key)}
-                style={{ animationDelay: `${Math.min(i, 14) * 35}ms` }}
-                className={`cust-card group text-left bg-gray-900 border p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/40 ${isVip ? 'border-amber-700/60 cust-vip' : 'border-gray-800 hover:border-red-700/60'}`}
-              >
-                <div className="flex items-start justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className={`flex-shrink-0 w-10 h-10 flex items-center justify-center font-black text-sm transition-transform duration-200 group-hover:scale-110 ${accent.bg} ${accent.text}`}>
-                      {initials}
+      <div className="at-tablewrap" style={{ maxHeight: 'calc(100dvh - 150px)' }}>
+        <table className="at-table">
+          <thead>
+            <tr>
+              <th style={{ minWidth: 220 }}><span className="at-th"><User /> Customer</span></th>
+              <th className="at-only-wide"><span className="at-th"><Phone /> Phone</span></th>
+              <th className="at-only-wide"><span className="at-th"><Mail /> Email</span></th>
+              <th className="at-only-wide"><span className="at-th"><Car /> Vehicles</span></th>
+              <th style={{ textAlign: 'right' }}><span className="at-th"><DollarSign /> Lifetime</span></th>
+              <th className="at-only-wide"><span className="at-th"><Wrench /> Jobs</span></th>
+              <th className="at-only-wide"><span className="at-th"><CalendarDays /> Last visit</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading && Array.from({ length: 8 }).map((_, i) => (
+              <tr key={`sk${i}`}>{Array.from({ length: 7 }).map((__, c) => <td key={c} className={c && c !== 4 ? 'at-only-wide' : ''}><div className="skel rounded" style={{ height: 12, width: '70%' }} /></td>)}</tr>
+            ))}
+            {!loading && loadError && <tr><td colSpan={7}><div className="at-empty"><b>Customers didn't load</b>{loadError}</div></td></tr>}
+            {!loading && !loadError && filtered.length === 0 && (
+              <tr><td colSpan={7}><div className="at-empty"><b>{search ? 'No customers match that search' : 'No customers yet'}</b>{search ? 'Try a first name, phone number or vehicle.' : 'Customers appear here once they have a job.'}</div></td></tr>
+            )}
+            {!loading && !loadError && filtered.map(c => {
+              const fullName = `${c.fname} ${c.lname}`.trim() || 'Unknown';
+              const isVip = c.key === topRevenueKey;
+              const lastStr = c.lastVisit ? new Date(c.lastVisit + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
+              const cfg = STATUS_CONFIG[c.lastStatus] || STATUS_CONFIG.BOOKED;
+              return (
+                <tr key={c.key} className="at-row" tabIndex={0} onClick={() => setOpenKey(c.key)} onKeyDown={e => { if (e.key === 'Enter') setOpenKey(c.key); }}>
+                  <td>
+                    <div className="at-name">
+                      <Avatar name={fullName || c.key} /><span className="n">{fullName}</span>
+                      {isVip && <span className="at-pill" style={pill('amber')} title="Top customer by revenue">Top</span>}
+                      {c.jobCount > 1 && <span className="at-pill" style={pill('gray')}>Repeat</span>}
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <div className="text-white font-bold text-sm truncate">{fullName}</div>
-                        {isVip && <span className="text-amber-400 text-xs">👑</span>}
-                      </div>
-                      <div className="text-gray-500 text-xs truncate">{c.phone || c.email || 'no contact on file'}</div>
+                    <div className="at-only-phone at-trunc" style={{ color: 'var(--at-text-sec)', fontSize: 12.5, paddingLeft: 31 }}>{c.phone || c.email || 'No contact on file'}</div>
+                  </td>
+                  <td className="at-only-wide at-muted">{c.phone || '—'}</td>
+                  <td className="at-only-wide"><span className="at-trunc" style={{ color: c.email ? 'var(--at-primary-fg)' : 'var(--at-text-ter)', maxWidth: 220 }}>{c.email || '—'}</span></td>
+                  <td className="at-only-wide">
+                    <div className="flex items-center gap-1 max-w-[300px] overflow-hidden">
+                      {c.vehicles.slice(0, 2).map(v => <span key={v} className="at-pill" style={pill('gray')}>{v}</span>)}
+                      {c.vehicles.length > 2 && <span className="at-muted" style={{ fontSize: 12.5 }}>+{c.vehicles.length - 2}</span>}
                     </div>
-                  </div>
-                  {c.jobCount > 1 && (
-                    <span className="flex-shrink-0 text-xs font-bold uppercase tracking-wider text-gray-500 border border-gray-700 px-1.5 py-0.5">Repeat</span>
-                  )}
-                </div>
-
-                <div className="flex items-end justify-between gap-2">
-                  <div>
-                    <div className="text-emerald-400 font-black text-xl leading-none group-hover:text-emerald-300 transition-colors">${c.totalRevenue.toFixed(0)}</div>
-                    <div className="text-gray-600 text-xs font-bold uppercase tracking-wider mt-1">Lifetime</div>
-                  </div>
-                  <div className="text-right">
-                    <div className="flex items-center gap-1.5 justify-end">
-                      <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
-                      <div className="text-gray-300 text-xs font-bold">{c.jobCount} job{c.jobCount === 1 ? '' : 's'}</div>
-                    </div>
-                    <div className="text-gray-600 text-xs mt-1">Last {lastStr}</div>
-                  </div>
-                </div>
-
-                {c.vehicles.length > 0 && (
-                  <div className="text-gray-600 text-xs truncate mt-2.5 pt-2.5 border-t border-gray-800">{c.vehicles.join(' · ')}</div>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
+                  </td>
+                  <td className="at-num" style={{ fontWeight: 500 }}>${c.totalRevenue.toFixed(0)}</td>
+                  <td className="at-only-wide"><span className="at-status"><span className="at-dot" style={dot(hueOf(cfg.color))} />{c.jobCount} job{c.jobCount === 1 ? '' : 's'}</span></td>
+                  <td className="at-only-wide at-muted">{lastStr}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+          {!loading && filtered.length > 0 && (
+            <tfoot><tr><td colSpan={7}><b style={{ color: 'var(--at-text)', fontWeight: 600 }}>{filtered.length}</b> customer{filtered.length === 1 ? '' : 's'}</td></tr></tfoot>
+          )}
+        </table>
+      </div>
 
       {openCustomer && (
         <CustomerFileModal
@@ -6774,6 +6718,12 @@ export function JobsTab() {
   const [filterStatus, setFilterStatus] = useState<JobStatus | 'ALL'>('ALL');
   const [showPrePI, setShowPrePI] = useState(false);
   const [showExternalLead, setShowExternalLead] = useState(false);
+  // "New job" in the admin ⌘K search opens the same New Job window.
+  useEffect(() => {
+    const open = () => setShowExternalLead(true);
+    window.addEventListener('at:new-job', open);
+    return () => window.removeEventListener('at:new-job', open);
+  }, []);
   const [showPPIEstimate, setShowPPIEstimate] = useState(false);
   const [showDuplicates, setShowDuplicates] = useState(false);
   const [showTbd, setShowTbd] = useState(false);
@@ -7052,244 +7002,170 @@ export function JobsTab() {
     : j.dateTbd ? 'Date TBD'
     : new Date(`${j.date}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'America/Phoenix', weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
 
+  const statusHue = (s: JobStatus) => hueOf((STATUS_CONFIG[s] || STATUS_CONFIG.BOOKED).color);
+  const kpiMoney = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const tbdCount = jobs.filter(j => j.dateTbd).length;
+  const noteRow = (hue: string, children: ReactNode, key: string) => (
+    <div key={key} className="at-note" style={pill(hue)}>{children}</div>
+  );
+
   return (
-    <div>
+    <div className="at-body">
       {/* Everything below is hidden from print while a job panel is open — see
           the no-print class — so printing prints only the open JobDetailPanel,
           not this list bleeding through behind it. */}
-      <div className={selected ? 'no-print' : undefined}>
+      <div className={`space-y-4 ${selected ? 'no-print' : ''}`}>
       {(cardSync.recorded.length > 0 || cardSync.unmatched.length > 0 || autoMiles.length > 0 || milesSkipped.length > 0) && (
-        <div className="mb-6 space-y-2">
-          {milesSkipped.map(d => (
-            <div key={d} className="border border-yellow-800 bg-yellow-950/30 text-yellow-300 text-sm px-4 py-3">
-              🚗 Miles for {new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric' })} weren't logged: Google couldn't map one of that day's addresses correctly. Log that day's miles on one of its jobs (Trip Miles) and this stops.
-            </div>
-          ))}
-          {autoMiles.map(m => (
-            <div key={m.date} className="border border-sky-800 bg-sky-950/30 text-sky-300 text-sm px-4 py-3">
-              🚗 Logged {m.miles} business miles for {new Date(`${m.date}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric' })} ({m.jobs} job{m.jobs === 1 ? '' : 's'}, home → jobs → home).
-            </div>
-          ))}
-          {cardSync.recorded.map(r => (
-            <div key={r.jobId + r.amount} className="border border-emerald-800 bg-emerald-950/40 text-emerald-300 text-sm px-4 py-3">
-              ✓ Card payment of ${r.amount.toFixed(2)} recorded on {r.who}'s job automatically.
-            </div>
-          ))}
-          {cardSync.unmatched.map(u => (
-            <div key={u.stripeId} className="border border-yellow-800 bg-yellow-950/30 text-yellow-300 text-sm px-4 py-3">
-              Card payment of ${u.amount.toFixed(2)} on {new Date(u.at).toLocaleString('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} wasn't recorded: {u.reason === 'several_jobs' ? 'several open jobs have that balance' : u.reason === 'no_job' ? "no open job's balance matches it" : u.reason}. Record it by hand with Stripe id <span className="font-mono">{u.stripeId}</span>.
-            </div>
-          ))}
+        <div className="space-y-2">
+          {milesSkipped.map(d => noteRow('yellow', <>🚗 Miles for {new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric' })} weren't logged: Google couldn't map one of that day's addresses correctly. Log that day's miles on one of its jobs (Trip Miles) and this stops.</>, d))}
+          {autoMiles.map(m => noteRow('sky', <>🚗 Logged {m.miles} business miles for {new Date(`${m.date}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric' })} ({m.jobs} job{m.jobs === 1 ? '' : 's'}, home → jobs → home).</>, m.date))}
+          {cardSync.recorded.map(r => noteRow('emerald', <>✓ Card payment of ${r.amount.toFixed(2)} recorded on {r.who}'s job automatically.</>, r.jobId + r.amount))}
+          {cardSync.unmatched.map(u => noteRow('yellow', <>Card payment of ${u.amount.toFixed(2)} on {new Date(u.at).toLocaleString('en-US', { timeZone: 'America/Phoenix', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} wasn't recorded: {u.reason === 'several_jobs' ? 'several open jobs have that balance' : u.reason === 'no_job' ? "no open job's balance matches it" : u.reason}. Record it by hand with Stripe id <span className="font-mono">{u.stripeId}</span>.</>, u.stripeId))}
         </div>
       )}
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
-        {[
-          ['Unpaid / Due', unpaid, 'text-yellow-400'],
-          ['Awaiting Signature', awaitingSign, 'text-purple-400'],
-          ['Jobs This Month', paidThisMonth.length, 'text-green-400'],
-        ].map(([label, val, cls]) => (
-          <div key={label as string} className="bg-gray-900 border border-gray-800 p-5">
-            <div className={`text-2xl font-black ${cls} mb-1`}>{val}</div>
-            <div className="text-gray-600 text-xs font-bold uppercase tracking-wider">{label}</div>
-          </div>
-        ))}
-        <button
-          type="button"
-          onClick={() => setRevenueView(v => v === 'month' ? 'year' : 'month')}
-          className="bg-gray-900 border border-gray-800 p-5 text-left hover:border-emerald-800 active:bg-gray-800 transition-colors"
-          title="Tap to toggle Month / Year"
-        >
-          <div className="text-2xl font-black text-emerald-400 mb-1">
-            ${(revenueView === 'month' ? monthRevenue : yearRevenue).toFixed(2)}
-          </div>
-          <div className="text-gray-600 text-xs font-bold uppercase tracking-wider">
-            {revenueView === 'month' ? 'Revenue This Month' : `${now.getFullYear()} Revenue`}
-          </div>
+      <div className="at-kpis">
+        <div className="at-kpi"><div className="at-kpi-l"><span className="at-dot" style={dot('yellow')} />Unpaid / due</div><div className="at-kpi-v">{unpaid}</div></div>
+        <div className="at-kpi"><div className="at-kpi-l"><span className="at-dot" style={dot('purple')} />Awaiting signature</div><div className="at-kpi-v">{awaitingSign}</div></div>
+        <div className="at-kpi"><div className="at-kpi-l"><span className="at-dot" style={dot('green')} />Jobs this month</div><div className="at-kpi-v">{paidThisMonth.length}</div></div>
+        <button type="button" className="at-kpi" onClick={() => setRevenueView(v => v === 'month' ? 'year' : 'month')} title="Tap to toggle Month / Year">
+          <div className="at-kpi-l"><span className="at-dot" style={dot('emerald')} />{revenueView === 'month' ? 'Revenue this month' : `${now.getFullYear()} revenue`}</div>
+          <div className="at-kpi-v">{kpiMoney(revenueView === 'month' ? monthRevenue : yearRevenue)}</div>
+          <div className="at-kpi-s">Tap for {revenueView === 'month' ? 'the year' : 'this month'}</div>
         </button>
-        <button
-          type="button"
-          onClick={() => setNetProfitView(v => v === 'month' ? 'year' : 'month')}
-          className="bg-gray-900 border border-gray-800 p-5 text-left hover:border-cyan-800 active:bg-gray-800 transition-colors"
-          title="Tap to toggle Month / Year — revenue minus sales tax collected minus parts cost minus helper pay"
-        >
-          <div className={`text-2xl font-black mb-1 ${(netProfitView === 'month' ? monthNetProfit : yearNetProfit) >= 0 ? 'text-cyan-400' : 'text-red-500'}`}>
-            ${(netProfitView === 'month' ? monthNetProfit : yearNetProfit).toFixed(2)}
-          </div>
-          <div className="text-gray-600 text-xs font-bold uppercase tracking-wider">
-            {netProfitView === 'month' ? 'Net Profit This Month' : `${now.getFullYear()} Net Profit`}
-          </div>
+        <button type="button" className="at-kpi" onClick={() => setNetProfitView(v => v === 'month' ? 'year' : 'month')} title="Tap to toggle Month / Year — revenue minus sales tax collected minus parts cost minus helper pay">
+          <div className="at-kpi-l"><span className="at-dot" style={dot('cyan')} />{netProfitView === 'month' ? 'Net profit this month' : `${now.getFullYear()} net profit`}</div>
+          <div className="at-kpi-v" style={(netProfitView === 'month' ? monthNetProfit : yearNetProfit) < 0 ? { color: 'var(--red-fg)' } : undefined}>{kpiMoney(netProfitView === 'month' ? monthNetProfit : yearNetProfit)}</div>
+          <div className="at-kpi-s">Tap for {netProfitView === 'month' ? 'the year' : 'this month'}</div>
         </button>
       </div>
 
       {/* Net profit breakdown — labor/parts/mobile billed vs. actual parts
           cost, for whichever window (month/year) the net profit card is
           currently showing. */}
-      <div className="mb-8 -mt-4">
-        <button
-          type="button"
-          onClick={() => setShowBreakdown(v => !v)}
-          className="text-cyan-600 hover:text-cyan-400 text-xs font-bold uppercase tracking-wider transition-colors"
-        >
-          {showBreakdown ? '▾' : '▸'} Net Profit Breakdown — {activeBreakdownLabel}
+      <div>
+        <button type="button" onClick={() => setShowBreakdown(v => !v)} className="at-btn at-btn-ghost at-btn-sm" style={{ paddingLeft: 6 }}>
+          <ChevronRight style={{ transform: showBreakdown ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }} /> Net profit breakdown · {activeBreakdownLabel}
         </button>
         {showBreakdown && (
-          <div className="mt-2 bg-gray-900 border border-gray-800 p-4 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-3">
-            <div>
-              <div className="text-white font-mono font-bold">${activeBreakdown.laborBilled.toFixed(2)}</div>
-              <div className="text-gray-600 text-xs font-bold uppercase tracking-wider">Labor Billed</div>
-            </div>
-            <div>
-              <div className="text-white font-mono font-bold">${activeBreakdown.partsBilled.toFixed(2)}</div>
-              <div className="text-gray-600 text-xs font-bold uppercase tracking-wider">Parts Billed</div>
-            </div>
-            <div>
-              <div className="text-red-400 font-mono font-bold">-${activeBreakdown.partsCost.toFixed(2)}</div>
-              <div className="text-gray-600 text-xs font-bold uppercase tracking-wider">Parts Cost (Actual)</div>
-            </div>
-            <div>
-              <div className="text-white font-mono font-bold">${activeBreakdown.mobileBilled.toFixed(2)}</div>
-              <div className="text-gray-600 text-xs font-bold uppercase tracking-wider">Mobile Fees Billed</div>
-            </div>
-            {activeBreakdown.otherBilled !== 0 && (
-              <div>
-                <div className="text-white font-mono font-bold">${activeBreakdown.otherBilled.toFixed(2)}</div>
-                <div className="text-gray-600 text-xs font-bold uppercase tracking-wider">Other / Fixed / Discounts</div>
-              </div>
-            )}
-            <div>
-              <div className="text-gray-400 font-mono font-bold">-${activeBreakdown.taxCollected.toFixed(2)}</div>
-              <div className="text-gray-600 text-xs font-bold uppercase tracking-wider">Sales Tax (Not Income)</div>
-            </div>
-            {activeHelperPay > 0 && (
-              <div>
-                <div className="text-red-400 font-mono font-bold">-${activeHelperPay.toFixed(2)}</div>
-                <div className="text-gray-600 text-xs font-bold uppercase tracking-wider">Helper Pay</div>
-              </div>
-            )}
-            <div>
-              <div className="text-gray-400 font-mono font-bold">{activeBreakdown.jobCount}</div>
-              <div className="text-gray-600 text-xs font-bold uppercase tracking-wider">Paid Jobs</div>
-            </div>
+          <div className="at-kpis mt-2">
+            {([
+              ['Labor billed', `$${activeBreakdown.laborBilled.toFixed(2)}`, true],
+              ['Parts billed', `$${activeBreakdown.partsBilled.toFixed(2)}`, true],
+              ['Parts cost (actual)', `-$${activeBreakdown.partsCost.toFixed(2)}`, true],
+              ['Mobile fees billed', `$${activeBreakdown.mobileBilled.toFixed(2)}`, true],
+              ['Other / fixed / discounts', `$${activeBreakdown.otherBilled.toFixed(2)}`, activeBreakdown.otherBilled !== 0],
+              ['Sales tax (not income)', `-$${activeBreakdown.taxCollected.toFixed(2)}`, true],
+              ['Helper pay', `-$${activeHelperPay.toFixed(2)}`, activeHelperPay > 0],
+              ['Paid jobs', String(activeBreakdown.jobCount), true],
+            ] as const).filter(r => r[2]).map(([l, v]) => (
+              <div key={l} className="at-kpi"><div className="at-kpi-l">{l}</div><div className="at-kpi-v" style={{ fontSize: 17, color: v.startsWith('-') ? 'var(--red-fg)' : undefined }}>{v}</div></div>
+            ))}
           </div>
         )}
       </div>
 
       {/* Filters + Add Job */}
-      <div className="flex flex-wrap gap-3 mb-6 items-center">
-        <ClearableSearch
-          value={search}
-          onChange={setSearch}
-          placeholder="Search customer, vehicle, phone…"
-          wrapClassName="flex-1 min-w-48"
-          className="bg-gray-900 border border-gray-700 text-white px-3 py-2 text-sm focus:border-red-600 outline-none"
-        />
+      <div className="at-bar">
+        <div className="at-field flex-1 min-w-[200px] max-w-md">
+          <Search />
+          <ClearableSearch value={search} onChange={setSearch} placeholder="Search customer, vehicle, phone…" wrapClassName="w-full" className="at-input" />
+        </div>
         {refreshing && (
-          <span className="text-gray-600 text-xs font-bold uppercase tracking-widest flex items-center gap-1.5 flex-shrink-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-yellow-600 animate-pulse" /> Updating…
+          <span className="flex items-center gap-1.5 flex-shrink-0" style={{ fontSize: 12.5, color: 'var(--at-text-ter)' }}>
+            <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={dot('amber')} /> Updating…
           </span>
         )}
-        <button
-          onClick={() => setShowPrePI(true)}
-          className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold uppercase tracking-widest px-4 py-2 transition-colors flex items-center gap-1.5 flex-shrink-0"
-        >
-          <span className="text-base leading-none">🔍</span> PrePI
-        </button>
-        <button
-          onClick={() => setShowExternalLead(true)}
-          className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold uppercase tracking-widest px-4 py-2 transition-colors flex items-center gap-1.5 flex-shrink-0"
-        >
-          <span className="text-base leading-none">🔗</span> External Lead
-        </button>
-        <button
-          onClick={() => setShowDuplicates(true)}
-          className="bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-gray-600 text-white text-xs font-bold uppercase tracking-widest px-4 py-2 transition-colors flex items-center gap-1.5 flex-shrink-0"
-        >
-          <span className="text-base leading-none">🧬</span> Duplicates
-        </button>
-        <button
-          onClick={() => setShowTbd(true)}
-          className="bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-gray-600 text-white text-xs font-bold uppercase tracking-widest px-4 py-2 transition-colors flex items-center gap-1.5 flex-shrink-0"
-        >
-          <span className="text-base leading-none">🗓️</span> TBD{jobs.some(j => j.dateTbd) ? ` (${jobs.filter(j => j.dateTbd).length})` : ''}
-        </button>
-        <div className="flex flex-wrap gap-1.5">
-          {(['ALL', ...JOB_PIPELINE] as const).map(s => (
-            <button key={s} onClick={() => setFilterStatus(s)}
-              className={`text-xs font-bold uppercase tracking-wider px-3 py-1.5 border transition-colors ${
-                filterStatus === s ? 'bg-red-600 border-red-600 text-white' : 'border-gray-700 text-gray-500 hover:border-red-600 hover:text-white'
-              }`}>
-              {s === 'ALL' ? 'All' : STATUS_CONFIG[s].label}
-            </button>
-          ))}
-          <button onClick={() => setFilterStatus('CANCELLED')}
-            className={`text-xs font-bold uppercase tracking-wider px-3 py-1.5 border transition-colors ${
-              filterStatus === 'CANCELLED' ? 'bg-gray-600 border-gray-600 text-white' : 'border-gray-800 text-gray-600 hover:border-gray-500 hover:text-gray-300'
-            }`}>
-            Cancelled
-          </button>
+        <div className="flex items-center gap-2 ml-auto flex-wrap">
+          <button onClick={() => setShowDuplicates(true)} className="at-btn"><Copy /> Duplicates</button>
+          <button onClick={() => setShowTbd(true)} className="at-btn"><CalendarClock /> TBD{tbdCount ? <span className="at-badge at-badge-soft">{tbdCount}</span> : null}</button>
+          <button onClick={() => setShowPrePI(true)} className="at-btn"><ScanSearch /> PrePI</button>
+          <button onClick={() => setShowExternalLead(true)} className="at-btn at-btn-primary"><Plus /> New job</button>
         </div>
       </div>
-
-      {loading && <div className="text-center py-16 text-gray-600 font-bold uppercase tracking-wider text-sm">Loading jobs…</div>}
-
-      {!loading && loadError && (
-        <div className="text-center py-16 px-6 text-red-400 text-sm">{loadError}</div>
-      )}
-
-      {!loading && !loadError && filtered.length === 0 && (
-        <div className="text-center py-16 text-gray-700 font-bold uppercase tracking-wider text-sm">No jobs found</div>
-      )}
+      <div className="at-bar">
+        {(['ALL', ...JOB_PIPELINE] as const).map(s => (
+          <button key={s} onClick={() => setFilterStatus(s)} aria-pressed={filterStatus === s} className="at-chip">
+            {s !== 'ALL' && <span className="at-dot" style={dot(statusHue(s))} />}
+            {s === 'ALL' ? 'All open' : STATUS_CONFIG[s].label}
+            <span style={{ color: 'var(--at-text-ter)', fontWeight: 450 }}>{s === 'ALL' ? jobs.filter(j => j.jobStatus !== 'CANCELLED' && !j.dateTbd).length : jobs.filter(j => j.jobStatus === s).length}</span>
+          </button>
+        ))}
+        <button onClick={() => setFilterStatus('CANCELLED')} aria-pressed={filterStatus === 'CANCELLED'} className="at-chip at-chip-dash">
+          <span className="at-dot" style={dot('gray')} />Cancelled
+        </button>
+      </div>
 
       {/* Job list */}
-      <div className="space-y-2">
-        {filtered.map((job, i) => {
-          const header = i === 0 || jobGroup(filtered[i - 1]) !== jobGroup(job);
-          const dateStr = new Date(job.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-          const isOverdue = !job.dateTbd && job.date < today && job.jobStatus !== 'PAID' && job.jobStatus !== 'CANCELLED';
-          return (
-            <Fragment key={job.id}>
-            {header && (
-              <div className={`${i ? 'pt-4' : ''} text-xs font-bold uppercase tracking-wider ${job.jobStatus === 'ESTIMATE_SENT' ? 'text-yellow-400' : job.date === today ? 'text-red-400' : 'text-gray-400'}`}>
-                {groupLabel(job)}{!job.dateTbd && job.jobStatus !== 'ESTIMATE_SENT' && job.date === today ? ' · Today' : ''}
-              </div>
+      <div className="at-tablewrap" style={{ maxHeight: 'calc(100dvh - 150px)' }}>
+        <table className="at-table">
+          <thead>
+            <tr>
+              <th style={{ minWidth: 220 }}><span className="at-th"><User /> Customer</span></th>
+              <th className="at-only-wide"><span className="at-th"><Car /> Vehicle</span></th>
+              <th className="at-only-wide"><span className="at-th"><Wrench /> Service</span></th>
+              <th className="at-only-wide"><span className="at-th"><CalendarDays /> Date</span></th>
+              <th className="at-only-wide" style={{ textAlign: 'right' }}><span className="at-th"><DollarSign /> Amount</span></th>
+              <th><span className="at-th"><CircleDot /> Status</span></th>
+              <th className="at-only-wide"><span className="at-th"><Tag /> Tags</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading && Array.from({ length: 8 }).map((_, i) => (
+              <tr key={`sk${i}`}>{Array.from({ length: 7 }).map((__, c) => <td key={c} className={c && c !== 5 ? 'at-only-wide' : ''}><div className="skel rounded" style={{ height: 12, width: c ? '70%' : '85%' }} /></td>)}</tr>
+            ))}
+            {!loading && loadError && <tr><td colSpan={7}><div className="at-empty"><b>Jobs didn't load</b>{loadError}</div></td></tr>}
+            {!loading && !loadError && filtered.length === 0 && (
+              <tr><td colSpan={7}><div className="at-empty"><b>No jobs found</b>{search ? 'Nothing matches that search. Try a first name, vehicle or phone number.' : 'Pick another status above, or add one with New job.'}</div></td></tr>
             )}
-            <button
-              onClick={() => openJob(job)}
-              className={`w-full text-left bg-gray-900 border p-4 flex items-center justify-between gap-4 hover:border-red-600/50 transition-all ${
-                isOverdue ? 'border-yellow-900/50' : 'border-gray-800'
-              }`}
-            >
-              <div className="flex items-center gap-4 flex-1 min-w-0">
-                <div className="min-w-0 max-w-[16rem]">
-                  <div className="text-white font-bold text-sm truncate">{job.fname} {job.lname}</div>
-                  <div className="text-gray-500 text-xs truncate">{job.vehicle}</div>
-                  {job.fleetId && <div className="mt-1 inline-block text-xs font-bold uppercase tracking-wider px-1.5 py-0.5 border border-sky-700 text-sky-300">{job.fleetNumber ? `Fleet #${job.fleetNumber}` : 'Fleet'}{job.fleetUnit ? ` · #${job.fleetUnit}` : ''}</div>}
-                </div>
-                <div className="hidden sm:block text-gray-600 text-xs">
-                  <div>{resolveServiceName(job.service, job.notes)}</div>
-                  <div>{job.dateTbd ? 'Date TBD' : `${dateStr} · ${job.time}`}</div>
-                </div>
-                {job.estimateAmount && (
-                  <div className="hidden md:block text-gray-500 text-sm font-mono">
-                    ${(job.estimateAmount + (job.taxAmount ?? (job.lineItems?.length ? taxFromItems(job.lineItems) : calcTax(job.estimateAmount)))).toFixed(2)}
-                  </div>
+            {filtered.map((job, i) => {
+              const header = i === 0 || jobGroup(filtered[i - 1]) !== jobGroup(job);
+              const dateStr = new Date(job.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+              const isOverdue = !job.dateTbd && job.date < today && job.jobStatus !== 'PAID' && job.jobStatus !== 'CANCELLED';
+              const cfg = STATUS_CONFIG[job.jobStatus] || STATUS_CONFIG.BOOKED;
+              return (
+                <Fragment key={job.id}>
+                {header && (
+                  <tr className="at-group">
+                    <td colSpan={7} className={job.jobStatus === 'ESTIMATE_SENT' ? 'follow' : !job.dateTbd && job.date === today ? 'today' : ''}>
+                      {groupLabel(job)}{!job.dateTbd && job.jobStatus !== 'ESTIMATE_SENT' && job.date === today ? ' · Today' : ''}
+                    </td>
+                  </tr>
                 )}
-              </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
-                {job.dateTbd && <span className="text-indigo-400 text-xs font-bold uppercase bg-indigo-900/20 px-2 py-0.5">TBD</span>}
-                {job.service === 'other' && <span className="text-purple-400 text-xs font-bold uppercase bg-purple-900/30 px-2 py-0.5">Inquiry</span>}
-                {job.service === 'quote' && <span className="text-blue-400 text-xs font-bold uppercase bg-blue-900/30 px-2 py-0.5">Quick Quote</span>}
-                {job.status === 'pending' && <span className="text-amber-400 text-xs font-bold uppercase bg-amber-900/30 px-2 py-0.5">No Card</span>}
-                {isOverdue && <span className="text-yellow-600 text-xs font-bold uppercase">Overdue</span>}
-                {mileageJobIds.has(job.id) && <span className="text-emerald-500 text-xs font-bold uppercase bg-emerald-900/20 px-2 py-0.5" title="Trip mileage logged">🚗 Mi</span>}
-                <StatusBadge status={job.jobStatus} />
-              </div>
-            </button>
-            </Fragment>
-          );
-        })}
+                <tr className="at-row" tabIndex={0} onClick={() => openJob(job)} onKeyDown={e => { if (e.key === 'Enter') openJob(job); }}>
+                  <td>
+                    <div className="at-name"><Avatar name={`${job.fname} ${job.lname}`} /><span className="n">{job.fname} {job.lname}</span></div>
+                    <div className="at-only-phone at-trunc" style={{ color: 'var(--at-text-sec)', fontSize: 12.5, paddingLeft: 31 }}>{job.vehicle}</div>
+                    <div className="at-only-phone" style={{ color: isOverdue ? 'var(--yellow-fg)' : 'var(--at-text-ter)', fontSize: 12.5, paddingLeft: 31 }}>{job.dateTbd ? 'Date TBD' : `${dateStr} · ${job.time}`}</div>
+                  </td>
+                  <td className="at-only-wide"><span className="at-trunc">{job.vehicle || <span className="at-muted">—</span>}</span></td>
+                  <td className="at-only-wide at-muted"><span className="at-trunc" style={{ maxWidth: 200 }}>{resolveServiceName(job.service, job.notes)}</span></td>
+                  <td className={isOverdue ? 'at-only-wide' : 'at-only-wide at-muted'} style={isOverdue ? { color: 'var(--yellow-fg)' } : undefined}>{job.dateTbd ? 'Date TBD' : `${dateStr} · ${job.time}`}</td>
+                  <td className="at-only-wide at-num">
+                    {job.estimateAmount ? `$${(job.estimateAmount + (job.taxAmount ?? (job.lineItems?.length ? taxFromItems(job.lineItems) : calcTax(job.estimateAmount)))).toFixed(2)}` : <span className="at-muted">—</span>}
+                  </td>
+                  <td><span className="at-status"><span className="at-dot" style={dot(hueOf(cfg.color))} />{cfg.label}</span></td>
+                  <td className="at-only-wide">
+                    <div className="flex items-center gap-1">
+                      {job.fleetId && <span className="at-pill" style={pill('sky')}>{job.fleetNumber ? `Fleet #${job.fleetNumber}` : 'Fleet'}{job.fleetUnit ? ` · #${job.fleetUnit}` : ''}</span>}
+                      {job.dateTbd && <span className="at-pill" style={pill('indigo')}>TBD</span>}
+                      {job.service === 'other' && <span className="at-pill" style={pill('purple')}>Inquiry</span>}
+                      {job.service === 'quote' && <span className="at-pill" style={pill('blue')}>Quick quote</span>}
+                      {job.status === 'pending' && <span className="at-pill" style={pill('amber')}>No card</span>}
+                      {isOverdue && <span className="at-pill" style={pill('yellow')}>Overdue</span>}
+                      {mileageJobIds.has(job.id) && <span className="at-pill" style={pill('emerald')} title="Trip mileage logged">Miles logged</span>}
+                    </div>
+                  </td>
+                </tr>
+                </Fragment>
+              );
+            })}
+          </tbody>
+          {!loading && filtered.length > 0 && (
+            <tfoot><tr><td colSpan={7}><b style={{ color: 'var(--at-text)', fontWeight: 600 }}>{filtered.length}</b> job{filtered.length === 1 ? '' : 's'}</td></tr></tfoot>
+          )}
+        </table>
       </div>
 
       </div>
@@ -11104,7 +10980,7 @@ export function BusinessHub() {
     <div className="max-w-2xl mx-auto py-4 px-3 sm:px-6">
       {/* Header */}
       <div className="flex items-start justify-between mb-5">
-        <div>
+        <div className="at-dup">
           <div className="text-red-600 text-xs font-bold uppercase tracking-[0.25em] mb-1">Admin · GID Garage</div>
           <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">Business Hub</h2>
         </div>

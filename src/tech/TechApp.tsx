@@ -3,7 +3,8 @@
 // call / text / navigate, move the status along, photos & videos, the
 // next-visit check, parts cost, and getting paid. Reuses the admin panels and
 // the same bookings rows/calls as /admin; admin itself is unchanged.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useAtTheme, ThemeToggle } from '../admin/AtShell';
 import { getAllJobs, getJobById, patchJob, syncTaxRate, resolveServiceName, useAutoSave, PhotoPanel, VideoPanel, PartsCostPanel, PaymentPanel, PlateLookup, SnapButton, type Job } from '../JobOps';
 import { cleanVin, decodeVin, vinCheckDigitOk } from '../vinDecode';
 import { NextVisitCheck } from '../nextVisit/NextVisitCheck';
@@ -97,10 +98,19 @@ const money = (n: number | null | undefined) => (n == null ? '—' : `$${n.toFix
 const GOOGLE_VOICE = 'googlevoice://';
 
 function Chip({ status }: { status: string }) {
-  return <span className={`text-xs font-bold uppercase tracking-wider px-2 py-0.5 border ${STATUS_TONE[status] || 'text-gray-400 border-gray-700'}`}>{STATUS_LABEL[status] || status}</span>;
+  return <span className={`text-xs font-bold uppercase tracking-wider px-2 py-0.5 border ${STATUS_TONE[status] || 'text-gray-400 border-gray-700'}`}><span className="at-chip-dot" />{STATUS_LABEL[status] || status}</span>;
 }
 
+// Light/dark Attio look, same as /admin (owner, 2026-12-31). The theme root
+// wraps the app; every screen inside is unchanged.
 export default function TechApp() {
+  const [theme, setTheme] = useAtTheme();
+  return <div className="at at-tech"><TechToggle.Provider value={<ThemeToggle theme={theme} onChange={setTheme} />}><TechAppInner /></TechToggle.Provider></div>;
+}
+const TechToggle = createContext<ReactNode>(null);
+
+function TechAppInner() {
+  const toggle = useContext(TechToggle);
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [error, setError] = useState('');
   const [list, setList] = useState<List>('today');
@@ -137,7 +147,7 @@ export default function TechApp() {
       <header className="sticky top-0 z-10 bg-[#0b0b0b]/95 backdrop-blur border-b border-gray-900 px-4 pt-4 pb-3">
         <div className="flex items-baseline justify-between">
           <h1 className="text-xl font-black tracking-tight">GID <span className="text-red-500">Tech</span></h1>
-          <span className="text-gray-500 text-xs">{dayLabel(today, today)} · {new Date(`${today}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+          <span className="flex items-center gap-1 text-gray-500 text-xs">{dayLabel(today, today)} · {new Date(`${today}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}{toggle}</span>
         </div>
         <div className="grid grid-cols-4 gap-1 mt-3">
           {(['today', 'upcoming', 'recent', 'search'] as List[]).map(l => (
@@ -319,7 +329,8 @@ function Shell({ onBack, title, sub, children }: { onBack: () => void; title: st
     <div className="min-h-screen bg-[#0b0b0b] text-white" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <header className="sticky top-0 z-10 bg-[#0b0b0b]/95 backdrop-blur border-b border-gray-900 px-2 py-2 flex items-center gap-2">
         <button type="button" onClick={onBack} aria-label="Back to jobs" className="w-11 h-11 flex items-center justify-center text-2xl text-gray-300">‹</button>
-        <div className="min-w-0"><div className="text-[17px] font-bold truncate">{title}</div>{sub && <div className="text-gray-400 text-[13px] truncate">{sub}</div>}</div>
+        <div className="min-w-0 flex-1"><div className="text-[17px] font-bold truncate">{title}</div>{sub && <div className="text-gray-400 text-[13px] truncate">{sub}</div>}</div>
+        {useContext(TechToggle)}
       </header>
       {children}
     </div>
