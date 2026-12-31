@@ -673,7 +673,8 @@ function AutoRepair() {
             </ol>
             <a href="/case-studies" className="inline-block mt-6 text-xs text-white/60 hover:text-white underline underline-offset-4">See real repair jobs from around Flagstaff →</a>
           </div>
-          <div className="space-y-3">
+          {/* Phones skip these three: the FAQ further down covers the same ground. */}
+          <div className="space-y-3 max-md:hidden">
             {AUTO_REPAIR.faq.map(f => (
               <details key={f.q} className="bg-white/5 border border-white/10 px-5 py-4 group">
                 <summary className="text-white font-semibold text-sm md:text-base cursor-pointer list-none flex justify-between gap-4">{f.q}<span className="text-red-500 text-xl leading-none group-open:rotate-45 transition-transform">+</span></summary>
@@ -1325,7 +1326,7 @@ function ContactBar({ openBooking }: { openBooking: () => void }) {
           <h3 className="text-white text-2xl md:text-3xl font-extrabold tracking-tight">We Come to You, Flagstaff.</h3>
         </div>
         <div className="flex flex-col sm:flex-row gap-4">
-          <button onClick={openBooking} className="btn-primary text-xs px-8 py-4">Book a Visit</button>
+          <button onClick={openBooking} className="inline-flex items-center justify-center bg-white text-red-600 hover:bg-gray-100 font-bold uppercase tracking-wide text-xs px-8 py-4 transition-colors">Book a Visit</button>
           <a href={`tel:${PHONE}`} className="inline-flex items-center justify-center gap-2 border-2 border-white text-white font-bold px-7 py-3 text-sm uppercase tracking-wide hover:bg-white/10 transition-colors duration-200"><Phone className="w-4 h-4" />{PHONE}</a>
         </div>
       </div>
