@@ -410,16 +410,10 @@ function Hero({ openBooking }: { openBooking: () => void }) {
               </div>
               <div className="flex flex-col sm:flex-row gap-4 flex-shrink-0">
                 <button onClick={openBooking} className="btn-primary text-sm px-8 py-4">Book a Visit</button>
-                <a href={`tel:${PHONE}`} className="btn-outline text-sm px-8 py-4"><Phone className="w-4 h-4" />Call Now</a>
+                <a href={`tel:${PHONE}`} className="btn-outline text-sm px-8 py-4 max-md:hidden"><Phone className="w-4 h-4" />Call Now</a>
               </div>
             </Reveal>
           </div>
-          {/* Phones: signposts to what's further down (NN/g: signpost long mobile pages). */}
-          <nav aria-label="On this page" className="md:hidden mt-8 -mx-5 px-5 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {[['Prices', '#services'], ['Reviews', '#reviews-mobile'], ['Before & After', '#before-after'], ['Areas', '#area']].map(([l, h]) => (
-              <a key={h} href={h} className="flex-shrink-0 border border-white/15 bg-white/5 active:bg-white/15 text-white text-sm font-semibold px-4 py-2.5 rounded-full">{l}</a>
-            ))}
-          </nav>
           {/* Phones: one clear, centered invitation to the reviews (social proof
               before asking for the booking). The rating line holds its height
               while it loads, so nothing jumps. */}
@@ -1381,9 +1375,19 @@ function Footer() {
   );
 }
 
+// Phones: slides up once the hero is scrolled past, so the first screen has one
+// Book button, not two (owner, 2026-12-30).
 function StickyMobileCTA({ openBooking }: { openBooking: () => void }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const hero = document.getElementById('hero');
+    if (!hero) { setShow(true); return; }
+    const io = new IntersectionObserver(([e]) => setShow(e.intersectionRatio < 0.35), { threshold: [0, 0.35, 1] });
+    io.observe(hero);
+    return () => io.disconnect();
+  }, []);
   return (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0f0f0f] border-t border-white/10 flex" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <div className={`md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0f0f0f] border-t border-white/10 flex transition-transform duration-300 ${show ? 'translate-y-0' : 'translate-y-full'}`} style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-hidden={!show}>
       <a href={`tel:${PHONE}`} className="flex-1 flex items-center justify-center gap-2 py-3.5 text-white font-bold text-sm border-r border-white/10 active:bg-white/10">
         <Phone className="w-4 h-4" /> Call
       </a>
@@ -1883,8 +1887,8 @@ export default function App() {
       <div className="grain-overlay" />
       <Nav openBooking={openBooking} />
       <Hero openBooking={openBooking} />
-      <MissionStatement />
       <MobileReviewStrip openBooking={openBooking} />
+      <MissionStatement />
       <QuickQuoteForm />
       <Services onBookService={handleBookService} />
       <AutoRepair />
