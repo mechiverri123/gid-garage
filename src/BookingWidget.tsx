@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
+import { flushSync } from 'react-dom';
 import { WEEKDAY_SLOTS, WEEKEND_SLOTS, slotsForDate } from '../shared/booking-slots.js';
 import { SentCheck } from './motion';
 import { useGlide } from './glide';
@@ -341,7 +342,7 @@ function VehicleSelector({ form, setForm, errors, clearError }: {
       {/* Year / Make / Model — from NHTSA API */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-2">
         <div>
-          {errors.vehicleYear && <div className="text-red-500 text-xs mb-1">{errors.vehicleYear}</div>}
+          {errors.vehicleYear && <div className="field-err text-red-400 text-xs mb-1" role="alert">{errors.vehicleYear}</div>}
           <select className={sc('vehicleYear')} value={form.vehicleYear}
             onChange={e => { setForm(p => ({ ...p, vehicleYear: e.target.value, vehicleMake: '', vehicleModel: '', vehicleEngine: '', vehicleTrim: '' })); setModels([]); setTrimOther(false); setEngineOther(false); setModelOther(false); clearError('vehicleYear'); clearError('vehicleMake'); clearError('vehicleModel'); }}>
             <option value="">Year</option>
@@ -349,7 +350,7 @@ function VehicleSelector({ form, setForm, errors, clearError }: {
           </select>
         </div>
         <div>
-          {errors.vehicleMake && <div className="text-red-500 text-xs mb-1">{errors.vehicleMake}</div>}
+          {errors.vehicleMake && <div className="field-err text-red-400 text-xs mb-1" role="alert">{errors.vehicleMake}</div>}
           <select className={sc('vehicleMake')} value={form.vehicleMake} disabled={!form.vehicleYear || loadingMakes}
             onChange={e => { setForm(p => ({ ...p, vehicleMake: e.target.value, vehicleModel: '', vehicleEngine: '', vehicleTrim: '' })); setModels([]); setTrimOther(false); setEngineOther(false); setModelOther(false); clearError('vehicleMake'); clearError('vehicleModel'); }}>
             <option value="">{loadingMakes ? 'Loading…' : 'Make'}</option>
@@ -357,7 +358,7 @@ function VehicleSelector({ form, setForm, errors, clearError }: {
           </select>
         </div>
         <div className="col-span-2 sm:col-span-1">
-          {errors.vehicleModel && <div className="text-red-500 text-xs mb-1">{errors.vehicleModel}</div>}
+          {errors.vehicleModel && <div className="field-err text-red-400 text-xs mb-1" role="alert">{errors.vehicleModel}</div>}
           {models.length > 0 && !modelOther ? (
             <select className={sc('vehicleModel')} value={form.vehicleModel} disabled={!form.vehicleMake || loadingModels}
               onChange={e => {
@@ -394,7 +395,7 @@ function VehicleSelector({ form, setForm, errors, clearError }: {
         <div className="grid grid-cols-2 gap-2">
           {/* Trim */}
           <div>
-            {errors.vehicleTrim && <div className="text-red-500 text-xs mb-1">{errors.vehicleTrim}</div>}
+            {errors.vehicleTrim && <div className="field-err text-red-400 text-xs mb-1" role="alert">{errors.vehicleTrim}</div>}
             {trimOptions.length > 0 && !trimOther ? (
               <select
                 className={sc('vehicleTrim')}
@@ -428,7 +429,7 @@ function VehicleSelector({ form, setForm, errors, clearError }: {
 
           {/* Engine */}
           <div>
-            {errors.vehicleEngine && <div className="text-red-500 text-xs mb-1">{errors.vehicleEngine}</div>}
+            {errors.vehicleEngine && <div className="field-err text-red-400 text-xs mb-1" role="alert">{errors.vehicleEngine}</div>}
             {engineOptions.length > 0 && !engineOther ? (
               <select
                 className={sc('vehicleEngine')}
@@ -767,12 +768,28 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
     return () => { alive = false; };
   }, [s.calYear, s.calMonth, blackoutDates]);
 
-  function selectService(id: string) { setSvcDetail(DETAIL_SERVICES.has(id)); setS(p => ({ ...p, service: id, step: DETAIL_SERVICES.has(id) ? 1 : 2 })); }
+  // Steps slide forward/back and a tapped service card grows into its page
+  // (same-document View Transitions; browsers without them just switch).
+  const stepBox = useRef<HTMLDivElement>(null);
+  function move(update: () => void, dir: 'fwd' | 'back', grow?: HTMLElement | null) {
+    const d = document as Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } };
+    if (!d.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { update(); return; }
+    document.documentElement.dataset.bwDir = grow ? 'grow' : dir;
+    if (grow && stepBox.current) { stepBox.current.style.viewTransitionName = 'none'; grow.style.viewTransitionName = 'bw-step'; }
+    d.startViewTransition(() => flushSync(() => {
+      update();
+      if (stepBox.current) stepBox.current.style.viewTransitionName = '';
+    })).finished.finally(() => { delete document.documentElement.dataset.bwDir; });
+  }
+  function selectService(id: string, el?: HTMLElement | null) {
+    const detail = DETAIL_SERVICES.has(id);
+    move(() => { setSvcDetail(detail); setS(p => ({ ...p, service: id, step: detail ? 1 : 2 })); }, 'fwd', detail ? el : null);
+  }
   const dayGlide = useGlide(s.date);
   const timeGlide = useGlide(s.time);
-  function selectDate(k: string) { setS(p => ({ ...p, date: k, time: null, step: 3 })); }
-  function selectTime(t: string) { setS(p => ({ ...p, time: t, step: 4 })); }
-  function goStep(step: number) { setS(p => ({ ...p, step })); }
+  function selectDate(k: string) { move(() => setS(p => ({ ...p, date: k, time: null, step: 3 })), 'fwd'); }
+  function selectTime(t: string) { move(() => setS(p => ({ ...p, time: t, step: 4 })), 'fwd'); }
+  function goStep(step: number) { move(() => setS(p => ({ ...p, step })), step < s.step ? 'back' : 'fwd'); }
   function stepMonth(by: 1 | -1) { setS(p => { const d = new Date(p.calYear, p.calMonth + by, 1); return { ...p, calYear: d.getFullYear(), calMonth: d.getMonth() }; }); }
   function prevMonth() { autoMonths.current = 0; stepMonth(-1); }
   function nextMonth() { autoMonths.current = 0; stepMonth(1); }
@@ -786,15 +803,15 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
     if (submitting || submitLock.current) return; // prevent double-tap
     submitLock.current = true;
     const errors: Record<string, string> = {};
-    if (!form.fname) errors.fname = 'First name is required';
-    if (!form.phone) errors.phone = 'Phone number is required';
-    if (!form.serviceAddress) errors.serviceAddress = 'Service address is required';
-    if (!form.vehicleYear) errors.vehicleYear = 'Select a year';
-    if (!form.vehicleMake) errors.vehicleMake = 'Select a make';
-    if (!form.vehicleModel) errors.vehicleModel = 'Select a model';
+    if (!form.fname) errors.fname = 'Add your first name so we know who to ask for.';
+    if (!form.phone) errors.phone = 'Add a phone number so we can confirm your visit.';
+    if (!form.serviceAddress) errors.serviceAddress = 'Add the address where the vehicle will be, so we know where to come.';
+    if (!form.vehicleYear) errors.vehicleYear = 'Pick the year so we bring the right parts.';
+    if (!form.vehicleMake) errors.vehicleMake = 'Pick the make so we bring the right parts.';
+    if (!form.vehicleModel) errors.vehicleModel = 'Pick the model so we bring the right parts.';
     // Engine size is optional (owner decision 2026-11-25): plenty of people don't know it.
-    if (s.service === 'diag' && (!form.notes || form.notes.trim().length < 5)) errors.notes = 'Please describe what the vehicle is doing';
-    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = 'Enter a valid email address';
+    if (s.service === 'diag' && (!form.notes || form.notes.trim().length < 5)) errors.notes = 'Tell us what the car is doing, even a few words, so we know what to check.';
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = 'That email looks incomplete. Check the @ and the part after it, or leave it blank.';
     if (Object.keys(errors).length > 0) { setFieldErrors(errors); submitLock.current = false; return; }
     setFieldErrors({});
     setSubmitError(null);
@@ -872,10 +889,10 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
 
   async function handleOtherSubmit() {
     const errors: Record<string, string> = {};
-    if (!form.fname)  errors.fname = 'First name is required';
-    if (!form.phone)  errors.phone = 'Phone number is required';
-    if (!form.notes || form.notes.trim().length < 10) errors.notes = 'Please describe your problem (at least a few words)';
-    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = 'Enter a valid email address';
+    if (!form.fname)  errors.fname = 'Add your first name so we know who to ask for.';
+    if (!form.phone)  errors.phone = 'Add a phone number so we can confirm your visit.';
+    if (!form.notes || form.notes.trim().length < 10) errors.notes = 'Describe the problem in a few words so we can quote it.';
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = 'That email looks incomplete. Check the @ and the part after it, or leave it blank.';
     if (Object.keys(errors).length > 0) { setFieldErrors(errors); return; }
     setFieldErrors({});
     setSubmitting(true);
@@ -983,11 +1000,12 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                 )}
                 {s.service === 'other' && <div className="h-0.5 bg-red-600 mb-8" />}
 
+                <div ref={stepBox} className="bw-step">
                 {s.step === 1 && !detail && (<>
                 <StepHeader n={1} current={s.step} label="Select a Service" />
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-2">
                   {SERVICES.filter(sv => !sv.isOther).map(sv => (
-                    <button key={sv.id} onClick={() => selectService(sv.id)}
+                    <button key={sv.id} onClick={e => selectService(sv.id, e.currentTarget)}
                       className={`text-left p-3.5 border transition-all ${s.service === sv.id ? 'border-l-4 border-red-600 bg-red-950/30' : 'border-gray-800 bg-gray-900 hover:border-red-600'}`}>
                       <div className="text-xl mb-2">{sv.icon}</div>
                       <div className="text-white text-sm font-bold mb-0.5">{sv.name}</div>
@@ -998,7 +1016,7 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                 </div>
 
                 {/* ── OTHER / Something Else card ── */}
-                <button onClick={() => selectService('other')}
+                <button onClick={e => selectService('other', e.currentTarget)}
                   className={`w-full text-left border-2 transition-all mt-1 mb-2 ${s.service === 'other' ? 'border-red-600 bg-red-950/20' : 'border-dashed border-gray-700 bg-gray-900/50 hover:border-red-600'}`}>
                   <div className="flex items-start gap-4 p-4">
                     <div className="text-3xl flex-shrink-0 mt-0.5">💬</div>
@@ -1024,7 +1042,7 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
 
                 {/* ── Page 1b: the chosen service's own questions ── */}
                 {s.step === 1 && detail && (<>
-                <BackRow onBack={() => setSvcDetail(false)} summary={`${svc?.icon ?? ''} ${svc?.name ?? ''}`} />
+                <BackRow onBack={() => move(() => setSvcDetail(false), 'back')} summary={`${svc?.icon ?? ''} ${svc?.name ?? ''}`} />
                 <StepHeader n={1} current={s.step} label={s.service === 'other' ? 'Tell Us What’s Going On' : 'A Few Details'} />
 
                 {/* ── Other: describe your problem ── */}
@@ -1048,7 +1066,7 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                             value={form[f.id as keyof FormData] as string}
                             onChange={e => { setForm(p => ({ ...p, [f.id]: e.target.value })); setFieldErrors(p => ({ ...p, [f.id]: '' })); }}
                             className={`w-full bg-gray-900 text-white text-sm px-3 py-2.5 outline-none transition-colors border ${fieldErrors[f.id] ? 'border-red-500 focus:border-red-400' : 'border-gray-800 focus:border-red-600'}`} />
-                          {fieldErrors[f.id] && <div className="text-red-500 text-xs mt-1">{fieldErrors[f.id]}</div>}
+                          {fieldErrors[f.id] && <div className="field-err text-red-400 text-xs mt-1" role="alert">{fieldErrors[f.id]}</div>}
                         </div>
                       ))}
                     </div>
@@ -1068,7 +1086,7 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                         rows={5}
                         className={`w-full bg-gray-900 text-white text-sm px-3 py-2.5 outline-none transition-colors resize-y placeholder:text-gray-500 leading-relaxed border ${fieldErrors.notes ? 'border-red-500 focus:border-red-400' : 'border-gray-800 focus:border-red-600'}`}
                       />
-                      {fieldErrors.notes && <div className="text-red-500 text-xs mt-1">{fieldErrors.notes}</div>}
+                      {fieldErrors.notes && <div className="field-err text-red-400 text-xs mt-1" role="alert">{fieldErrors.notes}</div>}
                       <div className="text-gray-400 text-xs mt-1">Be as specific as you can — sounds, when it happens, how long it's been going on. The more detail, the faster we can help.</div>
                     </div>
 
@@ -1076,8 +1094,8 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
 
                     <button
                       onClick={handleOtherSubmit}
-                      disabled={submitting}
-                      className={`btn-primary w-full py-4 text-sm ${submitting ? 'opacity-50 cursor-not-allowed' : ''}`}
+                      disabled={submitting} aria-busy={submitting}
+                      className="btn-primary w-full py-4 text-sm"
                     >
                       {submitting ? 'Sending...' : 'Send Inquiry & Request a Quote →'}
                     </button>
@@ -1271,7 +1289,7 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                           value={form[f.id as keyof FormData] as string}
                           onChange={e => { setForm(p => ({ ...p, [f.id]: e.target.value })); setFieldErrors(p => ({ ...p, [f.id]: '' })); }}
                           className={`w-full bg-gray-900 text-white text-sm px-3 py-2.5 outline-none transition-colors border ${fieldErrors[f.id] ? 'border-red-500 focus:border-red-400' : 'border-gray-800 focus:border-red-600'}`} />
-                        {fieldErrors[f.id] && <div className="text-red-500 text-xs mt-1">{fieldErrors[f.id]}</div>}
+                        {fieldErrors[f.id] && <div className="field-err text-red-400 text-xs mt-1" role="alert">{fieldErrors[f.id]}</div>}
                       </div>
                     ))}
                     <VehicleSelector form={form} setForm={setForm} errors={fieldErrors} clearError={(k) => setFieldErrors(p => ({ ...p, [k]: '' }))} />
@@ -1290,7 +1308,7 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                         value={form.serviceAddress}
                         onChange={e => { setForm(p => ({ ...p, serviceAddress: e.target.value })); setFieldErrors(p => ({ ...p, serviceAddress: '' })); }}
                         className={`w-full bg-gray-900 text-white text-sm px-3 py-2.5 outline-none transition-colors border ${fieldErrors.serviceAddress ? 'border-red-500 focus:border-red-400' : 'border-gray-800 focus:border-red-600'}`} />
-                      {fieldErrors.serviceAddress && <div className="text-red-500 text-xs mt-1">{fieldErrors.serviceAddress}</div>}
+                      {fieldErrors.serviceAddress && <div className="field-err text-red-400 text-xs mt-1" role="alert">{fieldErrors.serviceAddress}</div>}
                     </div>
                     <div className="col-span-2">
                       <label className={`block text-xs font-bold uppercase tracking-wider mb-1.5 ${fieldErrors.notes ? 'text-red-500' : 'text-gray-400'}`}>
@@ -1306,7 +1324,7 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                         onChange={e => { setForm(p => ({ ...p, notes: e.target.value })); setFieldErrors(p => ({ ...p, notes: '' })); }}
                         rows={3}
                         className={`w-full bg-gray-900 text-white text-sm px-3 py-2.5 outline-none transition-colors resize-y border ${fieldErrors.notes ? 'border-red-500 focus:border-red-400' : 'border-gray-800 focus:border-red-600'}`} />
-                      {fieldErrors.notes && <div className="text-red-500 text-xs mt-1">{fieldErrors.notes}</div>}
+                      {fieldErrors.notes && <div className="field-err text-red-400 text-xs mt-1" role="alert">{fieldErrors.notes}</div>}
                       <div className="text-gray-400 text-xs mt-1">
                         {s.service === 'diag'
                           ? 'The more detail you can provide, the more accurately we can scope the diagnostic.'
@@ -1321,11 +1339,12 @@ export default function BookingWidget({ autoOpen, preselectedService, onClose }:
                     </div>
                   )}
                   <button onClick={handleAdvanceToCard}
-                    disabled={submitting}
-                    className={`btn-primary w-full mt-4 py-4 text-sm ${submitting ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                    disabled={submitting} aria-busy={submitting}
+                    className="btn-primary w-full mt-4 py-4 text-sm">
                     {submitting ? 'Booking…' : 'Book Appointment'}
                   </button>
                 </>)}
+                </div>
 
               </>
             )}

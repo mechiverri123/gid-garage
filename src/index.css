@@ -193,3 +193,27 @@ button[aria-busy="true"]::after { content: ''; position: absolute; left: 0; bott
   .toast, .toast-out { animation: none; }
   button[aria-busy="true"]::after { animation: none; width: 100%; opacity: .4; }
 }
+
+/* Booking widget steps (BookingWidget move()): slide forward/back; a tapped
+   service card grows into its page. Short, and only where supported. */
+.bw-step { view-transition-name: bw-step; }
+::view-transition-group(bw-step) { animation-duration: .24s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
+html[data-bw-dir=fwd]::view-transition-old(bw-step) { animation: bw-out-l .2s ease both; }
+html[data-bw-dir=fwd]::view-transition-new(bw-step) { animation: bw-in-r .24s cubic-bezier(.2,.8,.2,1) both; }
+html[data-bw-dir=back]::view-transition-old(bw-step) { animation: bw-out-r .2s ease both; }
+html[data-bw-dir=back]::view-transition-new(bw-step) { animation: bw-in-l .24s cubic-bezier(.2,.8,.2,1) both; }
+html[data-bw-dir=grow]::view-transition-old(bw-step) { animation: bw-fade-out .14s ease both; }
+html[data-bw-dir=grow]::view-transition-new(bw-step) { animation: bw-fade-in .2s .06s ease both; }
+html[data-bw-dir]::view-transition-old(root), html[data-bw-dir]::view-transition-new(root) { animation: none; }
+@keyframes bw-out-l { to { opacity: 0; transform: translateX(-24px); } }
+@keyframes bw-in-r { from { opacity: 0; transform: translateX(24px); } }
+@keyframes bw-out-r { to { opacity: 0; transform: translateX(24px); } }
+@keyframes bw-in-l { from { opacity: 0; transform: translateX(-24px); } }
+@keyframes bw-fade-out { to { opacity: 0; } }
+@keyframes bw-fade-in { from { opacity: 0; } }
+
+/* Form errors (booking widget): appear under the field instead of popping in. */
+.field-err { animation: field-err .2s ease both; }
+@keyframes field-err { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .field-err { animation: none; } }
+html[data-bw-dir] .vt-logo { view-transition-name: none; }
