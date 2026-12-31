@@ -172,3 +172,24 @@
 .skel { background: linear-gradient(90deg, rgba(55,65,81,.35) 25%, rgba(75,85,99,.55) 50%, rgba(55,65,81,.35) 75%); background-size: 200% 100%; animation: skel 1.2s linear infinite; }
 @keyframes skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+
+/* Toast stack (src/toast.ts). */
+#toast-stack { position: fixed; right: 16px; bottom: 16px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; max-width: min(360px, calc(100vw - 32px)); }
+.toast { padding: 10px 14px; font-size: 13px; line-height: 1.35; color: #fff; background: #1f2937; border: 1px solid #374151; border-left: 3px solid #10b981; box-shadow: 0 8px 24px rgba(0,0,0,.45); cursor: pointer; animation: toast-in .2s cubic-bezier(.2,.8,.2,1) both; }
+.toast-error { border-left-color: #ef4444; }
+.toast-out { animation: toast-out .2s ease forwards; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+@keyframes toast-out { to { opacity: 0; transform: translateX(16px); } }
+
+/* Delete collapse (collapseThen in src/toast.ts). */
+.row-collapse { transition: height .18s ease, opacity .15s ease, padding .18s ease, margin .18s ease; height: 0 !important; opacity: 0; padding-top: 0 !important; padding-bottom: 0 !important; margin-top: 0 !important; margin-bottom: 0 !important; border-width: 0 !important; }
+
+/* Button to progress: a busy button (aria-busy) shows a sliding bar along its bottom edge. */
+button[aria-busy="true"] { position: relative; overflow: hidden; cursor: progress; }
+button[aria-busy="true"]::after { content: ''; position: absolute; left: 0; bottom: 0; height: 2px; width: 40%; background: currentColor; opacity: .8; animation: busy-bar 1s ease-in-out infinite; }
+@keyframes busy-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .toast, .toast-out { animation: none; }
+  button[aria-busy="true"]::after { animation: none; width: 100%; opacity: .4; }
+}

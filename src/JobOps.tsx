@@ -21,6 +21,7 @@ import { ChecklistSettings } from './nextVisit/ChecklistSettings';
 import type { NextVisit } from '../shared/next-visit.js';
 import { slotMinutes } from '../shared/booking-slots.js';
 import { ScheduleDayPicker } from './ScheduleDayPicker';
+import { toast, collapseThen } from './toast';
 
 // Emails now sent server-side — BREVO_API_KEY removed from client bundle
 const STRIPE_PK = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string;
@@ -1543,7 +1544,7 @@ export function PartsCostPanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job)
             className="bg-transparent text-white py-2 text-sm font-mono w-full outline-none placeholder-gray-700"
           />
         </div>
-        <button
+        <button aria-busy={!!savingCost}
           onClick={saveCost}
           disabled={savingCost}
           className={`px-4 text-xs font-bold uppercase tracking-wider border transition-colors ${
@@ -2207,7 +2208,7 @@ export function InspectionPanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job
         </div>
       </div>
 
-      <button
+      <button aria-busy={!!saving}
         onClick={save}
         disabled={saving || saved}
         className="w-full bg-gray-700 hover:bg-gray-600 disabled:opacity-40 text-white text-xs font-bold uppercase tracking-widest py-3 transition-colors"
@@ -2645,12 +2646,12 @@ export function EstimatePanel({ job, onUpdate }: { job: Job; onUpdate: (j: Job) 
       </div>
 
       <div className="flex gap-3 flex-wrap">
-        <button onClick={saveEstimate} disabled={saving}
+        <button aria-busy={!!saving} onClick={saveEstimate} disabled={saving}
           className="border border-gray-600 text-gray-400 hover:border-white hover:text-white text-xs font-bold uppercase tracking-widest px-4 py-2 transition-colors disabled:opacity-40">
           {saving ? 'Saving…' : 'Save Draft'}
         </button>
         <span className="self-center text-gray-600 text-xs">{itemsDirty ? 'Line items saving…' : 'Line items save automatically'}</span>
-        <button onClick={sendEstimate} disabled={!canSend || sending}
+        <button aria-busy={!!sending} onClick={sendEstimate} disabled={!canSend || sending}
           className="bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white text-xs font-bold uppercase tracking-widest px-6 py-2 transition-colors">
           {sending ? 'Sending…' : sent ? '✓ Sent!' : alreadySent ? `↺ Resend to ${job.email}` : `Send to ${job.email}`}
         </button>
@@ -2745,7 +2746,7 @@ function ReviewStatusToggle({ job, onUpdate }: { job: Job; onUpdate: (j: Job) =>
   }
 
   return (
-    <button
+    <button aria-busy={!!saving}
       onClick={toggle}
       disabled={saving}
       className={`w-full flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wider py-2 mt-1 border transition-colors disabled:opacity-40 ${
@@ -3007,7 +3008,7 @@ export function PaymentPanel({ job, onUpdate, onRequote }: { job: Job; onUpdate:
           {editError && <div className="text-red-400 text-xs">{editError}</div>}
           <div className="flex gap-2">
             <button onClick={() => setEditingPaymentId(null)} className="flex-1 border border-gray-600 text-gray-400 text-xs font-bold py-1.5 hover:border-white hover:text-white transition-colors">Cancel</button>
-            <button onClick={saveEditPayment} disabled={savingEdit || !editAmt || parseFloat(editAmt) <= 0} className="flex-1 bg-yellow-700 hover:bg-yellow-600 disabled:opacity-40 text-white text-xs font-bold py-1.5 transition-colors">
+            <button aria-busy={!!savingEdit} onClick={saveEditPayment} disabled={savingEdit || !editAmt || parseFloat(editAmt) <= 0} className="flex-1 bg-yellow-700 hover:bg-yellow-600 disabled:opacity-40 text-white text-xs font-bold py-1.5 transition-colors">
               {savingEdit ? 'Saving…' : 'Save'}
             </button>
           </div>
@@ -3301,7 +3302,7 @@ export function PaymentPanel({ job, onUpdate, onRequote }: { job: Job; onUpdate:
               ? `📧 Invoice emailed ${job.invoiceSentCount}× — last sent ${job.invoiceLastSentAt ? new Date(job.invoiceLastSentAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Phoenix' }) : ''}`
               : '⚠️ Invoice email never sent to this customer'}
           </div>
-          <button
+          <button aria-busy={!!resending}
             onClick={resendInvoice}
             disabled={resending || !job.email}
             className="text-xs font-bold uppercase tracking-wider text-emerald-600 hover:text-emerald-300 underline flex-shrink-0 disabled:opacity-40"
@@ -3334,7 +3335,7 @@ export function PaymentPanel({ job, onUpdate, onRequote }: { job: Job; onUpdate:
             ? `📧 Invoice emailed ${job.invoiceSentCount}× — last sent ${job.invoiceLastSentAt ? new Date(job.invoiceLastSentAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Phoenix' }) : ''}`
             : '⚠️ Invoice email never sent to this customer'}
         </div>
-        <button
+        <button aria-busy={!!resending}
           onClick={resendInvoice}
           disabled={resending || !job.email}
           className="text-xs font-bold uppercase tracking-wider text-gray-500 hover:text-white underline flex-shrink-0 disabled:opacity-40"
@@ -3530,7 +3531,7 @@ export function PaymentPanel({ job, onUpdate, onRequote }: { job: Job; onUpdate:
               className="border border-gray-600 text-gray-400 hover:border-white hover:text-white text-xs font-bold uppercase tracking-widest px-4 py-2 transition-colors disabled:opacity-40">
               Mark Invoiced
             </button>
-            <button onClick={markPaid} disabled={!stripeId || saving}
+            <button aria-busy={!!saving} onClick={markPaid} disabled={!stripeId || saving}
               className="bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white text-xs font-bold uppercase tracking-widest px-6 py-2 transition-colors">
               {saving ? 'Saving…' : '✓ Mark Paid'}
             </button>
@@ -3757,7 +3758,7 @@ function ScanUploadBox({ job, stage, onUpdate }: { job: Job; stage: 'pre' | 'pos
             <button onClick={() => setMode('upload')} className={`flex-1 text-xs font-bold uppercase tracking-wider py-1.5 border transition-colors ${mode === 'upload' ? 'bg-yellow-800/40 border-yellow-700 text-yellow-500' : 'border-gray-700 text-gray-600 hover:text-gray-400'}`}>
               Upload File
             </button>
-            <button onClick={() => setMode('link')} className={`flex-1 text-xs font-bold uppercase tracking-wider py-1.5 border transition-colors ${mode === 'link' ? 'bg-yellow-800/40 border-yellow-700 text-yellow-500' : 'border-gray-700 text-gray-600 hover:text-gray-400'}`}>
+            <button aria-busy={!!uploading} onClick={() => setMode('link')} className={`flex-1 text-xs font-bold uppercase tracking-wider py-1.5 border transition-colors ${mode === 'link' ? 'bg-yellow-800/40 border-yellow-700 text-yellow-500' : 'border-gray-700 text-gray-600 hover:text-gray-400'}`}>
               Paste Link
             </button>
           </div>
@@ -3783,7 +3784,7 @@ function ScanUploadBox({ job, stage, onUpdate }: { job: Job; stage: 'pre' | 'pos
                 placeholder={`Label (optional — e.g. "${label} Report")`}
                 className="w-full bg-gray-800 border border-gray-700 text-white px-2 py-1.5 text-xs outline-none focus:border-yellow-700 placeholder-gray-600"
               />
-              <button
+              <button aria-busy={!!savingLink}
                 onClick={handleSaveLink}
                 disabled={!linkUrl.trim() || savingLink}
                 className="w-full bg-yellow-700 hover:bg-yellow-600 disabled:opacity-40 text-white text-xs font-bold uppercase tracking-wider py-1.5 transition-colors"
@@ -3861,7 +3862,7 @@ function PaymentLinkBox({ job, onUpdate }: { job: Job; onUpdate: (j: Job) => voi
             className="w-full bg-gray-800 border border-gray-700 text-white px-2 py-1.5 text-xs outline-none focus:border-yellow-700 placeholder-gray-600"
           />
           <div className="flex gap-1.5">
-            <button
+            <button aria-busy={!!saving}
               onClick={handleSave}
               disabled={!linkUrl.trim() || saving}
               className="flex-1 bg-yellow-700 hover:bg-yellow-600 disabled:opacity-40 text-white text-xs font-bold uppercase tracking-wider py-1.5 transition-colors"
@@ -3950,7 +3951,7 @@ function JobMileageBox({ job }: { job: Job }) {
         },
       });
       setSavedMiles(m);
-    } catch { alert('Failed to save mileage — try again.'); }
+    } catch { toast('Mileage not saved. Check signal and tap Log Miles again.', 'error'); }
     setSaving(false);
   }
 
@@ -3978,7 +3979,7 @@ function JobMileageBox({ job }: { job: Job }) {
             >
               {calculating ? '…' : '📍 Auto-calc'}
             </button>
-            <button
+            <button aria-busy={!!saving}
               onClick={handleSave}
               disabled={!miles || saving}
               className="bg-yellow-700 hover:bg-yellow-600 disabled:opacity-40 text-white text-xs font-bold uppercase tracking-wider px-3 py-1.5 transition-colors whitespace-nowrap"
@@ -4467,7 +4468,7 @@ export function JobDetailPanel({ job: initialJob, onClose, onJobUpdate, backLabe
                     </div>
                   )}
                   <div className={`flex gap-2 ${identityPrompt ? 'hidden' : ''}`}>
-                    <button onClick={() => saveAppt()} disabled={apptSaving}
+                    <button aria-busy={!!apptSaving} onClick={() => saveAppt()} disabled={apptSaving}
                       className={`flex-1 bg-red-600 hover:bg-red-500 text-white text-xs font-bold uppercase tracking-wider py-2.5 transition-colors ${apptSaving ? 'opacity-50' : ''}`}>
                       {apptSaving ? 'Saving…' : '✓ Save Changes'}
                     </button>
@@ -4568,8 +4569,8 @@ export function JobDetailPanel({ job: initialJob, onClose, onJobUpdate, backLabe
                   ⊘ Mark as Cancelled
                 </button>
               )}
-              {/* Delete job */}
-              <button
+              {/* Delete job: kept apart from the everyday buttons (owner, 2026-12-30) */}
+              <button title="Deletes the job and everything on it. Mark as Cancelled keeps it"
                 onClick={async () => {
                   if (!confirm(`Delete this job for ${job.fname} ${job.lname}? This cannot be undone.`)) return;
                   const res = await fetch('/admin-delete', {
@@ -4580,11 +4581,12 @@ export function JobDetailPanel({ job: initialJob, onClose, onJobUpdate, backLabe
                   if (res.ok) {
                     onJobUpdate({ ...job, status: 'deleted' } as any);
                     onClose();
+                    toast(`Job for ${job.fname} ${job.lname} deleted`);
                   } else {
-                    alert('Delete failed. Try again.');
+                    toast('Job not deleted. Check signal and tap Delete Job again.', 'error');
                   }
                 }}
-                className="border border-red-900 text-red-700 hover:border-red-600 hover:text-red-400 text-xs font-bold uppercase tracking-wider px-3 py-2 transition-colors"
+                className="w-full sm:w-auto mt-2 sm:mt-0 sm:ml-auto border border-red-900 text-red-700 hover:border-red-600 hover:text-red-400 text-xs font-bold uppercase tracking-wider px-3 py-2 transition-colors"
               >
                 🗑 Delete Job
               </button>
@@ -5833,7 +5835,7 @@ export function ExternalLeadModal({ onClose, onAdded, jobs, inspection = false }
                 placeholder="customer@email.com"
                 className="flex-1 bg-gray-900 border border-gray-700 text-white text-sm px-3 py-2.5 outline-none focus:border-red-600"
               />
-              <button
+              <button aria-busy={!!sending}
                 onClick={handleSendEmail}
                 disabled={sending || !sendTo}
                 className={`px-4 py-2.5 text-xs font-bold uppercase tracking-widest transition-colors flex-shrink-0 disabled:opacity-50 ${sentOk ? 'bg-emerald-600 text-white' : 'bg-indigo-600 hover:bg-indigo-500 text-white'}`}
@@ -6120,7 +6122,7 @@ export function PPIEditor({ initial, onClose }: { initial: PPIRecord; onClose?: 
           <div className="flex gap-2">
             <input type="email" value={sendTo} onChange={e => { setSendTo(e.target.value); setSentOk(false); }} placeholder="customer@email.com"
               className="flex-1 min-w-0 bg-black/40 border border-white/10 text-white text-sm px-3 py-2.5 outline-none focus:border-red-600" />
-            <button onClick={sendEmail} disabled={sending || !sendTo} className={`px-4 py-2.5 text-xs font-bold uppercase tracking-widest flex-shrink-0 disabled:opacity-50 ${sentOk ? 'bg-emerald-600 text-white' : 'bg-red-600 hover:bg-red-500 text-white'}`}>
+            <button aria-busy={!!sending} onClick={sendEmail} disabled={sending || !sendTo} className={`px-4 py-2.5 text-xs font-bold uppercase tracking-widest flex-shrink-0 disabled:opacity-50 ${sentOk ? 'bg-emerald-600 text-white' : 'bg-red-600 hover:bg-red-500 text-white'}`}>
               {sending ? 'Sending…' : sentOk ? '✓ Sent' : 'Email it'}
             </button>
           </div>
@@ -8527,7 +8529,7 @@ export function MileageTab() {
       await adminPost('set-home-address', { homeAddress: homeInput.trim() });
       setHomeAddress(homeInput.trim());
       setEditingHome(false);
-    } catch { alert('Failed to save home address.'); }
+    } catch { toast('Home address not saved. Check signal and tap Save again.', 'error'); }
     setHomeSaving(false);
   }
 
@@ -8574,13 +8576,13 @@ export function MileageTab() {
       setShowForm(false);
       resetForm();
       load(year);
-    } catch { alert('Failed to save — try again.'); }
+    } catch { toast('Trip not saved. Check signal and tap Save again.', 'error'); }
     setSaving(false);
   }
 
-  async function remove(id: string) {
+  async function remove(id: string, from: EventTarget) {
     if (!confirm('Delete this mileage entry?')) return;
-    try { await adminPost('delete-mileage', { id }); load(year); } catch { alert('Failed to delete.'); }
+    try { await adminPost('delete-mileage', { id }); collapseThen(from, () => load(year)); toast('Trip deleted'); } catch { toast('Trip not deleted. Check signal and try again.', 'error'); }
   }
 
   const totalMiles = entries.reduce((s, e) => s + Number(e.miles || 0), 0);
@@ -8603,7 +8605,7 @@ export function MileageTab() {
           <>
             <input type="text" value={homeInput} onChange={e => setHomeInput(e.target.value)} placeholder="Your home address, Flagstaff, AZ"
               className="flex-1 bg-black border border-gray-800 text-white text-xs px-2 py-1.5 outline-none focus:border-yellow-700" />
-            <button onClick={saveHome} disabled={homeSaving || !homeInput.trim()}
+            <button aria-busy={!!homeSaving} onClick={saveHome} disabled={homeSaving || !homeInput.trim()}
               className="text-xs font-bold uppercase tracking-wider text-yellow-500 hover:text-yellow-400 disabled:opacity-40 flex-shrink-0">
               {homeSaving ? 'Saving…' : 'Save'}
             </button>
@@ -8679,7 +8681,7 @@ export function MileageTab() {
               className="w-full bg-black border border-gray-800 text-white text-sm px-3 py-2" />
           </div>
           <div className="flex gap-2 pt-1">
-            <button onClick={save} disabled={saving}
+            <button aria-busy={!!saving} onClick={save} disabled={saving}
               className="bg-red-600 hover:bg-red-500 text-white text-xs font-bold uppercase tracking-wider px-4 py-2 transition-colors disabled:opacity-40">
               {saving ? 'Saving…' : editing ? 'Save Changes' : 'Save Trip'}
             </button>
@@ -8698,7 +8700,7 @@ export function MileageTab() {
       ) : (
         <div className="divide-y divide-gray-800 border border-gray-800">
           {entries.map(e => (
-            <div key={e.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-900/30">
+            <div key={e.id} data-row className="flex items-center justify-between px-4 py-3 hover:bg-gray-900/30">
               <div className="min-w-0">
                 <div className="text-white text-sm font-bold">{e.date} · {Number(e.miles).toLocaleString()} mi</div>
                 <div className="text-gray-500 text-xs truncate">{e.purpose}{e.notes ? ` — ${e.notes}` : ''}</div>
@@ -8706,7 +8708,7 @@ export function MileageTab() {
               <div className="flex items-center gap-3 flex-shrink-0">
                 <span className="text-emerald-400 text-xs font-bold">${(Number(e.miles) * (Number(e.rate_cents_per_mile) / 100)).toFixed(2)}</span>
                 <button onClick={() => openEdit(e)} className="text-gray-500 hover:text-white text-xs font-bold uppercase tracking-wider">Edit</button>
-                <button onClick={() => remove(e.id)} className="text-gray-500 hover:text-red-500 text-xs font-bold uppercase tracking-wider">Del</button>
+                <button onClick={ev => remove(e.id, ev.currentTarget)} className="text-gray-500 hover:text-red-500 text-xs font-bold uppercase tracking-wider">Del</button>
               </div>
             </div>
           ))}
@@ -9727,7 +9729,7 @@ function TaxRateSettings() {
           />
           <span className="text-gray-500 text-xs font-bold">%</span>
         </div>
-        <button
+        <button aria-busy={!!saving}
           onClick={save}
           disabled={saving}
           className={`px-4 text-xs font-bold uppercase tracking-wider border transition-colors ${
@@ -10090,7 +10092,7 @@ export function OwnerPayPanel() {
           <input type="date" value={payAnchorDate} onChange={e => setPayAnchorDate(e.target.value)}
             className="w-full bg-gray-900 border border-gray-700 text-white px-2.5 py-2 text-sm outline-none" />
         </div>
-        <button onClick={() => persistSettings(overheadItems)} disabled={savingSettings || settingsLoading}
+        <button aria-busy={!!savingSettings} onClick={() => persistSettings(overheadItems)} disabled={savingSettings || settingsLoading}
           className="w-full py-2 text-xs font-bold uppercase tracking-wider border border-cyan-700 text-cyan-500 hover:bg-cyan-900/20 transition-colors disabled:opacity-50">
           {savingSettings ? 'Saving…' : settingsSaved ? '✓ Saved' : 'Save Settings'}
         </button>
@@ -10218,11 +10220,12 @@ function EquityTracker() {
     setSaving(false);
   }
 
-  async function removeEntry(id: string) {
+  async function removeEntry(id: string, from: EventTarget) {
     if (!confirm('Delete this entry?')) return;
     try {
       await adminPost('delete-equity-entry', { id });
-      setEntries(prev => prev.filter(e => e.id !== id));
+      collapseThen(from, () => setEntries(prev => prev.filter(e => e.id !== id)));
+      toast('Entry deleted');
     } catch (e: any) {
       setError(e.message ?? 'Failed to delete');
     }
@@ -10316,7 +10319,7 @@ function EquityTracker() {
           onChange={e => setNoteInput(e.target.value)}
           className="w-full bg-gray-900 border border-gray-700 text-white px-2.5 py-2 text-sm outline-none placeholder-gray-700"
         />
-        <button
+        <button aria-busy={!!saving}
           onClick={addEntry}
           disabled={saving}
           className="w-full py-2.5 text-xs font-bold uppercase tracking-wider border border-cyan-700 text-cyan-500 hover:bg-cyan-900/20 transition-colors disabled:opacity-50"
@@ -10332,7 +10335,7 @@ function EquityTracker() {
       ) : (
         <div className="space-y-1.5">
           {entries.map(e => (
-            <div key={e.id} className="bg-gray-900/40 border border-gray-800 px-3 py-2">
+            <div key={e.id} data-row className="bg-gray-900/40 border border-gray-800 px-3 py-2">
               {editingId === e.id ? (
                 <div className="space-y-2">
                   <div className="flex gap-2">
@@ -10370,7 +10373,7 @@ function EquityTracker() {
                   />
                   {editError && <div className="text-red-400 text-xs">{editError}</div>}
                   <div className="flex gap-2">
-                    <button
+                    <button aria-busy={!!editSaving}
                       onClick={() => saveEdit(e.id)}
                       disabled={editSaving}
                       className="flex-1 text-xs font-bold uppercase tracking-wider px-3 py-2 bg-cyan-700 hover:bg-cyan-600 text-white transition-colors disabled:opacity-50"
@@ -10395,7 +10398,7 @@ function EquityTracker() {
                       {e.entry_type === 'contribution' ? '+' : '-'}${Number(e.amount).toFixed(2)}
                     </span>
                     <button onClick={() => startEdit(e)} className="text-xs font-bold uppercase tracking-wider px-2 py-1 border border-gray-700 text-gray-500 hover:text-white hover:border-gray-500 transition-colors">Edit</button>
-                    <button onClick={() => removeEntry(e.id)} className="text-gray-600 hover:text-red-500 transition-colors" title="Delete">×</button>
+                    <button onClick={ev => removeEntry(e.id, ev.currentTarget)} className="text-gray-600 hover:text-red-500 transition-colors" title="Delete">×</button>
                   </div>
                 </div>
               )}
@@ -11046,7 +11049,7 @@ function HubCategoryPanel({ cat }: { cat: HubCategory }) {
           <div className="text-gray-700 text-xs italic py-6 text-center">No notes yet. Add one below.</div>
         )}
         {notes.map(note => (
-          <div key={note.id} className={`border ${cat.border} ${cat.bg} px-4 py-3`}>
+          <div key={note.id} data-row className={`border ${cat.border} ${cat.bg} px-4 py-3`}>
             {editingId === note.id ? (
               <div className="space-y-2">
                 <textarea
@@ -11066,7 +11069,7 @@ function HubCategoryPanel({ cat }: { cat: HubCategory }) {
                 <div className="text-gray-200 text-sm leading-relaxed mb-3">{note.content}</div>
                 <div className="flex gap-2">
                   <button onClick={() => startEdit(note)} className="text-xs font-bold uppercase tracking-wider px-3 py-1.5 border border-gray-700 text-gray-500 hover:text-white hover:border-gray-500 transition-colors active:bg-gray-800">Edit</button>
-                  <button onClick={() => { if (confirm('Delete this note?')) deleteNote(note.id); }} className="text-xs font-bold uppercase tracking-wider px-3 py-1.5 border border-gray-800 text-gray-600 hover:text-red-400 hover:border-red-800 transition-colors active:bg-red-950">Delete</button>
+                  <button onClick={ev => { const from = ev.currentTarget; if (confirm('Delete this note?')) collapseThen(from, () => { deleteNote(note.id).catch(() => toast('Note not deleted. Check signal and try again.', 'error')); }); }} className="text-xs font-bold uppercase tracking-wider px-3 py-1.5 border border-gray-800 text-gray-600 hover:text-red-400 hover:border-red-800 transition-colors active:bg-red-950">Delete</button>
                 </div>
               </div>
             )}
