@@ -19,6 +19,7 @@
 // Rules: shared/phone-receptionist.js. Tests: tests/phone-receptionist.test.js
 
 import { safeEqual } from './access-auth.js';
+import { takenByDate as busyByDate } from './job-durations.js';
 import { LIVE_CALL_KEY, addLine, endCall } from '../../shared/live-call.js';
 import { alertFailure, joshHeartbeat } from './alerts.js';
 import { phoenixToday } from '../../shared/business-rules.js';
@@ -76,11 +77,7 @@ export async function handleReceptionist({ request, env }) {
   const today = phoenixToday();
   const blackoutDates = async () => (await get(`blackout_dates?select=date&date=gte.${today}`).catch(() => [])).map(b => b.date);
   // Same "taken" rule as the website calendar (api-customer booked-slots-range).
-  const takenByDate = async (from, to) => {
-    const out = {};
-    for (const r of await get(`bookings?select=date,time&date=gte.${from}&date=lte.${to}&status=not.in.(cancelled,pending)`)) (out[r.date] ||= []).push(r.time);
-    return out;
-  };
+  const takenByDate = (from, to) => busyByDate({ base, headers, env, from, to });
 
   try {
     switch (body?.action) {

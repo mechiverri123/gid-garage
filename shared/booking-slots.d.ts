@@ -8,3 +8,6 @@ export function isBookableSlot(ymd: string, time: string, ctx: { today: string; 
 export function phoenixHour(now?: Date): number;
 export function addDays(ymd: string, n: number): string;
 export function nextOpening(o: { today: string; takenByDate?: Record<string, string[]>; blackout?: string[]; days?: number }): { date: string; time: string } | null;
+export const DURATION_BUFFER_HOURS: number;
+export function busySlots(date: string, time: string, hours?: number | null): string[];
+export function takenFromRows(rows?: { id?: string; date?: string; time?: string; signed_at?: string | null }[], durations?: Record<string, { hours?: number }>): Record<string, string[]>;

@@ -29,6 +29,7 @@ import { createSeoStore } from './_lib/seo/store.js';
 import { createSeoOps } from './_lib/seo/ops.js';
 import { runHealth } from './_lib/alerts.js';
 import { runGalleryPick } from './_lib/gallery.js';
+import { predictDurations } from './_lib/job-durations.js';
 import { callbackList, callbackText } from '../shared/callback-list.js';
 import { pollMetaLeads, newLeadAlert, readJson, writeJson } from './_lib/jarvis-feeds.js';
 
@@ -606,6 +607,18 @@ export async function onRequestPost({ request, env }) {
       if (r.judged) actions.push(`gallery:${r.picked}/${r.judged}`);
     } catch (error) {
       errors.push(`gallery: ${String(error?.message || error)}`);
+    }
+  }
+
+  // Signed jobs: AI-predicted length, so the booking calendar keeps them busy
+  // (functions/_lib/job-durations.js). Every 10 minutes, at most 3 AI calls.
+  if (Number(parts.minute) % 10 === 4 && env.GID_PHOTOS && env.ANTHROPIC_API_KEY) {
+    try {
+      const { url, key } = supabaseConfig(env);
+      const r = await predictDurations({ env, base: `${url}/rest/v1`, headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, today: phoenixDateString(now) });
+      if (r.predicted) actions.push(`durations:${r.predicted}`);
+    } catch (error) {
+      errors.push(`durations: ${String(error?.message || error)}`);
     }
   }
 

@@ -5,6 +5,7 @@ import { phoenixYmd } from '../shared/business-metrics.js';
 import { rowIsCancelled, rowWorkStarted } from '../shared/business-rules.js';
 import { vehicleRecalls } from './_lib/recalls.js';
 import { alertFailure } from './_lib/alerts.js';
+import { takenByDate } from './_lib/job-durations.js';
 import { quickQuoteVehicle } from './_lib/quick-quote.js';
 // Cloudflare Pages Function — POST /api/customer
 // PUBLIC customer operations that legitimately need DB access, now that the
@@ -205,31 +206,18 @@ export async function onRequestPost({ request, env }) {
       // ---- Availability (no PII leaves the worker) -------------------------
       case 'booked-slots': {
         const { date } = payload;
-        if (!date) return json({ error: 'Missing date' }, 400);
-        const res = await fetch(
-          `${base}/bookings?select=time&date=eq.${encodeURIComponent(date)}&status=not.in.(cancelled,pending)`,
-          { headers }
-        );
-        if (!res.ok) return json({ error: await res.text() }, 502);
-        const rows = await res.json();
-        return json(rows.map((r) => r.time));
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return json({ error: 'Missing date' }, 400);
+        return json((await takenByDate({ base, headers, env, from: date, to: date }))[date] || []);
       }
 
       // Same as booked-slots for a whole month in one call: { 'YYYY-MM-DD': [times] }.
-      // The booking calendar used to make one request per day (~31 per month view).
+      // A signed job also blocks its predicted length + 1 h (functions/_lib/job-durations.js).
       case 'booked-slots-range': {
         const { from, to } = payload;
         const ymd = /^\d{4}-\d{2}-\d{2}$/;
         if (!ymd.test(String(from)) || !ymd.test(String(to)) || to < from) return json({ error: 'Bad range' }, 400);
         if ((Date.parse(to) - Date.parse(from)) / 86400000 > 62) return json({ error: 'Range too long' }, 400);
-        const res = await fetch(
-          `${base}/bookings?select=date,time&date=gte.${from}&date=lte.${to}&status=not.in.(cancelled,pending)`,
-          { headers }
-        );
-        if (!res.ok) return json({ error: await res.text() }, 502);
-        const out = {};
-        for (const r of await res.json()) (out[r.date] ||= []).push(r.time);
-        return json(out);
+        return json(await takenByDate({ base, headers, env, from, to }));
       }
 
       // ---- Blackout dates (read-only here — admin manages them) -----------
@@ -369,12 +357,12 @@ export async function onRequestPost({ request, env }) {
         let jobId = null;
         if (r.approved.length) {
           const now = new Date();
-          const [blk, tk] = await Promise.all([
+          const okDate = /^\d{4}-\d{2}-\d{2}$/.test(String(date || ''));
+          const [blk, taken] = await Promise.all([
             fetch(`${base}/blackout_dates?select=date&date=eq.${encodeURIComponent(String(date || ''))}`, { headers }),
-            fetch(`${base}/bookings?select=time&date=eq.${encodeURIComponent(String(date || ''))}&status=not.in.(cancelled,pending)`, { headers }),
+            okDate ? takenByDate({ base, headers, env, from: date, to: date }).then(t => t[date] || [], () => []) : [],
           ]);
           const blackout = blk.ok ? (await blk.json()).map(b => b.date) : [];
-          const taken = tk.ok ? (await tk.json()).map(b => b.time) : [];
           if (!isBookableSlot(String(date || ''), String(time || ''), { today: phoenixYmd(now), nowHour: phoenixHour(now), taken, blackout })) {
             return json({ error: 'That time is no longer available. Please pick another.' }, 409);
           }

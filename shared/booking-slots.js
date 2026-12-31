@@ -71,3 +71,28 @@ export function nextOpening({ today, takenByDate = {}, blackout = [], days = 21 
   }
   return null;
 }
+
+// A signed job keeps the calendar busy for its predicted length plus one hour
+// (owner, 2026-12-30): every slot from its start until start + hours + 1 h.
+// Unsigned bookings (and signed ones not predicted yet, hours = null) keep
+// only their own slot, as before. Tests: tests/job-durations.test.js
+export const DURATION_BUFFER_HOURS = 1;
+export function busySlots(date, time, hours) {
+  const start = slotMinutes(time);
+  if (!(Number(hours) > 0) || start >= 24 * 60) return [time];
+  const end = start + (Number(hours) + DURATION_BUFFER_HOURS) * 60;
+  return [time, ...slotsForDate(date).filter(t => t !== time && slotMinutes(t) >= start && slotMinutes(t) < end)];
+}
+
+// Booking rows ({ id, date, time, signed_at }) → { 'YYYY-MM-DD': [busy times] }.
+// durations: { [booking id]: { hours } } from the AI prediction.
+export function takenFromRows(rows = [], durations = {}) {
+  const out = {};
+  for (const r of rows) {
+    if (!r?.date || !r.time) continue;
+    const hours = r.signed_at ? durations[r.id]?.hours ?? null : null;
+    const day = (out[r.date] ||= []);
+    for (const t of busySlots(r.date, r.time, hours)) if (!day.includes(t)) day.push(t);
+  }
+  return out;
+}
