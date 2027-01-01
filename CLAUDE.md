@@ -149,6 +149,12 @@ Treat all business data, customer data, schedules, payments, outbound messages, 
 - **Theme:** localStorage `gg_admin_theme`, defaulting to the system setting. Inter loads only while an admin screen is open.
 - **Motion pass 2 (2026-12-31):** `src/fx.tsx` (`startPointerFx` magnetic primary buttons + `[data-spot]` spotlight, mouse only; `<Count>` KPI counters; `useFlip` row re-sort on `[data-flip]`), glide ink/segment pills (`glide-ink`, `glide-seg`), `data-slide` calendar/Tech-list paging, and `toast(text, kind, ms, {label, run})` Undo on status-bar clicks (JobDetailPanel `moveStatus`, Tech `advance`; undo = `statusChangeFields(next, prev)`). Don't confuse it with `src/motion.tsx` (public scroll effects). Outside libraries (2026-12-31, all free): transitions.dev skills in `.agents/skills/transitions-*` (recipes used: modal open on the Fleet dialog, list-row enter on Josh Live); affectUI `ThinkingLoader` + `ToolCallCard` copied into `src/components/ui/` (MIT, adapted for React 18: styles injected once, `inert` as a string) and used in `JarvisPanel`. Josh Live's talking bars follow transcript timing only (the page has no audio), never a fake waveform.
 
+# 0.488 HOMEPAGE FEEL (2026-12-31)
+
+- **Pieces** (`src/feel.tsx`, CSS "Feel pieces" block in `index.css`): the tach gauge (needle follows page scroll, redline at the bottom; in the phone top bar next to the menu), the giant service marquee after Services, "a visit in 4 beats" after Auto Repair (owner's wording: Book in one minute / We come to you / Fix or find your issue / Done. Pay in person or on your phone), one strut photo wipe after Why Us, sparks from every Book button (`.btn-primary` or `data-book`). Owner dropped the "Your driveway is the shop" wipe.
+- **Phones scroll smoothly (owner):** pinned `Stage`s take a shorter `phoneHold` under 768px (No Shop 0, 4 beats 150vh, Before & After 40vh with a 0.6 lead, wipe 125svh). Long freezes under a thumb read as hard stops; keep phone holds short.
+- Rollback point: the commit before `d72d44f`.
+
 # 0.47 FAILURE ALERTS (2026-12-11)
 
 - **What it is:** when any part breaks, the owner gets a Telegram with the error code, plus "FIXED" when a standing problem clears. Code: `functions/_lib/alerts.js`; tests `tests/alerts.test.js`. Silent from 10 PM to 7 AM.
