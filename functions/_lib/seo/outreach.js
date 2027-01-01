@@ -140,9 +140,10 @@ const DISCOVER = `You help a small mobile mechanic in Flagstaff, Arizona (GID Ga
 Search the web, then list websites that could reasonably link to a local mobile mechanic, in this order of preference:
 1. Flagstaff / Northern Arizona community sites: local blogs, community and neighbourhood sites, resource pages for residents, new movers or NAU students, local event or sponsorship pages, local business directories run by local organisations.
 2. Arizona-wide sites: Arizona car, outdoor, road-trip or small-business blogs and resource pages.
+3. "Best mechanic" or "best mobile mechanic" round-up articles for Flagstaff or Northern Arizona that list local businesses for free (kind "listicle"). Leave out any list that charges for placement or sells "featured" spots.
 Do NOT include: other mechanics or auto shops, national directories or platforms (Yelp, BBB, Angi, Thumbtack, Google, Facebook, etc.), government agencies, or sites you did not see in the search results.
 Keep your prose to one short line. Always finish with the list, even if only a few sites fit: on its own line write OPPORTUNITIES: followed by a JSON array (max 8) of objects:
-{"name": site name, "url": homepage or most relevant page URL, "kind": "community" | "resource page" | "blog" | "directory" | "events" | "other", "why": one short sentence on why a link fits, "note": one warm, specific sentence Michael could write to the site owner about their site (no flattery beyond what the search showed, no URLs)}`;
+{"name": site name, "url": homepage or most relevant page URL, "kind": "community" | "resource page" | "blog" | "directory" | "events" | "listicle" | "other", "why": one short sentence on why a link fits, "note": one warm, specific sentence Michael could write to the site owner about their site (no flattery beyond what the search showed, no URLs)}`;
 
 const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) && !/^(localhost|[\d.]+|\[.*\])$/.test(x.hostname) ? x : null; } catch { return null; } };
 

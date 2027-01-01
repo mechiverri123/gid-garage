@@ -47,17 +47,34 @@ export function withRoot(html, inner) {
   return html.slice(0, at + 6) + '<!--prerender-->' + wrap(inner) + '<!--/prerender-->' + html.slice(at + 6);
 }
 
+// One business entity for the whole site: index.html's AutoRepair block carries this
+// @id, and every service, breadcrumb and case study points back at it (2026-12-31).
+export const BUSINESS_ID = `${SITE}/#business`;
+const crumbs = items => JSON.stringify({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: url })) });
+const withLd = (html, json) => html.replace('</head>', () => `<script type="application/ld+json">${json}</script></head>`);
+const absUrl = src => (/^https?:/.test(src) ? src : `${SITE}${src.startsWith('/') ? '' : '/'}${src}`);
+export function caseStudySchema(c, service) {
+  return JSON.stringify({
+    '@context': 'https://schema.org', '@type': 'Article', '@id': `${c.canonical}#article`, headline: c.h1, url: c.canonical, mainEntityOfPage: c.canonical,
+    description: c.complaint, ...(c.photos?.length ? { image: c.photos.map(x => absUrl(x.src)) } : {}),
+    author: { '@id': BUSINESS_ID }, publisher: { '@id': BUSINESS_ID },
+    ...(service ? { about: { '@id': `${service.canonical}#service` } } : {}),
+  });
+}
+// Outside sources shown under a page's questions.
+const linksBlock = p => (p.links?.length ? h2('Helpful links') + list(p.links.map(l => `<a style="color:#f87171" href="${esc(l.href)}" rel="noopener">${esc(l.label)}</a>`)) : '');
+
 // Per-service structured data: what it is, who provides it, where, and the starting price.
 export function serviceSchema(p) {
   const prices = p.pricing.map(x => Number((x.detail.match(/\$([\d,]+\.\d\d)/) || [])[1]?.replace(/,/g, ''))).filter(Number.isFinite);
   return JSON.stringify({
-    '@context': 'https://schema.org', '@type': 'Service', name: p.h1, serviceType: p.label, url: p.canonical, description: p.description,
-    provider: { '@type': 'AutoRepair', name: 'GID Garage Mobile Mechanic', telephone: '+14807570476', url: `${SITE}/` },
+    '@context': 'https://schema.org', '@type': 'Service', '@id': `${p.canonical}#service`, name: p.h1, serviceType: p.label, url: p.canonical, description: p.description,
+    provider: { '@type': 'AutoRepair', '@id': BUSINESS_ID, name: 'GID Garage Mobile Mechanic', telephone: '+14807570476', url: `${SITE}/` },
     areaServed: AREAS.map(a => ({ '@type': 'City', name: `${a.name}, AZ` })),
     ...(prices.length ? { offers: { '@type': 'Offer', priceCurrency: 'USD', price: Math.min(...prices).toFixed(2), description: p.pricing[0].detail } } : {}),
   });
 }
-const withServiceSchema = (html, p) => html.replace('</head>', `<script type="application/ld+json">${serviceSchema(p)}</script></head>`);
+const withServiceSchema = (html, p) => withLd(withLd(html, serviceSchema(p)), crumbs([['Home', `${SITE}/`], [p.label, p.canonical]]));
 
 // llms.txt: a plain summary of the business for AI assistants and their crawlers.
 export function llmsTxt() {
@@ -71,6 +88,7 @@ export function llmsTxt() {
     '## Not offered (referred to specialty shops)', '- Wheel alignments, A/C system work, transmission overhauls, welding', '',
     '## Real jobs (case studies)', ...CASE_STUDIES.map(c => `- [${c.h1}](${c.canonical})`), '',
     '## Payment', '- Card on file, tap-to-pay in person, or a secure payment link.', '',
+    '## Common questions', ...SERVICE_PAGES.find(p => p.serviceId === 'repair').faq.flatMap(f => [`- ${f.q}`, `  ${f.a}`]), '',
     '## Pages', `- [Home](${SITE}/)`, `- [Areas we serve](${SITE}/service-area)`, `- [Real jobs](${SITE}/case-studies)`, `- [Book online](${SITE}/bookings)`, '',
   ];
   return lines.join('\n');
@@ -104,15 +122,16 @@ for (const p of SERVICE_PAGES) {
     h2('How a mobile visit works'), `<ol>${p.howItWorks.map(s => `<li><strong>${esc(s.title)}.</strong> ${esc(s.text)}</li>`).join('')}</ol>`,
     casesFor(p).length ? h2('Real jobs like this') + list(casesFor(p).map(c => `<a style="color:#f87171" href="${c.path}">${esc(c.h1)}</a>`)) : '',
     h2('Questions'), p.faq.map(f => `<h3 style="color:#fff;margin:14px 0 4px">${esc(f.q)}</h3><div>${esc(f.a)}</div>`).join(''),
+    linksBlock(p),
     h2('Other services'), serviceLinks(p.path),
   ].join('')), p.faq), p)]);
 }
 
-pages.push(['service-area.html', withoutFaq(withRoot(withHead(template, AREAS_PAGE), [
+pages.push(['service-area.html', withLd(withoutFaq(withRoot(withHead(template, AREAS_PAGE), [
   h1(AREAS_PAGE.h1), `<div>${esc(AREAS_PAGE.intro)}</div>`,
   AREAS.map(a => `<h2 id="${a.slug}" style="color:#fff;font-size:20px;margin:20px 0 4px">${esc(a.name)}${a.miles ? ` · ~${a.miles} mi from Flagstaff` : ' · home base'}</h2><div>${esc(a.blurb)}</div>`).join(''),
   h2('Services'), serviceLinks(), callLine,
-].join('')))]);
+].join(''))), crumbs([['Home', `${SITE}/`], [AREAS_PAGE.label, AREAS_PAGE.canonical]]))]);
 
 pages.push(['privacy.html', withoutFaq(withRoot(withHead(template, PRIVACY_PAGE), h1(PRIVACY_PAGE.h1) + `<div>${esc(PRIVACY_PAGE.description)}</div>`))]);
 pages.push(['terms.html', withoutFaq(withRoot(withHead(template, TERMS_PAGE), h1(TERMS_PAGE.h1) + `<div>${esc(TERMS_PAGE.description)}</div>`))]);
@@ -124,7 +143,7 @@ pages.push(['case-studies.html', withoutFaq(withRoot(withHead(template, CASE_STU
 ].join('')))]);
 for (const c of CASE_STUDIES) {
   const service = SERVICE_PAGES.find(p => p.serviceId === c.serviceId);
-  pages.push([`case-studies/${c.slug}.html`, withoutFaq(withRoot(withHead(template, c), [
+  pages.push([`case-studies/${c.slug}.html`, withLd(withLd(withoutFaq(withRoot(withHead(template, c), [
     h1(c.h1), `<div>${esc(c.vehicle)}${c.mileage ? ` · ${esc(c.mileage)}` : ''} · ${esc(c.month)} · mobile repair in the Flagstaff area</div>`,
     h2('The problem'), `<div>${esc(c.complaint)}</div>`, h2('What we found'), `<div>${esc(c.diagnosis)}</div>`,
     h2('What we did'), `<div>${esc(c.repair)}</div>`, h2('The result'), `<div>${esc(c.outcome)}</div>`,
@@ -132,7 +151,7 @@ for (const c of CASE_STUDIES) {
     h2('The takeaway'), `<div>${esc(c.lesson)}</div>`,
     service ? `<div><a style="color:#f87171" href="${service.path}">${esc(service.h1)} — pricing</a></div>` : '', callLine,
     h2('More real jobs'), caseLinks(c.slug),
-  ].join('')))]);
+  ].join(''))), caseStudySchema(c, service)), crumbs([['Home', `${SITE}/`], [CASE_STUDIES_PAGE.label, CASE_STUDIES_PAGE.canonical], [c.h1, c.canonical]]))]);
 }
 
 // The app shell for app routes (/jarvis, /admin, /estimate …; see public/_redirects):

@@ -125,6 +125,15 @@ export function ServicePage({ page }: { page: ServicePageData }) {
         ))}</div>
       </section>
 
+      {page.links.length > 0 && (
+        <section className="mt-12">
+          <h2 className="text-white font-bold text-2xl tracking-tight mb-4">Helpful links</h2>
+          <ul className="flex flex-col gap-2">{page.links.map(l => (
+            <li key={l.href}><a href={l.href} target="_blank" rel="noopener" className="text-base md:text-lg text-red-400 hover:text-red-300 underline underline-offset-4">{l.label}</a></li>
+          ))}</ul>
+        </section>
+      )}
+
       <section className="mt-12 bg-red-600 px-6 py-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="text-white text-2xl font-extrabold tracking-tight">We come to you, Flagstaff.</div>
         <div className="flex flex-col sm:flex-row gap-3">

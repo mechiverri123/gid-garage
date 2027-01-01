@@ -28,7 +28,13 @@ const COMMON_FAQ = [
   { q: 'How fast can you get to me?', a: "Next-day appointments are usually available, depending on the schedule. Text us your details and we'll give you a real answer, not a runaround." },
   { q: 'Do I need to be there while you work?', a: "Not necessarily — as long as we can access the vehicle and get in touch if anything comes up, plenty of customers have us come by while they're at work or running errands." },
   { q: 'How do I pay?', a: "Tap-to-pay in person, or a secure payment link sent to your phone — whatever's easiest for you." },
+  // Fan-out questions AI search asks about a local mobile mechanic (2026-12-31).
+  { q: 'Are you open on weekends?', a: 'Yes. Saturday and Sunday appointments run 5:00 AM to 8:00 PM, and weekdays run 1:30 PM to 8:00 PM. Every visit is by appointment, booked for tomorrow or later.' },
+  { q: 'Is there a trip fee for coming to me?', a: 'Not in the Flagstaff area: our oil change and diagnostic prices already include coming to you, and so do repair estimates. For towns farther out, we tell you about any extra before you book.' },
+  { q: 'Is your work guaranteed?', a: WARRANTY_FAQ },
 ];
+// A few outside sources worth a customer's time (kept short on purpose).
+const RECALL_LINK = { label: 'Look up open safety recalls by VIN (NHTSA)', href: 'https://www.nhtsa.gov/recalls' };
 
 export const SERVICE_PAGES = [
   {
@@ -44,7 +50,10 @@ export const SERVICE_PAGES = [
       { src: '/photos/brake-sierra-pads.webp', alt: 'Worn front pads off a GMC Sierra' }, { src: '/photos/brake-rav4-worn-rotor.webp', alt: 'Toyota RAV4 rear rotor before replacement' },
       { src: '/photos/brake-rav4-new-rotor.webp', alt: 'Toyota RAV4 new rear rotor installed' }, { src: '/photos/brake-acura-pads.webp', alt: 'New pads in the caliper bracket on an Acura RDX' },
       { src: '/photos/brake-tacoma-drum.webp', alt: 'Toyota Tacoma rear drum brake with the drum off' }, { src: '/photos/brake-tacoma-cylinders.webp', alt: 'Tacoma drum brakes: old wheel cylinder vs new' }],
-    faq: [{ q: 'How do I know if I need brakes?', a: 'Squealing or grinding when you stop, a pedal that feels soft or low, or the car pulling to one side are the usual signs. Book a visit and we will check pads and rotors and tell you straight what they need.' }],
+    faq: [
+      { q: 'Do brake estimates cost anything?', a: 'No. Brake estimates are free: you get a clear price for pads, rotors or a full brake service before any work starts.' },
+      { q: 'Do you work on drum brakes?', a: 'Yes. GID Garage services rear drum brakes too, including wheel cylinders, like the Toyota Tacoma in the photos on this page.' },
+      { q: 'How do I know if I need brakes?', a: 'Squealing or grinding when you stop, a pedal that feels soft or low, or the car pulling to one side are the usual signs. Book a visit and we will check pads and rotors and tell you straight what they need.' }],
   },
   {
     path: '/mobile-oil-change-flagstaff', serviceId: 'oil', label: 'Oil Change',
@@ -56,7 +65,10 @@ export const SERVICE_PAGES = [
     included: ['Full synthetic oil', 'New oil filter', 'Fluid top-off', 'Tire pressure check'],
     photos: [{ src: '/photos/oil-old-filter.webp', alt: 'Old oil filter coming off' }, { src: '/photos/oil-new-filter.webp', alt: 'New oil filter installed' }, { src: '/photos/oil-fill.webp', alt: 'Filling with full synthetic oil' }, { src: '/photos/oil-life-reset.webp', alt: 'Oil life reset to 100% after the change' },
       { src: '/photos/oil-draining.webp', alt: 'Old oil draining out' }, { src: '/photos/oil-acura-filter.webp', alt: 'New oil filter on an Acura RDX' }, { src: '/photos/oil-drain-plug.webp', alt: 'Drain plug on the oil pan' }],
-    faq: [],
+    faq: [
+      { q: 'What oil do you use?', a: 'Full synthetic only, with a new oil filter. $79.99 covers up to 5 quarts, and each quart after that is $10.99.' },
+      { q: 'Do you reset the oil life reminder?', a: 'Yes. After the change we reset the oil life monitor so the dash reads 100% again.' },
+    ],
   },
   {
     path: '/car-diagnostics-flagstaff', serviceId: 'diag', label: 'Diagnostics',
@@ -70,7 +82,10 @@ export const SERVICE_PAGES = [
       { src: '/photos/diag-scan-waveform.webp', alt: 'Scan tool waveform while testing fuel injectors on a Jeep Wrangler' },
       { src: '/photos/diag-failed-injector.webp', alt: 'The failed fuel injector, out of the Wrangler' }, { src: '/photos/diag-coolant-hose.webp', alt: 'New coolant hose on a Honda Civic after finding the leak' },
       { src: '/photos/diag-oil-pan.webp', alt: 'Kia Soul oil pan off to fix a traced oil leak' }],
-    faq: [{ q: 'Is the code reading the whole diagnosis?', a: 'No — a code tells you where to look, not always what failed. We read the codes and inspect the vehicle so the explanation you get is what actually needs fixing.' }],
+    links: [RECALL_LINK],
+    faq: [
+      { q: "What's included in the $99.99 diagnostic?", a: 'An OBD2 code scan and interpretation, a full visual inspection, a clear explanation of what is wrong and what it takes to fix, and a written estimate before any repair.' },
+      { q: 'Is the code reading the whole diagnosis?', a: 'No — a code tells you where to look, not always what failed. We read the codes and inspect the vehicle so the explanation you get is what actually needs fixing.' }],
   },
   {
     path: '/suspension-repair-flagstaff', serviceId: 'suspension', label: 'Suspension',
@@ -83,7 +98,9 @@ export const SERVICE_PAGES = [
     photos: [{ src: 'rav4shocks.jpg', alt: 'Front strut assembly, ready to install' }, { src: 'IMG_1292.jpeg', alt: 'Control arms — old vs. new' }, { src: 'magnaride.jpg', alt: 'Adaptive suspension strut' },
       { src: '/photos/susp-crv-old-strut.webp', alt: 'Honda CR-V: original front strut before replacement' }, { src: '/photos/susp-crv-new-strut.webp', alt: 'Honda CR-V: new front strut installed' },
       { src: '/photos/susp-crv-struts.webp', alt: 'Old strut next to the new one' }],
-    faq: [{ q: 'Do you do wheel alignments?', a: 'No — after suspension work that affects alignment we point you to a shop that specializes in it, no charge for the honesty.' }],
+    faq: [
+      { q: 'What suspension parts do you replace?', a: 'Struts, shocks, control arms, tie rods and CV axles, at your home or work. Every suspension job gets a free estimate first.' },
+      { q: 'Do you do wheel alignments?', a: 'No — after suspension work that affects alignment we point you to a shop that specializes in it, no charge for the honesty.' }],
   },
   {
     path: '/car-audio-installation-flagstaff', serviceId: 'audio', label: 'Car Audio',
@@ -123,6 +140,7 @@ export const SERVICE_PAGES = [
     photos: [{ src: '/case/blazer-old-battery.webp', alt: 'Original battery on a Chevy Blazer that would not start' }, { src: '/case/blazer-new-battery.webp', alt: 'New AGM battery installed' }, { src: '/case/blazer-old-vs-new.webp', alt: 'Failed battery next to the replacement' }],
     faq: [
       { q: "How do I know it's the battery?", a: "Often you can't tell from the driver's seat: a weak battery, a bad starter and a failing alternator can all look the same. We test it on site, so you only pay for the part that failed." },
+      { q: 'Do you test the starter and alternator too?', a: 'Yes. GID Garage tests the battery, starter and charging system on site and replaces whichever part actually failed.' },
       { q: 'Can you come if my car is stuck in a parking lot?', a: "Yes, if it's somewhere we can safely work, like a driveway or a parking lot. For a car stopped on a road or highway, call first so we can tell you how soon we can get there." },
     ],
   },
@@ -146,13 +164,15 @@ export const SERVICE_PAGES = [
       { title: 'We meet you at the car', text: "At the seller's place or wherever it's parked in the Flagstaff area. We scan it and go over it top to bottom." },
       { title: 'Report before you pay', text: "You get a written report with photos of what we found, so you can walk away or use it to talk price. $175 flat, no surprises." },
     ],
+    links: [RECALL_LINK],
     faq: [
+      { q: 'How much is a pre-purchase inspection?', a: '$175 flat for a private-party sale. That covers the computer scan, the hands-on inspection and a written report with photos.' },
       { q: 'Is the inspection a guarantee?', a: "No. It's an honest look at the car's condition on the day we see it, using a scan and a hands-on inspection. It can't promise how long anything will last, but it catches the problems a seller may not mention." },
       { q: 'Do you inspect cars at dealerships?', a: 'We focus on private-party sales: Marketplace, Craigslist, friends and neighbors.' },
     ],
   },
-].map(({ steps, ...p }) => ({ ...p, canonical: `${SITE}${p.path}`, howItWorks: steps || HOW_IT_WORKS, faq: [...p.faq, ...COMMON_FAQ] }));
-const withCommon = p => ({ ...p, canonical: `${SITE}${p.path}`, howItWorks: HOW_IT_WORKS, faq: [...p.faq, ...COMMON_FAQ] });
+].map(({ steps, ...p }) => ({ links: [], ...p, canonical: `${SITE}${p.path}`, howItWorks: steps || HOW_IT_WORKS, faq: [...p.faq, ...COMMON_FAQ] }));
+const withCommon = p => ({ links: [], ...p, canonical: `${SITE}${p.path}`, howItWorks: HOW_IT_WORKS, faq: [...p.faq, ...COMMON_FAQ] });
 
 // Towns served (the same list as the homepage map), all within ~30 miles.
 export const AREAS = [
@@ -218,6 +238,7 @@ SERVICE_PAGES.push(withCommon({
   ],
   included: ['Brakes: pads and rotors', 'Suspension: struts, shocks, control arms, tie rods and CV axles', 'Check engine lights, misfires, coil packs and spark plugs', 'Batteries and no-starts', 'Coolant hoses and oil leaks', 'A clear estimate before any work; 30-day limited workmanship warranty'],
   photos: AUTO_REPAIR.photos,
+  links: [RECALL_LINK],
   faq: AUTO_REPAIR.faq,
 }));
 

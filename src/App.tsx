@@ -1058,22 +1058,8 @@ function MobileReviewStrip({ openBooking }: { openBooking: () => void }) {
 function GoogleReviewsSection() {
   const data = useGoogleReviews();
 
-  // Once we have a live rating, add it to the AutoRepair schema so search
-  // engines can show star ratings in results.
-  useEffect(() => {
-    if (data?.rating == null || data?.totalReviews == null) return;
-    const schemaEl = document.getElementById('business-schema');
-    if (!schemaEl) return;
-    try {
-      const schema = JSON.parse(schemaEl.textContent || '{}');
-      schema.aggregateRating = {
-        '@type': 'AggregateRating',
-        ratingValue: data.rating,
-        reviewCount: data.totalReviews,
-      };
-      schemaEl.textContent = JSON.stringify(schema);
-    } catch { /* leave schema untouched if parsing fails */ }
-  }, [data]);
+  // No aggregateRating in the structured data: these ratings come from Google itself,
+  // and Google's rules don't allow marking up reviews taken from another site (2026-12-31).
 
   // Not configured yet, or nothing to show — don't render a broken/empty section
   if (!data) return null;
@@ -1376,6 +1362,7 @@ function Footer() {
         </div>
         <div className="border-t border-gray-800 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-white/50 text-xs">
           <div>&copy; 2026 GID Garage. All rights reserved.</div>
+          <a href="https://www.google.com/preferences/favorites?q=gidgarage.com" target="_blank" rel="noopener" className="hover:text-white transition-colors">Add GID Garage to your Google favorites</a>
           <div>Flagstaff, Arizona</div>
         </div>
       </div>

@@ -4,7 +4,7 @@ export interface Faq { q: string; a: string }
 export interface ServicePageData {
   path: string; serviceId: string; label: string; title: string; description: string; canonical: string;
   h1: string; intro: string; pricing: PriceItem[]; included: string[]; photos: { src: string; alt: string }[];
-  faq: Faq[]; howItWorks: { title: string; text: string }[];
+  faq: Faq[]; links: { label: string; href: string }[]; howItWorks: { title: string; text: string }[];
 }
 export interface Area { name: string; slug: string; miles: number; blurb: string }
 export interface SimplePage { path: string; canonical: string; title: string; description: string; h1: string; intro?: string; label?: string }

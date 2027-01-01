@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // Outside-world monitors: search engine news (Google status + blogs), IndexNow,
 // the weekly AI-answer check, and what the site gives AI crawlers (llms.txt,
 // per-service structured data).
@@ -5,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRss, parseIncidents, relevance, mergeNews, ongoingUpdates, readAnswer, searchNews, indexNow, aiVisibility, INDEXNOW_KEY, NEWS_KEY, AI_KEY, AI_QUESTIONS } from '../functions/_lib/seo/monitors.js';
 import { detectSearchUpdates, detectAiVisibility } from '../shared/seo/agent-detectors.js';
-import { llmsTxt, serviceSchema } from '../scripts/prerender.mjs';
+import { llmsTxt, serviceSchema, BUSINESS_ID } from '../scripts/prerender.mjs';
 import { SERVICE_PAGES } from '../shared/site-pages.js';
 
 const NOW = new Date('2026-09-30T16:00:00Z');
@@ -145,6 +146,10 @@ test('AI crawlers get llms.txt and per-service structured data', () => {
   assert.equal(s.offers.price, '99.99');
   assert.equal(JSON.parse(serviceSchema(SERVICE_PAGES.find(p => p.serviceId === 'brakes'))).offers, undefined); // quoted, no public price
   assert.equal(s.provider.name, 'GID Garage Mobile Mechanic');
+  // One business entity: every service points at the @id index.html's AutoRepair block carries.
+  assert.equal(s.provider['@id'], BUSINESS_ID);
+  assert.ok(readFileSync(new URL('../index.html', import.meta.url), 'utf8').includes(`"@id": "${BUSINESS_ID}"`));
+  assert.match(t, /## Common questions/);
 });
 
 test('SEO analysis: repeated reads are fetched once and the analysis slice gets room under 50 subrequests', async () => {
