@@ -227,3 +227,28 @@ html[data-bw-dir] .vt-logo { view-transition-name: none; }
   }
 }
 @keyframes sd-zoom { from { transform: scale(1.18); clip-path: inset(12% 0 12% 0); filter: brightness(.6); } to { transform: scale(1); clip-path: inset(0); filter: none; } }
+
+/* ── Motion pass 2 (owner, 2026-12-31; helpers in src/fx.tsx). Nothing here delays a tap. ── */
+/* Button press: a quick dip while held. `scale` stacks with any transform a button already has. */
+button:not(:disabled):active, .btn-primary:active, .btn-outline:active { scale: .97; transition-duration: 80ms; }
+/* Magnetic buttons lean toward the mouse (fx.tsx sets `translate`); springs back when it leaves. */
+.btn-primary { transition: all .2s, translate .25s cubic-bezier(.2,.8,.2,1), scale .08s; }
+.at .at-btn-primary { transition: background-color .15s, box-shadow .15s, color .15s, translate .25s cubic-bezier(.2,.8,.2,1), scale .08s; }
+/* Mouse spotlight on the homepage service cards. */
+.spot { position: relative; isolation: isolate; }
+.spot::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(239, 68, 68, .16), transparent 65%); }
+.spot:hover::before { opacity: 1; }
+/* Icon morph: menu bars ↔ X. */
+.icon-morph { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; }
+.icon-morph > svg { grid-area: 1 / 1; transition: opacity .22s, transform .3s cubic-bezier(.2,.8,.2,1), filter .22s; }
+.icon-morph .b, .icon-morph[data-on] .a { opacity: 0; transform: rotate(-90deg) scale(.5); filter: blur(2px); }
+.icon-morph[data-on] .b { opacity: 1; transform: none; filter: none; }
+/* Undo button inside a toast. */
+.toast { display: flex; align-items: center; gap: 12px; }
+.toast-act { margin-left: auto; font-weight: 700; color: #93c5fd; padding: 2px 4px; border-radius: 4px; }
+.toast-act:hover { color: #fff; }
+@media (prefers-reduced-motion: reduce) {
+  button:active, .btn-primary:active, .btn-outline:active { scale: none; }
+  .spot::before, .icon-morph > svg { transition: none; }
+}

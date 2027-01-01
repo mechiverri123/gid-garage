@@ -5,6 +5,9 @@
 // the same bookings rows/calls as /admin; admin itself is unchanged.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAtTheme, ThemeToggle } from '../admin/AtShell';
+import { useGlide } from '../glide';
+import { toast } from '../toast';
+import { reducedMotion } from '../motion';
 import { getAllJobs, getJobById, patchJob, syncTaxRate, resolveServiceName, useAutoSave, PhotoPanel, VideoPanel, PartsCostPanel, PaymentPanel, PlateLookup, SnapButton, type Job } from '../JobOps';
 import { cleanVin, decodeVin, vinCheckDigitOk } from '../vinDecode';
 import { NextVisitCheck } from '../nextVisit/NextVisitCheck';
@@ -88,6 +91,16 @@ const NEXT_STEP: Record<string, { to: string; label: string }> = {
   IN_PROGRESS: { to: 'COMPLETED', label: 'Mark complete' },
 };
 const minutes = (t: string) => { const m = String(t).match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i); if (!m) return 9999; return ((Number(m[1]) % 12) + (m[3].toUpperCase() === 'PM' ? 12 : 0)) * 60 + Number(m[2]); };
+// Expanding cards (owner, 2026-12-31): the job screen opens out of the card that
+// was tapped. Nothing waits: the screen is there at once and only its edges move.
+let openedFrom: DOMRect | null = null;
+function growFromCard(el: HTMLElement | null) {
+  const r = openedFrom; openedFrom = null;
+  if (!el || !r || reducedMotion()) return;
+  const w = window.innerWidth, h = window.innerHeight;
+  el.animate([{ clipPath: `inset(${r.top}px ${w - r.right}px ${h - r.bottom}px ${r.left}px round 12px)` }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
+const LISTS: List[] = ['today', 'upcoming', 'recent', 'search'];
 const dayLabel = (ymd: string, today: string) => (ymd === today ? 'Today' : ymd === addDays(today, 1) ? 'Tomorrow' : new Date(`${ymd}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }));
 const digits = (p: string) => String(p || '').replace(/\D/g, '');
 const money = (n: number | null | undefined) => (n == null ? '—' : `$${n.toFixed(2)}`);
@@ -130,6 +143,10 @@ function TechAppInner() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
   const open = (id: string | null) => { history.pushState(null, '', id ? `?job=${encodeURIComponent(id)}` : location.pathname); setOpenId(id); };
+  // Slide direction: the list slides in from the side of the tab you moved toward.
+  const [slide, setSlide] = useState<'next' | 'prev' | null>(null);
+  const pick = (l: List) => { setSlide(LISTS.indexOf(l) > LISTS.indexOf(list) ? 'next' : 'prev'); setList(l); };
+  const listGlide = useGlide(list, 'glide-seg');
 
   const shown = useMemo(() => {
     const live = (jobs || []).filter(j => !isCancelled(j));
@@ -149,19 +166,20 @@ function TechAppInner() {
           <h1 className="text-xl font-black tracking-tight">GID <span className="text-red-500">Tech</span></h1>
           <span className="flex items-center gap-1 text-gray-500 text-xs">{dayLabel(today, today)} · {new Date(`${today}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}{toggle}</span>
         </div>
-        <div className="grid grid-cols-4 gap-1 mt-3">
-          {(['today', 'upcoming', 'recent', 'search'] as List[]).map(l => (
-            <button key={l} type="button" onClick={() => setList(l)} className={`py-2 text-[12px] font-bold uppercase tracking-wider border ${list === l ? 'bg-red-600 border-red-600 text-white' : 'border-gray-800 text-gray-400'}`}>{l}</button>
+        <div ref={listGlide.box} className="at-tech-lists relative grid grid-cols-4 gap-1 mt-3">
+          {listGlide.pill}
+          {LISTS.map(l => (
+            <button key={l} data-glide={l} type="button" onClick={() => pick(l)} className={`py-2 text-[12px] font-bold uppercase tracking-wider border ${list === l ? 'bg-red-600 border-red-600 text-white' : 'border-gray-800 text-gray-400'}`}>{l}</button>
           ))}
         </div>
         {list === 'search' && <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Name, phone, vehicle, VIN…" className="mt-2 w-full bg-gray-900 border border-gray-700 text-white px-3 py-2.5 text-[15px] outline-none focus:border-red-600" />}
       </header>
-      <main className="px-4 pt-3 space-y-2">
+      <main key={list} data-slide={slide ?? undefined} className="at-slide px-4 pt-3 space-y-2">
         {error && <div className="border border-red-800 text-red-300 text-sm p-3">{error} <button type="button" className="underline ml-1" onClick={load}>Retry</button></div>}
         {!jobs && !error && <div className="text-gray-500 text-sm py-6 text-center">Loading jobs…</div>}
         {jobs && !shown.length && <div className="text-gray-500 text-sm py-8 text-center">{list === 'search' ? (q ? 'No jobs match.' : 'Search any job.') : list === 'today' ? 'Nothing scheduled today.' : 'No jobs here.'}</div>}
         {shown.map(j => (
-          <button key={j.id} type="button" onClick={() => open(j.id)} className="w-full text-left bg-gray-900 border border-gray-800 active:border-red-600 p-3.5 flex gap-3">
+          <button key={j.id} type="button" onClick={e => { openedFrom = e.currentTarget.getBoundingClientRect(); open(j.id); }} className="w-full text-left bg-gray-900 border border-gray-800 active:border-red-600 p-3.5 flex gap-3">
             <div className="w-16 flex-shrink-0">
               <div className="text-red-500 text-[13px] font-black">{list === 'today' ? (j.time || 'TBD') : dayLabel(j.date, today)}</div>
               {list !== 'today' && <div className="text-gray-500 text-[12px]">{j.time}</div>}
@@ -182,6 +200,7 @@ function TechAppInner() {
 function JobScreen({ id, onBack, onChanged }: { id: string; onBack: () => void; onChanged: () => void }) {
   const [job, setJob] = useState<Job | null>(null);
   const [tab, setTab] = useState<Tab>('job');
+  const tabGlide = useGlide(job ? tab : null, 'glide-ink'); // measured once the tabs exist
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState('');
@@ -224,7 +243,15 @@ function JobScreen({ id, onBack, onChanged }: { id: string; onBack: () => void; 
   async function advance() {
     if (!step || !job) return;
     setBusy(true);
-    try { const f = statusChangeFields(job.jobStatus, step.to); await patchJob(job.id, f); update({ ...job, jobStatus: step.to as Job['jobStatus'] }); } catch (e) { setError(String((e as Error)?.message || e)); }
+    const prev = job.jobStatus, to = step.to as Job['jobStatus'];
+    try {
+      await patchJob(job.id, statusChangeFields(prev, to)); update({ ...job, jobStatus: to });
+      // Animated undo: put it back from the toast if the tap was a mistake.
+      toast(`${STATUS_LABEL[to]}`, 'ok', 5000, { label: 'Undo', run: async () => {
+        try { await patchJob(job.id, statusChangeFields(to, prev)); setJob(p => (p && p.id === job.id && p.jobStatus === to ? { ...p, jobStatus: prev } : p)); onChanged(); }
+        catch { toast("Couldn't undo. Try again from the job screen.", 'error'); }
+      } });
+    } catch (e) { setError(String((e as Error)?.message || e)); }
     setBusy(false);
   }
   async function sharePay() {
@@ -266,8 +293,9 @@ function JobScreen({ id, onBack, onChanged }: { id: string; onBack: () => void; 
         {voiceNote && <div className="text-gray-400 text-[12px] text-right" role="status">{voiceNote}</div>}
         {step && <button type="button" onClick={advance} disabled={busy} className="w-full bg-red-600 active:bg-red-700 disabled:opacity-50 text-white text-[14px] font-black uppercase tracking-widest py-3.5">{busy ? 'Saving…' : step.label}</button>}
 
-        <div role="tablist" className="grid grid-cols-5 border-b border-gray-800">
-          {tabs.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} type="button" onClick={() => setTab(t)} className={`py-2.5 text-[12px] font-bold uppercase tracking-wider border-b-2 -mb-px ${tab === t ? 'border-red-600 text-white' : 'border-transparent text-gray-500'}`}>{label}</button>)}
+        <div ref={tabGlide.box} role="tablist" className="relative grid grid-cols-5 border-b border-gray-800">
+          {tabGlide.pill}
+          {tabs.map(([t, label]) => <button key={t} data-glide={t} role="tab" aria-selected={tab === t} type="button" onClick={() => setTab(t)} className={`py-2.5 text-[12px] font-bold uppercase tracking-wider border-b-2 -mb-px ${tab === t ? 'border-red-600 text-white' : 'border-transparent text-gray-500'}`}>{label}</button>)}
         </div>
 
         <div className="pb-10">
@@ -326,7 +354,7 @@ function JobScreen({ id, onBack, onChanged }: { id: string; onBack: () => void; 
 
 function Shell({ onBack, title, sub, children }: { onBack: () => void; title: string; sub?: string; children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-[#0b0b0b] text-white" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+    <div ref={growFromCard} className="min-h-screen bg-[#0b0b0b] text-white" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <header className="sticky top-0 z-10 bg-[#0b0b0b]/95 backdrop-blur border-b border-gray-900 px-2 py-2 flex items-center gap-2">
         <button type="button" onClick={onBack} aria-label="Back to jobs" className="w-11 h-11 flex items-center justify-center text-2xl text-gray-300">‹</button>
         <div className="min-w-0 flex-1"><div className="text-[17px] font-bold truncate">{title}</div>{sub && <div className="text-gray-400 text-[13px] truncate">{sub}</div>}</div>

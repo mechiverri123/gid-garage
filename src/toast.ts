@@ -5,7 +5,8 @@
 type Kind = 'ok' | 'error';
 const MAX = 3;
 
-export function toast(text: string, kind: Kind = 'ok', ms = kind === 'error' ? 6000 : 3000) {
+// `action` adds a button (Undo): tapping it runs once and the toast leaves.
+export function toast(text: string, kind: Kind = 'ok', ms = kind === 'error' ? 6000 : 3000, action?: { label: string; run: () => void }) {
   if (typeof document === 'undefined') return;
   let box = document.getElementById('toast-stack');
   if (!box) {
@@ -19,6 +20,14 @@ export function toast(text: string, kind: Kind = 'ok', ms = kind === 'error' ? 6
   el.className = `toast toast-${kind}`;
   el.textContent = text;
   el.onclick = () => leave(el);
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toast-act';
+    b.textContent = action.label;
+    b.onclick = e => { e.stopPropagation(); leave(el); action.run(); };
+    el.appendChild(b);
+  }
   box.appendChild(el);
   while (box.children.length > MAX) box.firstElementChild?.remove();
   setTimeout(() => leave(el), ms);

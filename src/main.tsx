@@ -3,6 +3,10 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary } from './ErrorBoundary';
 import './index.css';
+import { startPointerFx } from './fx';
+
+// Magnetic Book buttons and the service-card spotlight (mouse only; src/fx.tsx).
+startPointerFx();
 
 // After a deploy, a page that was already open still points at the old code
 // files, which no longer exist, so anything it loads on demand (a tab, a panel,

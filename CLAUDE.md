@@ -147,6 +147,7 @@ Treat all business data, customer data, schedules, payments, outbound messages, 
 - **Files:** `src/admin/theme.css` (tokens and components), `src/admin/AtShell.tsx` (shell, palette Ctrl/⌘K, `useAtTheme`, `ThemeToggle`), `src/admin/parts.tsx` (Avatar, pill, dot), plus the generated `src/admin/theme.gen.css`.
   - The generated file remaps the old Tailwind color classes to theme tokens. **Re-run `node scripts/gen-admin-theme.mjs` after adding Tailwind color classes to admin files.**
 - **Theme:** localStorage `gg_admin_theme`, defaulting to the system setting. Inter loads only while an admin screen is open.
+- **Motion pass 2 (2026-12-31):** `src/fx.tsx` (`startPointerFx` magnetic primary buttons + `[data-spot]` spotlight, mouse only; `<Count>` KPI counters; `useFlip` row re-sort on `[data-flip]`), glide ink/segment pills (`glide-ink`, `glide-seg`), `data-slide` calendar/Tech-list paging, and `toast(text, kind, ms, {label, run})` Undo on status-bar clicks (JobDetailPanel `moveStatus`, Tech `advance`; undo = `statusChangeFields(next, prev)`). Don't confuse it with `src/motion.tsx` (public scroll effects).
 
 # 0.47 FAILURE ALERTS (2026-12-11)
 

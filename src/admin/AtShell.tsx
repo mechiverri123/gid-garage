@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Search, Sun, Moon, Menu, CornerDownLeft } from 'lucide-react';
 import './theme.css';
+import { startPointerFx } from '../fx';
 import './theme.gen.css';
 
 type Theme = 'light' | 'dark';
@@ -23,6 +24,7 @@ export function useAtTheme(): [Theme, (t: Theme, from?: { x: number; y: number }
   const [theme, set] = useState<Theme>(initialTheme);
   // Several admin screens can hold the theme at once (the PIN gate inside the
   // admin page): it's removed only when the last one goes away.
+  useEffect(() => { startPointerFx(); }, []);
   useEffect(() => {
     const html = document.documentElement;
     holders++;
@@ -63,7 +65,7 @@ export function ThemeToggle({ theme, onChange, label = false }: { theme: Theme; 
       <span style={{ position: 'relative', display: 'inline-grid', placeItems: 'center', width: 17, height: 17 }}>
         <Sun className="sun" /><Moon className="moon" />
       </span>
-      {label && <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>}
+      {label ? <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span> : <span className="at-xl" aria-hidden>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>}
     </button>
   );
 }

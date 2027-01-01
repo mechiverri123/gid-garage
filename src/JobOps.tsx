@@ -24,6 +24,8 @@ import type { NextVisit } from '../shared/next-visit.js';
 import { slotMinutes } from '../shared/booking-slots.js';
 import { ScheduleDayPicker } from './ScheduleDayPicker';
 import { toast, collapseThen } from './toast';
+import { useGlide } from './glide';
+import { Count, useFlip } from './fx';
 
 // Emails now sent server-side — BREVO_API_KEY removed from client bundle
 const STRIPE_PK = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string;
@@ -4186,6 +4188,24 @@ export function JobDetailPanel({ job: initialJob, onClose, onJobUpdate, backLabe
     handleUpdate({ ...job, jobStatus: s });
   }
 
+  // Animated undo (owner, 2026-12-31): a step clicked on the status bar can be put
+  // back from the toast. Undo writes the same fields a click on the old step would,
+  // and does nothing if the status has changed again since.
+  const latestJob = useRef(job);
+  latestJob.current = job;
+  async function moveStatus(s: JobStatus) {
+    const prev = job.jobStatus;
+    if (s === prev) return;
+    await setJobStatus(s);
+    toast(`Moved to ${STATUS_CONFIG[s].label}`, 'ok', 5000, { label: 'Undo', run: async () => {
+      const now = latestJob.current;
+      if (now.jobStatus !== s) { toast('The status changed again, so nothing was undone.', 'error'); return; }
+      try { await patchJob(now.id, statusChangeFields(s, prev)); handleUpdate({ ...now, jobStatus: prev }); toast(`Back to ${STATUS_CONFIG[prev].label}`); }
+      catch { toast("Couldn't undo. Tap the step you want on the status bar.", 'error'); }
+    } });
+  }
+  const tabGlide = useGlide(tab, 'glide-ink');
+
   const dateStr = new Date(job.date + 'T12:00:00').toLocaleDateString('en-US', {
     weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
   });
@@ -4236,7 +4256,7 @@ export function JobDetailPanel({ job: initialJob, onClose, onJobUpdate, backLabe
               return (
                 <div key={s} className="flex items-center">
                   <button
-                    onClick={() => setJobStatus(s)}
+                    onClick={() => moveStatus(s)}
                     className={`text-xs font-bold uppercase tracking-wider px-2.5 py-1.5 transition-colors whitespace-nowrap ${
                       active ? `${cfg.bg} ${cfg.color} border border-current` :
                       done ? 'text-gray-600 hover:text-gray-400' :
@@ -4253,9 +4273,10 @@ export function JobDetailPanel({ job: initialJob, onClose, onJobUpdate, backLabe
         </div>
 
         {/* Tabs */}
-        <div className="jdp-tabs no-print flex border-b border-gray-800">
+        <div ref={tabGlide.box} className="jdp-tabs no-print relative flex border-b border-gray-800">
+          {tabGlide.pill}
           {(['overview', 'estimate', 'payment', ppiJob ? 'ppi' : 'inspection'] as const).map(t => (
-            <button key={t} onClick={() => setTab(t)}
+            <button key={t} data-glide={t} onClick={() => setTab(t)}
               className={`text-xs font-bold uppercase tracking-widest px-5 py-3 transition-colors border-b-2 -mb-px ${
                 tab === t ? 'border-red-600 text-white' : 'border-transparent text-gray-600 hover:text-gray-300'
               }`}>
@@ -4884,6 +4905,8 @@ export function CustomersTab() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<CustomerSort>('recent');
+  const custFlip = useFlip<HTMLTableSectionElement>(sort);
+  const sortGlide = useGlide(sort, 'glide-seg');
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [selected, setSelected] = useState<Job | null>(null);
 
@@ -4950,9 +4973,9 @@ export function CustomersTab() {
     <div className="at-body space-y-4">
       {/* Stat strip */}
       <div className="at-kpis">
-        <div className="at-kpi"><div className="at-kpi-l"><User /> Customers</div><div className="at-kpi-v">{Math.round(statCustomers)}</div></div>
-        <div className="at-kpi"><div className="at-kpi-l"><DollarSign /> Lifetime revenue</div><div className="at-kpi-v">${statRevenue.toLocaleString('en-US', { maximumFractionDigits: 0 })}</div></div>
-        <div className="at-kpi"><div className="at-kpi-l"><CircleDot /> Repeat rate</div><div className="at-kpi-v">{statRepeatPct.toFixed(0)}%</div></div>
+        <div className="at-kpi"><div className="at-kpi-l"><User /> Customers</div><div className="at-kpi-v"><Count value={statCustomers} /></div></div>
+        <div className="at-kpi"><div className="at-kpi-l"><DollarSign /> Lifetime revenue</div><div className="at-kpi-v"><Count value={statRevenue} format={n => `$${Math.round(n).toLocaleString('en-US')}`} /></div></div>
+        <div className="at-kpi"><div className="at-kpi-l"><CircleDot /> Repeat rate</div><div className="at-kpi-v"><Count value={statRepeatPct} format={n => `${n.toFixed(0)}%`} /></div></div>
       </div>
 
       {/* Search + sort */}
@@ -4962,9 +4985,10 @@ export function CustomersTab() {
           <ClearableSearch value={search} onChange={setSearch} placeholder="Search name, phone, email, vehicle…" wrapClassName="w-full" className="at-input" />
         </div>
         <span className="ml-auto" style={{ fontSize: 13, color: 'var(--at-text-sec)' }}>Sorted by</span>
-        <div className="at-seg" role="group" aria-label="Sort customers">
+        <div ref={sortGlide.box} className="at-seg relative" role="group" aria-label="Sort customers">
+          {sortGlide.pill}
           {(['recent', 'revenue', 'visits', 'az'] as const).map(s => (
-            <button key={s} onClick={() => setSort(s)} aria-pressed={sort === s}>
+            <button key={s} data-glide={s} onClick={() => setSort(s)} aria-pressed={sort === s}>
               {s === 'recent' ? 'Recent' : s === 'revenue' ? 'Top $' : s === 'visits' ? 'Most visits' : 'A–Z'}
             </button>
           ))}
@@ -4984,7 +5008,7 @@ export function CustomersTab() {
               <th className="at-only-wide"><span className="at-th"><CalendarDays /> Last visit</span></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={custFlip}>
             {loading && Array.from({ length: 8 }).map((_, i) => (
               <tr key={`sk${i}`}>{Array.from({ length: 7 }).map((__, c) => <td key={c} className={c && c !== 4 ? 'at-only-wide' : ''}><div className="skel rounded" style={{ height: 12, width: '70%' }} /></td>)}</tr>
             ))}
@@ -4998,7 +5022,7 @@ export function CustomersTab() {
               const lastStr = c.lastVisit ? new Date(c.lastVisit + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
               const cfg = STATUS_CONFIG[c.lastStatus] || STATUS_CONFIG.BOOKED;
               return (
-                <tr key={c.key} className="at-row" tabIndex={0} onClick={() => setOpenKey(c.key)} onKeyDown={e => { if (e.key === 'Enter') setOpenKey(c.key); }}>
+                <tr key={c.key} data-flip={c.key} className="at-row" tabIndex={0} onClick={() => setOpenKey(c.key)} onKeyDown={e => { if (e.key === 'Enter') setOpenKey(c.key); }}>
                   <td>
                     <div className="at-name">
                       <Avatar name={fullName || c.key} /><span className="n">{fullName}</span>
@@ -6716,6 +6740,7 @@ export function JobsTab() {
   const localAt = useRef(0); // a refresh that started before a local edit is stale
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<JobStatus | 'ALL'>('ALL');
+  const jobFlip = useFlip<HTMLTableSectionElement>(filterStatus);
   const [showPrePI, setShowPrePI] = useState(false);
   const [showExternalLead, setShowExternalLead] = useState(false);
   // "New job" in the admin ⌘K search opens the same New Job window.
@@ -7026,17 +7051,17 @@ export function JobsTab() {
 
       {/* Stats */}
       <div className="at-kpis">
-        <div className="at-kpi"><div className="at-kpi-l"><span className="at-dot" style={dot('yellow')} />Unpaid / due</div><div className="at-kpi-v">{unpaid}</div></div>
-        <div className="at-kpi"><div className="at-kpi-l"><span className="at-dot" style={dot('purple')} />Awaiting signature</div><div className="at-kpi-v">{awaitingSign}</div></div>
-        <div className="at-kpi"><div className="at-kpi-l"><span className="at-dot" style={dot('green')} />Jobs this month</div><div className="at-kpi-v">{paidThisMonth.length}</div></div>
+        <div className="at-kpi"><div className="at-kpi-l"><span className="at-dot" style={dot('yellow')} />Unpaid / due</div><div className="at-kpi-v"><Count value={unpaid} /></div></div>
+        <div className="at-kpi"><div className="at-kpi-l"><span className="at-dot" style={dot('purple')} />Awaiting signature</div><div className="at-kpi-v"><Count value={awaitingSign} /></div></div>
+        <div className="at-kpi"><div className="at-kpi-l"><span className="at-dot" style={dot('green')} />Jobs this month</div><div className="at-kpi-v"><Count value={paidThisMonth.length} /></div></div>
         <button type="button" className="at-kpi" onClick={() => setRevenueView(v => v === 'month' ? 'year' : 'month')} title="Tap to toggle Month / Year">
           <div className="at-kpi-l"><span className="at-dot" style={dot('emerald')} />{revenueView === 'month' ? 'Revenue this month' : `${now.getFullYear()} revenue`}</div>
-          <div className="at-kpi-v">{kpiMoney(revenueView === 'month' ? monthRevenue : yearRevenue)}</div>
+          <div className="at-kpi-v"><Count value={revenueView === 'month' ? monthRevenue : yearRevenue} format={kpiMoney} /></div>
           <div className="at-kpi-s">Tap for {revenueView === 'month' ? 'the year' : 'this month'}</div>
         </button>
         <button type="button" className="at-kpi" onClick={() => setNetProfitView(v => v === 'month' ? 'year' : 'month')} title="Tap to toggle Month / Year — revenue minus sales tax collected minus parts cost minus helper pay">
           <div className="at-kpi-l"><span className="at-dot" style={dot('cyan')} />{netProfitView === 'month' ? 'Net profit this month' : `${now.getFullYear()} net profit`}</div>
-          <div className="at-kpi-v" style={(netProfitView === 'month' ? monthNetProfit : yearNetProfit) < 0 ? { color: 'var(--red-fg)' } : undefined}>{kpiMoney(netProfitView === 'month' ? monthNetProfit : yearNetProfit)}</div>
+          <div className="at-kpi-v" style={(netProfitView === 'month' ? monthNetProfit : yearNetProfit) < 0 ? { color: 'var(--red-fg)' } : undefined}><Count value={netProfitView === 'month' ? monthNetProfit : yearNetProfit} format={kpiMoney} /></div>
           <div className="at-kpi-s">Tap for {netProfitView === 'month' ? 'the year' : 'this month'}</div>
         </button>
       </div>
@@ -7111,7 +7136,7 @@ export function JobsTab() {
               <th className="at-only-wide"><span className="at-th"><Tag /> Tags</span></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={jobFlip}>
             {loading && Array.from({ length: 8 }).map((_, i) => (
               <tr key={`sk${i}`}>{Array.from({ length: 7 }).map((__, c) => <td key={c} className={c && c !== 5 ? 'at-only-wide' : ''}><div className="skel rounded" style={{ height: 12, width: c ? '70%' : '85%' }} /></td>)}</tr>
             ))}
@@ -7133,7 +7158,7 @@ export function JobsTab() {
                     </td>
                   </tr>
                 )}
-                <tr className="at-row" tabIndex={0} onClick={() => openJob(job)} onKeyDown={e => { if (e.key === 'Enter') openJob(job); }}>
+                <tr data-flip={job.id} className="at-row" tabIndex={0} onClick={() => openJob(job)} onKeyDown={e => { if (e.key === 'Enter') openJob(job); }}>
                   <td>
                     <div className="at-name"><Avatar name={`${job.fname} ${job.lname}`} /><span className="n">{job.fname} {job.lname}</span></div>
                     <div className="at-only-phone at-trunc" style={{ color: 'var(--at-text-sec)', fontSize: 12.5, paddingLeft: 31 }}>{job.vehicle}</div>

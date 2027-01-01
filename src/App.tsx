@@ -305,7 +305,8 @@ function Nav({ openBooking }: { openBooking: () => void }) {
           <button onClick={openBooking} className="btn-primary text-xs px-8 py-4">Book a Visit</button>
         </nav>
         <button className="md:hidden p-1 text-white transition-colors" onClick={() => setMenuOpen(v => !v)} aria-label="Toggle menu">
-          {menuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          {/* Icon morph: the bars turn into the X (both drawn, crossfaded and rotated). */}
+          <span className="icon-morph" data-on={menuOpen || undefined}><Menu className="w-6 h-6 a" /><X className="w-6 h-6 b" /></span>
         </button>
       </div>
       {menuOpen && (
@@ -450,7 +451,7 @@ function ServiceCard({ s, onBookService }: { s: typeof services[0]; onBookServic
   const dropdownItems = s.id === 'suspension' ? suspensionItems : s.id === 'brakes' ? brakeItems : s.id === 'audio' ? audioItems : null;
 
   return (
-    <div className="h-full p-6 bg-white/5 border border-white/10 border-l-4 border-l-red-600 hover:bg-white/10 hover:border-red-600/40 hover:-translate-y-1 hover:shadow-[0_10px_40px_-10px_rgba(220,38,38,0.35)] transition-all duration-300 flex flex-col">
+    <div data-spot className="spot h-full p-6 bg-white/5 border border-white/10 border-l-4 border-l-red-600 hover:bg-white/10 hover:border-red-600/40 hover:-translate-y-1 hover:shadow-[0_10px_40px_-10px_rgba(220,38,38,0.35)] transition-all duration-300 flex flex-col">
       <div className="flex items-start justify-between mb-2">
         <h3 className="text-white font-bold text-lg tracking-tight">{s.title}</h3>
         {s.badge && <span className="text-[11px] font-black uppercase tracking-widest bg-red-600 text-white px-2 py-0.5 ml-2 flex-shrink-0">{s.badge}</span>}

@@ -9,6 +9,8 @@ import { FleetAdminTab } from './fleet/FleetAdminTab';
 import { jobTag } from './ScheduleDayPicker';
 import { HelperPay } from './pay/HelperPay';
 import { WEEKEND_SLOTS, slotMinutes } from '../shared/booking-slots.js';
+import { useGlide } from './glide';
+import { Count } from './fx';
 import { DAY_LABELS, MONTHS, SERVICES, adminPost, updateSupabaseBooking, deleteLocalBooking, getSupabaseBookings, dateKey, deleteSupabaseBooking, getSlotsForDate, updateLocalBooking, updateLocalGarageNotes, updateSupabaseGarageNotes, type Booking } from './BookingWidget';
 
 const ADMIN_PASSWORD = '0000';
@@ -266,6 +268,9 @@ export function AdminSchedule() {
   const [filter, setFilter] = useState<'all' | 'confirmed' | 'completed' | 'cancelled'>('all');
   const [view, setView] = useState<'list' | 'month' | 'week' | 'day'>('month');
   const [calDate, setCalDate] = useState(new Date());
+  // Slide direction (owner, 2026-12-31): the calendar slides in from the side you paged toward.
+  const [slide, setSlide] = useState<'next' | 'prev' | null>(null);
+  const viewGlide = useGlide(view, 'glide-seg');
   const [loading, setLoading] = useState(true);
   // Clicking a booking on the calendar opens the *full* job record (same
   // rich panel the Jobs tab uses — pipeline, estimate, payment, inspection),
@@ -600,9 +605,9 @@ export function AdminSchedule() {
   const evCls = (id: string) => `at-ev ${chipCls(id)} ${draggingId === id ? 'opacity-40' : ''}`;
   const calHead = (
     <div className="at-cal-h">
-      <button onClick={() => navCalendar(-1)} className="at-btn at-btn-icon at-btn-sm" aria-label="Previous"><ChevronLeft /></button>
-      <button onClick={() => navCalendar(1)} className="at-btn at-btn-icon at-btn-sm" aria-label="Next"><ChevronRight /></button>
-      <button onClick={() => setCalDate(new Date())} className="at-btn at-btn-sm">Today</button>
+      <button onClick={() => { setSlide('prev'); navCalendar(-1); }} className="at-btn at-btn-icon at-btn-sm" aria-label="Previous"><ChevronLeft /></button>
+      <button onClick={() => { setSlide('next'); navCalendar(1); }} className="at-btn at-btn-icon at-btn-sm" aria-label="Next"><ChevronRight /></button>
+      <button onClick={() => { setSlide(calDate < new Date() ? 'next' : 'prev'); setCalDate(new Date()); }} className="at-btn at-btn-sm">Today</button>
       <span className="at-cal-t ml-1">{calTitle()}</span>
     </div>
   );
@@ -622,15 +627,16 @@ export function AdminSchedule() {
       {adminTab === 'schedule' && (
       <div className="at-body space-y-4">
         <div className="at-kpis">
-          <div className="at-kpi"><div className="at-kpi-l"><CalendarDays /> Upcoming</div><div className="at-kpi-v">{upcoming}</div></div>
-          <div className="at-kpi"><div className="at-kpi-l"><CheckCircle2 /> Completed</div><div className="at-kpi-v">{completed}</div></div>
-          <div className="at-kpi"><div className="at-kpi-l"><Layers /> Total</div><div className="at-kpi-v">{total}</div></div>
+          <div className="at-kpi"><div className="at-kpi-l"><CalendarDays /> Upcoming</div><div className="at-kpi-v"><Count value={upcoming} /></div></div>
+          <div className="at-kpi"><div className="at-kpi-l"><CheckCircle2 /> Completed</div><div className="at-kpi-v"><Count value={completed} /></div></div>
+          <div className="at-kpi"><div className="at-kpi-l"><Layers /> Total</div><div className="at-kpi-v"><Count value={total} /></div></div>
         </div>
 
         <div className="at-bar">
-          <div className="at-seg" role="group" aria-label="Calendar view">
+          <div ref={viewGlide.box} className="at-seg relative" role="group" aria-label="Calendar view">
+            {viewGlide.pill}
             {(['month', 'week', 'day', 'list'] as const).map(v => (
-              <button key={v} onClick={() => setView(v)} aria-pressed={view === v}>{v[0].toUpperCase() + v.slice(1)}</button>
+              <button key={v} data-glide={v} onClick={() => setView(v)} aria-pressed={view === v}>{v[0].toUpperCase() + v.slice(1)}</button>
             ))}
           </div>
           <span className="at-sep" />
@@ -648,7 +654,7 @@ export function AdminSchedule() {
         {!loading && view === 'month' && (
           <div className="at-cal">
             {calHead}
-            <div className="at-month">
+            <div className="at-month" key={calTitle()} data-slide={slide ?? undefined}>
               {DAY_LABELS.map(d => <div key={d} className="dow">{d}</div>)}
               {Array.from({ length: firstDay }).map((_, i) => <div key={`e${i}`} className="at-day out" />)}
               {Array.from({ length: daysInMonth }, (_, i) => i + 1).map(d => {
@@ -691,7 +697,7 @@ export function AdminSchedule() {
           <div className="at-cal">
             {calHead}
             <div className="overflow-x-auto">
-              <div className="at-week">
+              <div className="at-week" key={calTitle()} data-slide={slide ?? undefined}>
                 <div className="hd" />
                 {weekDates.map(d => {
                   const dKey = dateKey(d.getFullYear(), d.getMonth(), d.getDate());

@@ -385,3 +385,43 @@ html[data-at="light"] .at .fixed.inset-0:has(> .at-drawer) { background: rgba(18
   .at-actions > .at-btn { justify-content: center; min-width: 0; }
   .at-actions > .at-btn-primary { grid-column: 1 / -1; }
 }
+
+/* ── Motion pass 2 (owner, 2026-12-31) ───────────────────────────────────── */
+/* Tab indicator: one underline that glides between tabs (useGlide 'glide-ink'). */
+.glide-ink { display: none; }
+.at .glide-ink { display: block; background: transparent; box-shadow: inset 0 -2px 0 var(--at-text); }
+.at .jdp-tabs button, .at [role="tablist"] button { border-bottom-color: transparent !important; position: relative; z-index: 1; }
+/* Segment pill that slides between options (useGlide 'glide-seg'). */
+.glide-seg { display: none; }
+.at .glide-seg { display: block; border-radius: 7px; background: var(--at-surface); box-shadow: var(--at-shadow-sm), 0 0 0 1px var(--at-border); }
+.at .at-seg button { position: relative; z-index: 1; }
+.at .at-seg:has(.glide-seg) button[aria-pressed="true"] { background: transparent; box-shadow: none; }
+.at.at-tech .glide-seg { border-radius: 10px; background: var(--at-primary); box-shadow: none; }
+.at.at-tech .at-tech-lists button { position: relative; z-index: 1; }
+.at.at-tech .at-tech-lists:has(.glide-seg) button { background: transparent !important; border-color: transparent !important; }
+.at.at-tech .at-tech-lists:has(.glide-seg) button[class*="bg-red-600"] { color: #fff; }
+/* Slide direction: paged calendar / Tech lists come in from the side you moved toward. */
+.at [data-slide="next"] { animation: at-slide-next .26s cubic-bezier(.2,.8,.2,1) both; }
+.at [data-slide="prev"] { animation: at-slide-prev .26s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes at-slide-next { from { opacity: .4; transform: translateX(28px); } }
+@keyframes at-slide-prev { from { opacity: .4; transform: translateX(-28px); } }
+/* Expanding button: the icon-only theme toggle opens to show its label (mouse). */
+.at .at-xl { display: none; }
+@media (hover: hover) {
+  .at .at-btn-icon.at-theme { width: auto; padding: 0 7px; }
+  .at .at-btn-icon.at-theme .at-xl { display: inline-block; max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; margin-left: 0; transition: max-width .28s cubic-bezier(.2,.8,.2,1), opacity .2s, margin .28s; }
+  .at .at-btn-icon.at-theme:hover .at-xl, .at .at-btn-icon.at-theme:focus-visible .at-xl { max-width: 90px; opacity: 1; margin-left: 6px; }
+}
+/* Drag and drop: the picked-up job lifts (the browser's drag ghost is taken from
+   this state), and the day under it pulses softly. */
+.at .at-ev[draggable="true"]:active { scale: 1.05; box-shadow: var(--at-shadow-lg); }
+.at .at-day.drop, .at .at-week .drop { animation: at-drop .9s ease-in-out infinite alternate; }
+@keyframes at-drop { to { background: color-mix(in srgb, var(--at-primary) 22%, transparent); } }
+/* Number counters don't jitter while counting. */
+.at .at-kpi-v { font-variant-numeric: tabular-nums; }
+/* Toast undo in the admin colours. */
+html[data-at] .toast-act { color: var(--at-primary-fg); }
+@media (prefers-reduced-motion: reduce) {
+  .at [data-slide], .at .at-day.drop, .at .at-week .drop { animation: none !important; }
+  .at .at-xl { transition: none !important; }
+}
