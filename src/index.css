@@ -295,7 +295,8 @@ body:has(#hero) section.bg-dark:not(#hero) { background-image: radial-gradient(e
 /* Tach: the logo's gauge; the needle follows how far down the page you are. */
 .tach { position: fixed; z-index: 35; right: 18px; bottom: 18px; width: 78px; height: 78px; pointer-events: none; border-radius: 50%;
   filter: drop-shadow(0 6px 18px rgba(0,0,0,.6)); transition: filter .4s; }
-@media (max-width: 767px) { .tach { right: 10px; bottom: 72px; width: 54px; height: 54px; } }
+/* Phones: up in the top bar, just left of the menu button, so it never sits over the page text. */
+@media (max-width: 767px) { .tach { top: 10px; bottom: auto; right: 60px; width: 40px; height: 40px; z-index: 55; filter: none; } .tach-label { display: none; } }
 .tach svg { width: 100%; height: 100%; overflow: visible; }
 .tach-face { fill: rgba(12,12,12,.82); stroke: rgba(255,255,255,.14); stroke-width: 1.5; }
 .tach-redzone { fill: none; stroke: #dc2626; stroke-width: 5; opacity: .85; }

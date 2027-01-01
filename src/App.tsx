@@ -1896,7 +1896,6 @@ export default function App() {
       <RealJobsStrip />
       <StatsBar />
       <BeforeAfterSlider />
-      <PhotoWipe src="/photos/oil-draining.webp" alt="Oil draining under a car in a driveway" line="Your driveway is the shop." />
       <GoogleReviewsSection />
       <ServiceMap />
       <BookingSection openBooking={openBooking} />
