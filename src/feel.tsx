@@ -98,10 +98,10 @@ export function ServiceMarquee() {
 
 // ── Four beats ────────────────────────────────────────────────────────────────
 const BEATS = [
-  { n: '01', title: 'Book in a minute.', body: 'Pick a service and a time online, or text us. No hold music.', img: null },
-  { n: '02', title: 'We drive to you.', body: 'Home, work, or wherever it’s parked around Flagstaff. You don’t move the car.', img: '/photos/brake-rotor-after.webp' },
-  { n: '03', title: 'Found on the spot.', body: 'Hands-on checks and scan tools right there. You see what’s worn and get a clear price before any work.', img: '/photos/brake-tundra-rotors.webp' },
-  { n: '04', title: 'Done. Pay on your phone.', body: 'New parts on, old parts shown to you, invoice texted over. Back to your day.', img: '/photos/brake-new-rotor-caliper.webp' },
+  { n: '01', title: 'Book in one minute.', body: 'Pick a service and a time online, or just text us.', img: null },
+  { n: '02', title: 'We come to you.', body: 'Home, work, or wherever it’s parked around Flagstaff. No tow, no waiting room.', img: '/photos/brake-rotor-after.webp' },
+  { n: '03', title: 'Fix or find your issue.', body: 'We repair it right there, or track down what’s wrong. You get a clear price before any work starts.', img: '/photos/brake-tundra-rotors.webp' },
+  { n: '04', title: 'Done. Pay in person or on your phone.', body: 'Tap your card on the spot, or pay from the link we text you. Then get back to your day.', img: '/photos/brake-new-rotor-caliper.webp' },
 ];
 
 export function FourBeats() {
