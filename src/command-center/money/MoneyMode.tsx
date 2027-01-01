@@ -166,7 +166,7 @@ export function MoneyMode({ summary, onOpenView }: { summary: CommandCenterSumma
     if (!data?.summary) return;
     setExporting(true);
     try {
-      const start = from === '2000-01-01' ? (src?.bluevine?.from || src?.zoho?.from || `${today.slice(0, 4)}-01-01`) : from;
+      const start = shownFrom;
       const years: number[] = [];
       for (let y = Number(start.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) years.push(y);
       const mileage = (await Promise.all(years.map(y => adminPost('list-mileage', { year: y }).catch(() => [])))).flat();
@@ -185,6 +185,9 @@ export function MoneyMode({ summary, onOpenView }: { summary: CommandCenterSumma
   }, [data, filter, q]);
 
   const s = data?.summary; const all = data?.allTime; const src = data?.sources;
+  // "All time" starts at the earliest date anywhere in the money data (Bluevine, Zoho, any entry), not just the bank file.
+  const shownFrom = from !== '2000-01-01' ? from
+    : [src?.bluevine?.from, src?.zoho?.from, ...((data?.entries || []) as Any[]).map(e => e.date)].filter(Boolean).sort()[0] || `${today.slice(0, 4)}-01-01`;
   const cats: [string, number][] = s ? Object.entries(s.byCategory) as [string, number][] : [];
   const maxCat = Math.max(1, ...cats.map(([, v]) => Math.abs(v)));
   const selfEmp = s ? Math.max(0, s.net) * 0.9235 * 0.153 : 0;
@@ -201,7 +204,7 @@ export function MoneyMode({ summary, onOpenView }: { summary: CommandCenterSumma
         <input ref={file} type="file" accept=".csv,text/csv" multiple className="hidden" onChange={e => upload(e.target.files)} aria-label="Upload Bluevine or Zoho Books CSV" />
         <div className="flex flex-wrap items-center gap-3">
           <Segmented label="Period" value={period} onChange={setPeriod} options={[{ value: 'month', label: 'This month' }, { value: 'last', label: 'Last month' }, { value: '90', label: '90 days' }, { value: 'ytd', label: 'This year' }, { value: 'all', label: 'All time' }]} />
-          <span className="text-[13px]" style={{ color: C.muted }}>{shortDay(from === '2000-01-01' ? (src?.bluevine?.from || from) : from)} – {shortDay(to)}</span>
+          <span className="text-[13px]" style={{ color: C.muted }}>{shortDay(shownFrom)} – {shortDay(to)}</span>
         </div>
         <div className="text-[13px] mt-3 flex flex-col gap-0.5" style={{ color: C.text2 }}>
           <span>Bluevine: {src?.bluevine?.rows ? `${src.bluevine.from} – ${src.bluevine.to}${src.bluevine.balance != null ? ` · balance ${money(src.bluevine.balance, 2)} on ${src.bluevine.balanceDate}` : ''}${src.bluevine.lastUpload ? ` · uploaded ${timeAgo(src.bluevine.lastUpload.at)}` : ''}` : 'not uploaded yet (Bluevine → Transactions → Export CSV)'}</span>
@@ -224,7 +227,7 @@ export function MoneyMode({ summary, onOpenView }: { summary: CommandCenterSumma
 
         <div className="grid gap-4 sm:gap-5 xl:grid-cols-12 items-start">
           <CommandCard className="p-5 xl:col-span-7">
-            <SectionHeader icon={Receipt} title="Expenses by category" subtitle={`${money(s.expenses, 2)} · ${shortDay(from === '2000-01-01' ? (src?.bluevine?.from || from) : from)} – ${shortDay(to)}`} />
+            <SectionHeader icon={Receipt} title="Expenses by category" subtitle={`${money(s.expenses, 2)} · ${shortDay(shownFrom)} – ${shortDay(to)}`} />
             {!cats.length ? <EmptyState icon={Receipt} title="No expenses in this period">Upload your Bluevine and Zoho Books CSVs.</EmptyState> : (
               <ul className="flex flex-col gap-2.5">{cats.map(([k, v]) => (
                 <li key={k}>
