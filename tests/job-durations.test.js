@@ -18,6 +18,16 @@ test('unsigned or not-yet-predicted jobs keep only their own slot', () => {
   assert.deepEqual(busySlots(D, 'weird', 2), ['weird']);
 });
 
+test('slots less than 2 h before a booked job are taken (1:30 was offered before a 3 PM job)', () => {
+  const F = '2027-01-01'; // Friday: 1:30–7 PM
+  const taken = takenFromRows([{ id: 'a', date: F, time: '3:00 PM', signed_at: null }])[F];
+  assert.deepEqual(taken.sort(), ['1:30 PM', '2:00 PM', '2:30 PM', '3:00 PM'].sort());
+  assert.equal(isBookableSlot(F, '1:30 PM', { today: '2026-12-31', taken }), false);
+  // exactly 2 h before is fine, and a job at the first slot blocks nothing earlier
+  assert.equal(takenFromRows([{ id: 'b', date: F, time: '3:30 PM', signed_at: null }])[F].includes('1:30 PM'), false);
+  assert.deepEqual(takenFromRows([{ id: 'c', date: F, time: '1:30 PM', signed_at: null }])[F], ['1:30 PM']);
+});
+
 test('predictDurations: one AI call per job, again only when the scope changes, past jobs dropped', async () => {
   const store = { 'private/job-durations.json': JSON.stringify({ old: { hours: 1, scope: 'x' }, keep: { hours: 4, scope: 'Brakes' } }) };
   const env = { ANTHROPIC_API_KEY: 'k', GID_PHOTOS: { get: async k => store[k] ? { json: async () => JSON.parse(store[k]) } : null, put: async (k, v) => { store[k] = v; } } };

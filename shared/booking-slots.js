@@ -77,6 +77,10 @@ export function nextOpening({ today, takenByDate = {}, blackout = [], days = 21 
 // Unsigned bookings (and signed ones not predicted yet, hours = null) keep
 // only their own slot, as before. Tests: tests/job-durations.test.js
 export const DURATION_BUFFER_HOURS = 1;
+// A new booking also needs room before the next job (owner, 2026-12-31: 1:30 was offered
+// 1.5 h before a 3 PM job). Slots less than this many hours before a booked job are taken,
+// the same 2 h Josh keeps clear on calls (shared/phone-receptionist.js).
+export const LEAD_HOURS = 2;
 export function busySlots(date, time, hours) {
   const start = slotMinutes(time);
   if (!(Number(hours) > 0) || start >= 24 * 60) return [time];
@@ -92,7 +96,9 @@ export function takenFromRows(rows = [], durations = {}) {
     if (!r?.date || !r.time) continue;
     const hours = r.signed_at ? durations[r.id]?.hours ?? null : null;
     const day = (out[r.date] ||= []);
-    for (const t of busySlots(r.date, r.time, hours)) if (!day.includes(t)) day.push(t);
+    const start = slotMinutes(r.time);
+    const before = start < 24 * 60 ? slotsForDate(r.date).filter(t => slotMinutes(t) < start && start - slotMinutes(t) < LEAD_HOURS * 60) : [];
+    for (const t of [...before, ...busySlots(r.date, r.time, hours)]) if (!day.includes(t)) day.push(t);
   }
   return out;
 }
