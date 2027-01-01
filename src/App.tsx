@@ -664,10 +664,11 @@ function AutoRepair() {
         </Reveal>
         {/* The service boxes and photos that were here repeated the Services
             tiles and the Before & After set; the text below stays for Google. */}
-        <div className="grid md:grid-cols-2 gap-10 mt-12">
+        <div className="grid md:grid-cols-2 gap-10 mt-6 md:mt-12">
           <div>
-            <h3 className="text-white font-bold text-xl mb-4">How a repair visit works</h3>
-            <ol className="space-y-4">
+            {/* Phones skip the list: the 4-step story right below shows the same visit. */}
+            <h3 className="text-white font-bold text-xl mb-4 max-md:hidden">How a repair visit works</h3>
+            <ol className="space-y-4 max-md:hidden">
               {HOW_IT_WORKS.map((s, i) => (
                 <li key={s.title} className="flex gap-4">
                   <span className="text-red-600 font-extrabold text-2xl leading-none w-6 flex-shrink-0">{i + 1}</span>
@@ -675,7 +676,7 @@ function AutoRepair() {
                 </li>
               ))}
             </ol>
-            <a href="/case-studies" className="inline-block mt-6 text-xs text-white/60 hover:text-white underline underline-offset-4">See real repair jobs from around Flagstaff →</a>
+            <a href="/case-studies" className="inline-block md:mt-6 text-xs text-white/60 hover:text-white underline underline-offset-4">See real repair jobs from around Flagstaff →</a>
           </div>
           {/* Phones skip these three: the FAQ further down covers the same ground. */}
           <div className="space-y-3 max-md:hidden">
