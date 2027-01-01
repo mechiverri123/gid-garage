@@ -67,15 +67,13 @@ export function ServiceMarquee() {
       const p = (innerHeight - r.top) / (innerHeight + r.height); // 0 entering → 1 leaving
       const v = scrollY - lastY; lastY = scrollY;
       skew += (clamp(v * 0.35, -12, 12) - skew) * 0.25; // faster scroll = more lean, eases back
+      const mid = innerWidth / 2;
+      const hot = words.map(w => { const b = w.getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - mid) < Math.max(b.width / 2, innerWidth * 0.12); });
+      words.forEach((w, i) => w.classList.toggle('hot', hot[i]));
       rows.forEach((row, i) => {
         const dir = i % 2 ? 1 : -1;
         row.style.transform = `translate3d(${dir * (p * 45 - 20)}%, 0, 0) skewX(${(-skew * dir).toFixed(2)}deg)`;
       });
-      const mid = innerWidth / 2;
-      for (const w of words) {
-        const b = w.getBoundingClientRect();
-        w.classList.toggle('hot', Math.abs(b.left + b.width / 2 - mid) < Math.max(b.width / 2, innerWidth * 0.12));
-      }
       if (visible && Math.abs(skew) > 0.05) raf = requestAnimationFrame(frame); // let the lean settle
     };
     const on = () => { if (visible && !raf) raf = requestAnimationFrame(frame); };
@@ -107,8 +105,8 @@ const BEATS = [
 export function FourBeats() {
   const stage = useRef<HTMLElement>(null);
   const [at, setAt] = useState(0);
-  const [p, setP] = useState(0);
-  useStageProgress(stage, v => { setP(v); setAt(Math.min(BEATS.length - 1, Math.floor(v * BEATS.length))); }, 0);
+  const bar = useRef<HTMLSpanElement>(null);
+  useStageProgress(stage, v => { if (bar.current) bar.current.style.transform = `scaleX(${v})`; setAt(Math.min(BEATS.length - 1, Math.floor(v * BEATS.length))); }, 0);
   if (reducedMotion()) {
     return (
       <section className="bg-dark border-t border-white/5 py-16 px-5">
@@ -117,7 +115,7 @@ export function FourBeats() {
     );
   }
   return (
-    <Stage stageRef={stage as RefObject<HTMLElement>} hold="260vh" className="bg-dark border-t border-white/5" innerClassName="beats">
+    <Stage stageRef={stage as RefObject<HTMLElement>} hold="260vh" phoneHold="150vh" className="bg-dark border-t border-white/5" innerClassName="beats">
       <div className="beats-wrap" aria-label="How a visit works">
         {BEATS.map((b, i) => (
           <div key={b.n} className="beat" data-on={i === at || undefined} data-past={i < at || undefined}>
@@ -126,7 +124,7 @@ export function FourBeats() {
             <div className="beat-text"><BeatText b={b} /></div>
           </div>
         ))}
-        <div className="beat-bar" aria-hidden><span style={{ transform: `scaleX(${p})` }} /></div>
+        <div className="beat-bar" aria-hidden><span ref={bar} style={{ transform: 'scaleX(0)' }} /></div>
       </div>
     </Stage>
   );

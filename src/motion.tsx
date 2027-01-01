@@ -2,7 +2,9 @@
 // animation plays (letters lighting up, the rotor cleaning), and ratchet
 // counters. Everything switches off for visitors whose device asks for reduced
 // motion (the content is simply shown as-is).
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import React, { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+
+export const isPhone = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
 import gsap from 'gsap';
 
 export const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -12,15 +14,16 @@ export const reducedMotion = () => typeof window !== 'undefined' && window.match
 // animation scrubbed across the stage plays while the visitor is looking at it
 // instead of racing past. Pure CSS sticky: smooth, no scroll-jacking.
 // Scrub against `stageRef` from 'top top' to 'bottom bottom' for the held part.
-export function Stage({ stageRef, hold = '70vh', className = '', innerClassName = '', id, children }: {
-  stageRef: RefObject<HTMLElement>; hold?: string; className?: string; innerClassName?: string; id?: string; children: ReactNode;
+// `phoneHold` (under 768px wide) is usually shorter: a long freeze under a thumb feels like a hard stop.
+export function Stage({ stageRef, hold = '70vh', phoneHold, className = '', innerClassName = '', id, children }: {
+  stageRef: RefObject<HTMLElement>; hold?: string; phoneHold?: string; className?: string; innerClassName?: string; id?: string; children: ReactNode;
 }) {
   return (
     <section ref={stageRef} id={id} className={`relative ${className}`}>
       <div className={`sticky top-0 min-h-[100svh] flex items-center overflow-hidden ${innerClassName}`}>
         <div className="w-full">{children}</div>
       </div>
-      <div aria-hidden="true" className="motion-reduce:hidden" style={{ height: hold }} />
+      <div aria-hidden="true" className="stage-hold motion-reduce:hidden" style={{ '--h': hold, '--hm': phoneHold ?? hold } as React.CSSProperties} />
     </section>
   );
 }

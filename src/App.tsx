@@ -6,7 +6,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { addDays, nextOpening } from '../shared/booking-slots.js';
 import { trackLead, CONVERSION } from './tracking';
-import { Stage, useStageProgress, ScrubLines, RatchetNumber, reducedMotion, useSparks, useInViewOnce, Shine, useTween, SentCheck } from './motion';
+import { Stage, isPhone, useStageProgress, ScrubLines, RatchetNumber, reducedMotion, useSparks, useInViewOnce, Shine, useTween, SentCheck } from './motion';
 import GameRedeem from './GameRedeem';
 import { pageForPath, caseStudyForPath, SERVICE_PAGES, WHY_US, HOW_IT_WORKS, AUTO_REPAIR } from '../shared/site-pages.js';
 import { OLDER_VEHICLES, WARRANTY_DISCLAIMER, WARRANTY_POLICY } from '../shared/warranty-policy.js';
@@ -231,7 +231,7 @@ function AnimatedWords({ text, as: Tag = 'span', className = '', delay = 0 }: { 
 function MissionStatement() {
   const stageRef = useRef<HTMLElement>(null);
   return (
-    <Stage stageRef={stageRef} hold="35vh" className="bg-dark border-t border-white/5" innerClassName="pt-20 pb-10 md:py-24">
+    <Stage stageRef={stageRef} hold="35vh" phoneHold="0px" className="bg-dark border-t border-white/5" innerClassName="pt-20 pb-10 md:py-24">
       <div className="grid md:grid-cols-[0.85fr_1.15fr] gap-10 md:gap-12 items-center">
         <div className="pl-5 pr-5 md:pl-8 md:pr-8 lg:pl-[max(2rem,calc((100vw-80rem)/2+2rem))] lg:pr-8">
           <h2 className="text-white font-black uppercase leading-[0.82] tracking-tighter">
@@ -889,7 +889,8 @@ function BeforeAfterSlider() {
   const dragged = useRef(false);
   // Held on screen while scrolling wipes the first pair; once they drag or
   // pick another pair, it's theirs.
-  useStageProgress(stageRef, p => { if (!dragged.current) setPos(Math.round(p * 100)); });
+  // Phones start the wipe while it slides in, so it moves the whole way instead of freezing first.
+  useStageProgress(stageRef, p => { if (!dragged.current) setPos(Math.round(p * 100)); }, isPhone() ? 0.6 : 0);
   // Picking a pair replays its wipe (with sparks) on its own.
   const wipe = useRef(0);
   function choosePair(i: number) {
@@ -927,7 +928,7 @@ function BeforeAfterSlider() {
   const cur = BEFORE_AFTER[pair];
 
   return (
-    <Stage stageRef={stageRef} id="before-after" hold="90vh" className="bg-dark border-t border-white/5" innerClassName="pt-20 pb-8 md:py-12">
+    <Stage stageRef={stageRef} id="before-after" hold="90vh" phoneHold="40vh" className="bg-dark border-t border-white/5" innerClassName="pt-20 pb-8 md:py-12">
       <canvas ref={sparks.ref} aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none z-20" />
       <div className="max-w-3xl mx-auto px-5 md:px-8">
         <div className="text-center mb-5">

@@ -355,7 +355,11 @@ body:has(#hero) section.bg-dark:not(#hero) { background-image: radial-gradient(e
 }
 
 /* Photo wipe: a job photo opens from a slit to full screen as it scrolls in. */
+/* Stage holds (motion.tsx): phones get their own, shorter hold. */
+.stage-hold { height: var(--h); }
+@media (max-width: 767px) { .stage-hold { height: var(--hm); } }
 .wipe { position: relative; height: 170svh; background: #0f0f0f; view-timeline: --wipe block; }
+@media (max-width: 767px) { .wipe { height: 125svh; } }
 .wipe-pin { position: sticky; top: 0; height: 100svh; overflow: hidden; display: grid; place-items: center; }
 .wipe-img { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; object-fit: cover; }
 @media (min-width: 768px) { .wipe-img { width: min(100%, 1100px); } }
