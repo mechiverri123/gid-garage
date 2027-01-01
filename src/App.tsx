@@ -1,3 +1,4 @@
+import { Tach, ServiceMarquee, FourBeats, PhotoWipe, BookSparks } from './feel';
 import { useEffect, useState, useRef, lazy, Suspense } from 'react';
 import { Phone, Mail, Menu, X, MessageCircle, ChevronDown } from 'lucide-react';
 import gsap from 'gsap';
@@ -485,7 +486,7 @@ function ServiceCard({ s, onBookService }: { s: typeof services[0]; onBookServic
       {SERVICE_PAGES.find(p => p.serviceId === s.id) && (
         <a href={SERVICE_PAGES.find(p => p.serviceId === s.id)!.path} className="mt-4 text-xs text-white/60 hover:text-white underline underline-offset-4">{s.title} details &amp; pricing →</a>
       )}
-      <button
+      <button data-book
         onClick={() => onBookService(s.id)}
         className="mt-5 w-full bg-red-600 hover:bg-red-500 text-white text-xs font-bold uppercase tracking-widest py-2.5 px-4 transition-colors duration-200"
       >
@@ -1315,7 +1316,7 @@ function ContactBar({ openBooking }: { openBooking: () => void }) {
           <h3 className="text-white text-2xl md:text-3xl font-extrabold tracking-tight">We Come to You, Flagstaff.</h3>
         </div>
         <div className="flex flex-col sm:flex-row gap-4">
-          <button onClick={openBooking} className="inline-flex items-center justify-center bg-white text-red-600 hover:bg-gray-100 font-bold uppercase tracking-wide text-xs px-8 py-4 transition-colors">Book a Visit</button>
+          <button data-book onClick={openBooking} className="inline-flex items-center justify-center bg-white text-red-600 hover:bg-gray-100 font-bold uppercase tracking-wide text-xs px-8 py-4 transition-colors">Book a Visit</button>
           <a href={`tel:${PHONE}`} className="inline-flex items-center justify-center gap-2 border-2 border-white text-white font-bold px-7 py-3 text-sm uppercase tracking-wide hover:bg-white/10 transition-colors duration-200"><Phone className="w-4 h-4" />{PHONE}</a>
         </div>
       </div>
@@ -1387,7 +1388,7 @@ function StickyMobileCTA({ openBooking }: { openBooking: () => void }) {
       <a href={`tel:${PHONE}`} className="flex-1 flex items-center justify-center gap-2 py-3.5 text-white font-bold text-sm border-r border-white/10 active:bg-white/10">
         <Phone className="w-4 h-4" /> Call
       </a>
-      <button onClick={openBooking} className="flex-1 flex items-center justify-center gap-2 py-3.5 bg-red-600 text-white font-bold text-sm active:bg-red-700">
+      <button data-book onClick={openBooking} className="flex-1 flex items-center justify-center gap-2 py-3.5 bg-red-600 text-white font-bold text-sm active:bg-red-700">
         <MessageCircle className="w-4 h-4" /> Book a Visit
       </button>
     </div>
@@ -1887,11 +1888,15 @@ export default function App() {
       <MissionStatement />
       <QuickQuoteForm />
       <Services onBookService={handleBookService} />
+      <ServiceMarquee />
       <AutoRepair />
+      <FourBeats />
       <WhyUs />
+      <PhotoWipe src="/photos/susp-crv-struts.webp" alt="Old and new struts side by side" line="Old part out. New part in." />
       <RealJobsStrip />
       <StatsBar />
       <BeforeAfterSlider />
+      <PhotoWipe src="/photos/oil-draining.webp" alt="Oil draining under a car in a driveway" line="Your driveway is the shop." />
       <GoogleReviewsSection />
       <ServiceMap />
       <BookingSection openBooking={openBooking} />
@@ -1899,6 +1904,8 @@ export default function App() {
       <ContactBar openBooking={openBooking} />
       <Footer />
       {!modalOpen && <StickyMobileCTA openBooking={openBooking} />}
+      <Tach />
+      <BookSparks />
       {modalOpen && (
         <Suspense fallback={null}>
           <BookingWidget
