@@ -8464,6 +8464,18 @@ export function MileageTab() {
 
   const years = Array.from(new Set([nowPhx.year, nowPhx.year - 1, ...entries.map(e => Number(e.date.slice(0, 4)))])).sort((a, b) => b - a);
 
+  // The year on screen as a spreadsheet (IRS log: date, miles, purpose, rate, deduction), oldest first.
+  async function exportCsv() {
+    const rows = [...entries].sort((x, y) => x.date.localeCompare(y.date)).map(e => {
+      const m = Number(e.miles || 0), rate = Number(e.rate_cents_per_mile || 0);
+      return [e.date, m, e.purpose, e.notes, rate, (m * rate / 100).toFixed(2)];
+    });
+    const csv = [['Date', 'Miles', 'Purpose / Destination', 'Notes', 'IRS rate (cents/mi)', 'Deduction ($)'], ...rows,
+      ['Total', Math.round(totalMiles * 10) / 10, '', '', '', totalDeduction.toFixed(2)]].map(r => r.map(csvCell).join(',')).join('\r\n');
+    try { await shareOrDownloadFile(`gid-garage-mileage-${year}.csv`, 'text/csv;charset=utf-8', '\uFEFF' + csv); }
+    catch { toast('Export did not save. Try again.', 'error'); }
+  }
+
   return (
     <div>
       {/* Home base address — used to auto-calc round trip miles on each job */}
@@ -8503,13 +8515,17 @@ export function MileageTab() {
         ))}
       </div>
 
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <select value={year} onChange={e => setYear(Number(e.target.value))}
           className="bg-black border border-gray-800 text-gray-300 text-xs font-bold uppercase tracking-wider px-3 py-2">
           {years.map(y => <option key={y} value={y}>{y}</option>)}
         </select>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <span className="text-xs text-gray-500 uppercase tracking-wider">Current IRS rate: {currentRate}¢/mi</span>
+          <button onClick={exportCsv} disabled={loading || !entries.length}
+            className="border border-gray-700 text-gray-300 hover:text-white text-xs font-bold uppercase tracking-wider px-4 py-2 transition-colors disabled:opacity-40">
+            Export {year}
+          </button>
           <button onClick={() => { resetForm(); setShowForm(true); }}
             className="bg-red-600 hover:bg-red-500 text-white text-xs font-bold uppercase tracking-wider px-4 py-2 transition-colors">
             + Log Trip
