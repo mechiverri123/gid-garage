@@ -10,6 +10,7 @@ import { adminPost } from './JobOps';
 import { addDays, slotMinutes, DURATION_BUFFER_HOURS } from '../shared/booking-slots.js';
 import { jobMoney, isCancelled } from '../shared/business-rules.js';
 import { useGlide } from './glide';
+import { CalendarDays } from 'lucide-react';
 
 const DAYS = 14;
 const TIMES = Array.from({ length: 25 }, (_, i) => {
@@ -59,12 +60,27 @@ export function ScheduleDayPicker({ jobs, date, time, onDate, onTime, today }: {
   const nextFree = (m: number): number => { const s = spans.find(x => m >= x.start && m < x.end); return s ? nextFree(s.end) : m; };
 
   const days = useGlide(date, 'bg-indigo-600');
+  const outside = !!date && !strip.slice(0, DAYS).includes(date);
+  // A picked date goes on the end of the strip: slide it into view.
+  useEffect(() => {
+    const box = days.box.current, el = box?.querySelector<HTMLElement>(`[data-glide="${date}"]`);
+    if (box && el) box.scrollTo({ left: el.offsetLeft - box.clientWidth / 2 + el.offsetWidth / 2, behavior: 'smooth' });
+  }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
   const times = useGlide(TIMES.includes(time) ? time : null, 'bg-indigo-600');
 
   return (
     <div className="mb-5">
       <div className="flex items-baseline justify-between mb-2">
         <div className="text-sm font-semibold text-gray-300">Day</div>
+        <div className="flex items-center gap-1">
+          {/* Any date, not just the next two weeks. The real date input sits invisibly over the
+              button, so tapping it opens the phone's own calendar (iPhone included). */}
+          <label className={`relative h-7 px-2.5 border text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${outside ? 'border-indigo-500 text-white' : 'border-gray-700 text-gray-300 hover:border-indigo-500 hover:text-white'}`}>
+            <CalendarDays className="w-3.5 h-3.5" aria-hidden />
+            {outside ? dayLabel(date, { month: 'short', day: 'numeric', year: date.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' }) : 'Other date'}
+            <input type="date" value={date} aria-label="Pick any date" onChange={e => e.target.value && onDate(e.target.value)}
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+          </label>
         {/* Arrows page 3 days at a time on a computer; phones just swipe. */}
         <div className="hidden sm:flex gap-1">
           {([-1, 1] as const).map(dir => (
@@ -73,24 +89,21 @@ export function ScheduleDayPicker({ jobs, date, time, onDate, onTime, today }: {
               className="w-8 h-7 border border-gray-700 text-gray-300 hover:border-indigo-500 hover:text-white transition-colors">{dir < 0 ? '‹' : '›'}</button>
           ))}
         </div>
+        </div>
       </div>
       <div ref={days.box} className="relative flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Service day">
         {days.pill}
-        {strip.map(d => {
-          const n = count(d), sel = d === date;
+        {strip.map((d, i) => {
+          const n = count(d), sel = d === date, far = i >= DAYS; // a date picked outside the two weeks
           return (
             <button key={d} type="button" role="radio" aria-checked={sel} data-glide={d} onClick={() => onDate(d)}
-              className={`snap-start shrink-0 w-[58px] py-2 border text-center transition-colors ${sel ? 'border-indigo-500 text-white' : 'border-gray-800 bg-gray-900 text-gray-300 hover:border-gray-600'}`}>
-              <div className="text-[11px] text-current opacity-70">{d === today ? 'Today' : dayLabel(d, { weekday: 'short' })}</div>
+              className={`snap-start shrink-0 w-[58px] py-2 border ${far ? 'ml-3' : ''} text-center transition-colors ${sel ? 'border-indigo-500 text-white' : 'border-gray-800 bg-gray-900 text-gray-300 hover:border-gray-600'}`}>
+              <div className="text-[11px] text-current opacity-70">{d === today ? 'Today' : far ? dayLabel(d, { month: 'short', weekday: 'short' }).replace(',', '') : dayLabel(d, { weekday: 'short' })}</div>
               <div className="text-lg font-black leading-tight">{dayLabel(d, { day: 'numeric' })}</div>
               <div className="text-[11px] h-4">{n ? `${n} job${n > 1 ? 's' : ''}` : <span className="opacity-40">open</span>}</div>
             </button>
           );
         })}
-        <label className="shrink-0 w-[72px] border border-dashed border-gray-700 text-gray-400 hover:border-gray-500 text-[11px] flex flex-col items-center justify-center cursor-pointer text-center px-1">
-          Other date
-          <input type="date" value={date} onChange={e => e.target.value && onDate(e.target.value)} className="sr-only" onClick={e => (e.currentTarget as HTMLInputElement).showPicker?.()} />
-        </label>
       </div>
 
       <div className="mt-3 mb-4 border border-gray-800 bg-gray-900/40">
