@@ -273,3 +273,25 @@ button:not(:disabled):active, .btn-primary:active, .btn-outline:active { scale: 
 .lc-in { animation: lc-in 250ms cubic-bezier(.22,1,.36,1) both; }
 @keyframes lc-in { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .lc-bars[data-on] > i { animation: none; height: 12px; } .lc-in { animation: none; } }
+
+/* ── Site feel test (owner, 2026-12-31, branch feel-test). Each block stands alone so it can be dropped. ── */
+/* 1. Film grain: a fixed, static noise layer over the homepage so the black reads as a surface. */
+body:has(#hero)::after {
+  content: ''; position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: .06;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+/* 2. A soft red light along the top of each dark section, so sections read as separate spaces. */
+body:has(#hero) section.bg-dark:not(#hero) { background-image: radial-gradient(ellipse 55% 220px at 50% 0, rgba(220, 38, 38, .09), transparent 75%); }
+/* 3. Job photos "develop": muted and dim at the bottom of the screen, full colour by the middle (scroll-driven, no JS). */
+@supports (animation-timeline: view()) {
+  [data-develop] { animation: develop linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
+  @keyframes develop { from { filter: saturate(.25) brightness(.6); } to { filter: none; } }
+}
+/* 4. Booking progress: each step's segment sweeps in from the left instead of snapping red. */
+.bw-seg { position: relative; overflow: hidden; }
+.bw-seg::after { content: ''; position: absolute; inset: 0; background: #dc2626; transform: scaleX(0); transform-origin: left; transition: transform .45s cubic-bezier(.22,1,.36,1); }
+.bw-seg[data-on]::after { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  [data-develop] { animation: none; }
+  .bw-seg::after { transition: none; }
+}

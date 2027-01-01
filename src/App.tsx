@@ -247,7 +247,7 @@ function MissionStatement() {
         </div>
         <Reveal delay={100}>
           <div className="grid grid-cols-2 gap-1 md:gap-6 md:pl-0 md:pr-0">
-            <div className="relative aspect-[3/5] overflow-hidden bg-white/5">
+            <div data-develop className="relative aspect-[3/5] overflow-hidden bg-white/5">
               <img
                 src="/opt/rotor-new-install-640.webp"
                 alt="New rotor and hub installed on a mobile brake job"
@@ -257,7 +257,7 @@ function MissionStatement() {
                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
               />
             </div>
-            <div className="relative aspect-[3/5] overflow-hidden bg-white/5">
+            <div data-develop className="relative aspect-[3/5] overflow-hidden bg-white/5">
               <img
                 src="/opt/caliper-new-pads-640.webp"
                 alt="Caliper with fresh brake pads reinstalled"
@@ -814,14 +814,14 @@ function RealJobsStrip() {
           <div className="text-white text-4xl font-extrabold tracking-tight leading-[1.05]">Real jobs, real parts</div>
           <div className="text-white/50 text-sm mt-1">Recent work from around Flagstaff.</div>
         </div>
-        <SwipeRail label="Recent job photos">
+        <div data-develop><SwipeRail label="Recent job photos">
           {shots.slice(0, 16).map(s => (
             <figure key={s.src} data-shot className="snap-start flex-shrink-0 w-[82%] relative aspect-[4/5] overflow-hidden bg-white/5">
               <img src={s.src} alt={s.caption} className="w-full h-full object-cover" loading="lazy" decoding="async" onError={hide} />
               <figcaption className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 to-transparent pt-8 pb-3 px-3 text-white text-sm font-semibold">{s.caption}</figcaption>
             </figure>
           ))}
-        </SwipeRail>
+        </SwipeRail></div>
       </div>
       <div className="hidden md:block max-w-7xl mx-auto px-5 md:px-8">
         <div className="text-red-500 text-xs font-bold uppercase tracking-[0.25em] mb-6 text-center">From the Garage</div>
@@ -832,7 +832,7 @@ function RealJobsStrip() {
             if (!s) return null;
             return (
               <Reveal key={i} delay={i * 80}>
-                <figure data-shot className="relative aspect-square overflow-hidden group bg-white/5">
+                <figure data-shot data-develop className="relative aspect-square overflow-hidden group bg-white/5">
                   {before && <img src={before.src} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover" />}
                   <img key={slot.cur} src={s.src} alt={s.caption} loading={before ? 'eager' : 'lazy'} decoding="async"
                     onError={e => { e.currentTarget.style.opacity = '0'; broken.current.add(slot.cur); swapNow.current(i); }}
