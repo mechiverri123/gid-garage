@@ -232,7 +232,13 @@ html[data-bw-dir] .vt-logo { view-transition-name: none; }
 /* Button press: a quick dip while held. `scale` stacks with any transform a button already has. */
 button:not(:disabled):active, .btn-primary:active, .btn-outline:active { scale: .97; transition-duration: 80ms; }
 /* Magnetic buttons lean toward the mouse (fx.tsx sets `translate`); springs back when it leaves. */
-.btn-primary { transition: all .2s, translate .25s cubic-bezier(.2,.8,.2,1), scale .08s; }
+.btn-primary { transition: color .2s, background-color .2s, border-color .2s, box-shadow .2s, translate .25s cubic-bezier(.2,.8,.2,1), scale .08s; }
+/* Modal open (transitions.dev "Modal open / close": 250ms, scale .96, smooth ease-out).
+   Enter only: closing stays instant so nothing waits. */
+.t-modal-in { animation: t-modal-in 250ms cubic-bezier(.22,1,.36,1) both; }
+.t-fade-in { animation: t-fade-in 200ms cubic-bezier(.22,1,.36,1) both; }
+@keyframes t-modal-in { from { opacity: 0; transform: scale(.96); } }
+@keyframes t-fade-in { from { opacity: 0; } }
 .at .at-btn-primary { transition: background-color .15s, box-shadow .15s, color .15s, translate .25s cubic-bezier(.2,.8,.2,1), scale .08s; }
 /* Mouse spotlight on the homepage service cards. */
 .spot { position: relative; isolation: isolate; }
@@ -251,4 +257,19 @@ button:not(:disabled):active, .btn-primary:active, .btn-outline:active { scale: 
 @media (prefers-reduced-motion: reduce) {
   button:active, .btn-primary:active, .btn-outline:active { scale: none; }
   .spot::before, .icon-morph > svg { transition: none; }
+  .t-modal-in, .t-fade-in { animation: none; }
 }
+
+/* Josh Live page (src/phone/LiveCall.tsx): talking bars + new lines slide in
+   (transitions.dev "List row enter": 250ms, 8px rise, smooth ease-out). */
+.lc-bars { display: inline-flex; align-items: center; gap: 3px; height: 16px; font-size: 13px; }
+.lc-bars > i { width: 3px; height: 4px; border-radius: 2px; background: currentColor; opacity: .5; transition: height .2s; }
+.lc-bars > span { margin-left: 5px; }
+.lc-bars[data-on] > i { opacity: 1; animation: lc-bar .9s ease-in-out infinite; }
+.lc-bars[data-on] > i:nth-child(2) { animation-delay: -.6s; }
+.lc-bars[data-on] > i:nth-child(3) { animation-delay: -.3s; }
+.lc-bars[data-on] > i:nth-child(4) { animation-delay: -.75s; }
+@keyframes lc-bar { 0%, 100% { height: 4px; } 50% { height: 15px; } }
+.lc-in { animation: lc-in 250ms cubic-bezier(.22,1,.36,1) both; }
+@keyframes lc-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .lc-bars[data-on] > i { animation: none; height: 12px; } .lc-in { animation: none; } }

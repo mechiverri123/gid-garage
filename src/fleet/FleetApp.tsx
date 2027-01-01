@@ -578,9 +578,9 @@ function Agenda({ k, data, today, fleetId, onOpenJob, go }: { k: K; data: FleetD
 function Dialog({ k, title, children, onCancel }: { k: K; title: string; children: ReactNode; onCancel: () => void }) {
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [onCancel]);
   return (
-    <div className="fixed inset-0 z-[70] flex items-start sm:items-center justify-center p-3 sm:p-6 overflow-y-auto" style={{ background: 'rgba(0,0,0,0.65)' }} role="dialog" aria-modal="true" aria-label={title}
+    <div className="t-fade-in fixed inset-0 z-[70] flex items-start sm:items-center justify-center p-3 sm:p-6 overflow-y-auto" style={{ background: 'rgba(0,0,0,0.65)' }} role="dialog" aria-modal="true" aria-label={title}
       onMouseDown={e => { if (e.target === e.currentTarget) onCancel(); }}>
-      <div className={`${k.dialog} w-full max-w-[560px] p-5 flex flex-col gap-3 text-[#F5F8FA]`}>
+      <div className={`t-modal-in ${k.dialog} w-full max-w-[560px] p-5 flex flex-col gap-3 text-[#F5F8FA]`}>
         <div className="text-[18px] font-bold">{title}</div>
         {children}
       </div>

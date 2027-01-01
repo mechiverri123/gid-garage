@@ -6,6 +6,8 @@ import { useState } from 'react';
 import { Bot, Send, Sparkles, Trash2, ChevronDown, Eye } from 'lucide-react';
 import type { ActivityItem, ChatMsg, CommandCenterSummary } from '../types';
 import { toolLabel } from '../tokens';
+import { ThinkingLoader } from '../../components/ui/thinking-loader';
+import { ToolCallCard, ToolCallGroup } from '../../components/ui/tool-call-card';
 import { resultComponentFor } from '../utils/resultRenderer';
 import { C, money, clock, shortDay } from '../ui/theme';
 import { CommandCard, ActionButton } from '../ui/primitives';
@@ -69,6 +71,7 @@ export function JarvisPanel({ summary, state, asking, liveActivity, messages, on
   const [showAll, setShowAll] = useState(false);
   const running = liveActivity.filter(a => a.status === 'running');
   const task = running.length ? toolLabel(running[running.length - 1].tool) : asking ? 'Thinking about your question…' : null;
+  const phases = ['Thinking', ...liveActivity.map(a => toolLabel(a.tool))];
   const lastUser = messages.map(m => m.role).lastIndexOf('user');
   const latest = lastUser >= 0 ? messages.slice(lastUser) : messages.slice(-1);
   const earlier = lastUser > 0 ? messages.slice(0, lastUser) : [];
@@ -83,7 +86,10 @@ export function JarvisPanel({ summary, state, asking, liveActivity, messages, on
           <div className="mt-1 inline-flex items-center gap-2 rounded-full px-2.5 py-0.5 text-[12px] font-bold tracking-wider" style={{ color: orbColor(state), border: `1px solid ${orbColor(state)}55`, background: `${orbColor(state)}14` }}>
             <span className="cc-pulse" style={{ color: orbColor(state), background: orbColor(state), width: 7, height: 7 }} />{orbLabel(state)}
           </div>
-          <div className="text-[13.5px] mt-2 leading-snug" style={{ color: C.text2 }}>{task ?? 'Ready. Ask about jobs, money, leads or SEO.'}</div>
+          {asking
+            // affectUI Thinking Loader: rolls to each step Jarvis takes (owner, 2026-12-31).
+            ? <div className="mt-2" data-theme="dark"><ThinkingLoader size="sm" phases={phases} phase={phases.length - 1} /></div>
+            : <div className="text-[13.5px] mt-2 leading-snug" style={{ color: C.text2 }}>{task ?? 'Ready. Ask about jobs, money, leads or SEO.'}</div>}
         </div>
       </div>
 
@@ -95,6 +101,18 @@ export function JarvisPanel({ summary, state, asking, liveActivity, messages, on
         <ActionButton type="submit" variant="primary" icon={Send} disabled={asking || !q.trim()}>Ask</ActionButton>
       </form>
       <div className="-mt-1">{voiceControl}</div>
+
+      {/* affectUI Tool Call Cards: one line per thing Jarvis is checking, live timer, folds shut when done. */}
+      {liveActivity.length > 0 && (
+        <div data-theme="dark">
+          <ToolCallGroup runningLabel="Working" defaultOpen>
+            {liveActivity.map((a, i) => (
+              <ToolCallCard key={`${a.tool}-${a.startedAt}-${i}`} name={a.tool} summary={toolLabel(a.tool) === a.tool.replace(/_/g, ' ') ? undefined : toolLabel(a.tool)}
+                status={a.status === 'done' ? 'success' : a.status} startedAt={a.startedAt} error={a.error} />
+            ))}
+          </ToolCallGroup>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {SUGGESTED.map(s => (
