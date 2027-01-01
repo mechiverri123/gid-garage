@@ -200,3 +200,24 @@ test('split a bank charge: business part matches its Zoho receipt, the rest is a
   // a split amount that isn't smaller than the charge is ignored
   assert.equal(buildLedger({ bank, overrides: { 'bv:or': { split: 500 } } }).entries.length, 1);
 });
+
+test('tax export: categories to Schedule C lines, fuel and equity kept out of the deductible total', async () => {
+  const { taxExportRows } = await import('../shared/money.js');
+  const entries = [
+    { id: '1', date: '2026-03-02', amount: 100, kind: 'expense', category: 'Parts', desc: "O'Reilly", funding: 'bank' },
+    { id: '2', date: '2026-03-03', amount: 40, kind: 'expense', category: 'Fuel', desc: 'Chevron', funding: 'bank' },
+    { id: '3', date: '2026-03-04', amount: 25, kind: 'expense', category: 'Advertising and Marketing', desc: 'FACEBK', funding: 'bank' },
+    { id: '4', date: '2026-03-05', amount: 500, kind: 'owner_out', category: 'Owner equity', desc: 'VENMO', funding: 'bank' },
+    { id: '5', date: '2026-04-01', amount: 999, kind: 'expense', category: 'Parts', desc: 'outside period', funding: 'bank' },
+  ];
+  const rows = taxExportRows({ entries, summary: { revenue: 1080, salesTaxCollected: 80, helperPay: 50, interest: 0 }, mileage: [{ date: '2026-03-10', miles: 10, rate_cents_per_mile: 70 }, { date: '2026-05-01', miles: 99, rate_cents_per_mile: 70 }], from: '2026-03-01', to: '2026-03-31' });
+  const find = label => rows.find(r => r[0] === label);
+  assert.equal(find('Gross receipts')[2], 1000);
+  assert.equal(find('Parts')[2], 100);
+  assert.match(find('Parts')[1], /Cost of goods/);
+  assert.equal(find('Business mileage')[2], 7);
+  assert.equal(find('Total deductible')[2], 182); // 100 + 25 + 50 helper + 7 mileage; no fuel, no equity
+  assert.equal(find('Fuel')[2], 40);
+  assert.ok(rows.some(r => r[3] === 'No' && r[1] === 'VENMO'));
+  assert.ok(!rows.some(r => r[1] === 'outside period'));
+});

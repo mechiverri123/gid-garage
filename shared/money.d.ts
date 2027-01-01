@@ -1,0 +1,14 @@
+export function taxExportRows(args: { entries?: Record<string, any>[]; summary?: Record<string, any>; mileage?: Record<string, any>[]; from: string; to: string }): (string | number)[][];
+export const SCHEDULE_C: Record<string, string>;
+export const EXPENSE_CATEGORIES: string[];
+export const KINDS: string[];
+export function parseCsv(text: string): string[][];
+export function detectKind(text: string): 'bluevine' | 'zoho' | null;
+export function parseBluevine(text: string): any[];
+export function parseZoho(text: string): any[];
+export function mergeRows(stored?: any[], fresh?: any[]): any;
+export function zohoCategory(account: string): string;
+export function classifyBank(tx: any): any;
+export function buildLedger(args: any): any;
+export function summarize(entries: any[], from: string, to: string, revenue?: any, equity?: any[], payouts?: any[]): any;
+export function stripeFeeEntries(txns?: any[], dayOf?: (iso: string) => string): any[];

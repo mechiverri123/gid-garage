@@ -366,3 +366,69 @@ export function summarize(entries, from, to, revenue = { collected: 0, salesTax:
     deposits: r2(deposits), paidOutsideBank: r2(outside), needsReview: review, count: list.length,
   };
 }
+
+// ---- tax export (categorized, deductible vs not) -----------------------------------------------
+// One CSV the owner hands to his tax preparer. A guide, not tax advice: each category carries the
+// Schedule C line it usually goes on. Fuel is NOT in the deductible total: the owner logs mileage
+// (standard rate), and the IRS doesn't allow fuel on top of it.
+export const SCHEDULE_C = {
+  'Parts': 'Part III Cost of goods sold (parts resold to customers)',
+  'Tools and Equipment': 'Line 22 Supplies (big tools may be Line 13 depreciation)',
+  'Shop Supplies': 'Line 22 Supplies',
+  'Advertising and Marketing': 'Line 8 Advertising',
+  'Software and Subscriptions': 'Line 27a Other expenses',
+  'Insurance': 'Line 15 Insurance',
+  'Repair Info': 'Line 27a Other expenses',
+  'Bank and Payment Fees': 'Line 27a Other expenses',
+  'Card Processing Fees': 'Line 10 Commissions and fees',
+  'Customer Refunds': 'Line 2 Returns and allowances',
+  'Other Business Expense': 'Line 27a Other expenses',
+};
+const FUEL_NOTE = 'Not deductible with the standard mileage rate (you log mileage). Only if you switch to actual expenses.';
+const NOT_DEDUCTIBLE = {
+  owner_out: "Paying yourself back (owner's equity)", owner_in: 'Money you put in', owner_pay: 'Your pay (owner draw)',
+  tax_paid: 'Sales tax sent to Arizona (was never your income)', deposit: 'Customer money in (revenue counted from jobs)',
+  income: 'Interest earned (income, not an expense)', excluded: 'Not counted (duplicate receipt)',
+};
+
+// entries/summary: what /jarvis/money returns for the period. mileage: [{ date, miles, rate_cents_per_mile }].
+export function taxExportRows({ entries = [], summary, mileage = [], from, to }) {
+  const money = n => Math.round(n * 100) / 100; // a number, so spreadsheets can add it up
+  const inR = d => d >= from && d <= to;
+  const trips = mileage.filter(m => inR(String(m.date)));
+  const miles = trips.reduce((s, m) => s + Number(m.miles || 0), 0);
+  const mileDed = trips.reduce((s, m) => s + Number(m.miles || 0) * Number(m.rate_cents_per_mile || 0) / 100, 0);
+  const exp = entries.filter(e => e.kind === 'expense' && inR(e.date));
+  const byCat = {};
+  for (const e of exp) byCat[e.category] = (byCat[e.category] || 0) + e.amount;
+  const cats = Object.keys(byCat).filter(c => c !== 'Fuel' && c !== 'Customer Refunds').sort((a, b) => byCat[b] - byCat[a]);
+  const helper = summary?.helperPay || 0;
+  const deductible = cats.reduce((s, c) => s + byCat[c], 0) + helper + mileDed;
+  const rows = [
+    [`GID Garage tax export ${from} to ${to}`], ['A guide for your tax preparer, not tax advice.'], [],
+    ['INCOME', 'Schedule C line', 'Amount', 'Note'],
+    ['Revenue collected', '', money(summary?.revenue || 0), 'Customer payments, from your jobs'],
+    ['Less sales tax collected', '', money(-(summary?.salesTaxCollected || 0)), 'Sent to Arizona, not income'],
+    ['Gross receipts', 'Line 1', money((summary?.revenue || 0) - (summary?.salesTaxCollected || 0)), ''],
+  ];
+  if (byCat['Customer Refunds']) rows.push(['Customer refunds', SCHEDULE_C['Customer Refunds'], money(byCat['Customer Refunds']), '']);
+  if (summary?.interest) rows.push(['Interest earned', 'Form 1099-INT / Schedule B', money(summary.interest), 'Not Schedule C']);
+  rows.push([], ['DEDUCTIBLE', 'Schedule C line', 'Amount', 'Note']);
+  for (const c of cats) rows.push([c, SCHEDULE_C[c] || 'Line 27a Other expenses', money(byCat[c]), '']);
+  if (helper) rows.push(['Helper pay', 'Line 11 Contract labor', money(helper), '1099-NEC for anyone paid $2,000+ in a year']);
+  if (trips.length) rows.push(['Business mileage', 'Line 9 Car and truck (standard mileage)', money(mileDed), `${Math.round(miles * 10) / 10} miles from your mileage log`]);
+  rows.push(['Total deductible', '', money(deductible), '']);
+  if (byCat['Fuel']) rows.push([], ['CHECK WITH YOUR PREPARER', '', 'Amount', 'Note'], ['Fuel', 'Line 9 Car and truck (actual expenses only)', money(byCat['Fuel']), FUEL_NOTE]);
+  const nd = {};
+  for (const e of entries) if (inR(e.date) && NOT_DEDUCTIBLE[e.kind]) nd[e.kind] = (nd[e.kind] || 0) + Math.abs(e.amount);
+  if (Object.keys(nd).length) { rows.push([], ['NOT DEDUCTIBLE', '', 'Amount', 'Why']); for (const k of Object.keys(nd)) rows.push([NOT_DEDUCTIBLE[k].split(' (')[0], '', money(nd[k]), NOT_DEDUCTIBLE[k]]); }
+  rows.push([], ['EVERY TRANSACTION', '', '', ''], ['Date', 'Description', 'Category', 'Deductible', 'Schedule C line', 'Amount', 'Paid from', 'Needs review']);
+  const paid = { bank: 'Bluevine', personal: 'Your own money', outside: 'Cash or personal card', stripe: 'Stripe', 'n/a': '' };
+  for (const e of [...entries].filter(e => inR(e.date)).sort((a, b) => a.date.localeCompare(b.date))) {
+    const isExp = e.kind === 'expense';
+    const ded = isExp ? (e.category === 'Fuel' ? 'Check' : e.category === 'Customer Refunds' ? 'Reduces income' : 'Yes') : e.kind === 'helper_pay' ? 'Yes' : 'No';
+    const line = isExp ? (e.category === 'Fuel' ? 'Line 9 (actual expenses only)' : SCHEDULE_C[e.category] || 'Line 27a Other expenses') : e.kind === 'helper_pay' ? 'Line 11 Contract labor' : '';
+    rows.push([e.date, e.desc || e.vendor || '', isExp ? e.category : (NOT_DEDUCTIBLE[e.kind]?.split(' (')[0] || e.category || e.kind), ded, line, money(e.amount), paid[e.funding] ?? '', e.review ? 'Yes' : '']);
+  }
+  return rows;
+}

@@ -8932,7 +8932,7 @@ function usePersistentNotes(categoryId: string) {
 // mechanism Apple does support in that mode: it opens the native share sheet
 // (Save to Files, Print, AirDrop, Mail, etc.). Falls back to a normal
 // download for desktop browsers / anywhere Web Share isn't available.
-async function shareOrDownloadFile(filename: string, mimeType: string, content: string | Blob) {
+export async function shareOrDownloadFile(filename: string, mimeType: string, content: string | Blob) {
   const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType });
   const file = new File([blob], filename, { type: mimeType });
 
@@ -9379,11 +9379,11 @@ function InvoiceExport() {
 }
 
 // ── CSV EXPORT (all jobs — for taxes / bookkeeping) ────────────────────────────
-function csvCell(val: any): string {
+export function csvCell(val: any): string {
   let s = val === null || val === undefined ? '' : String(val);
   // Prevent spreadsheet formula injection when customer-entered text is opened
   // in Excel/Sheets. The leading apostrophe is displayed as text by spreadsheets.
-  if (/^[\t\r ]*[=+\-@]/.test(s)) s = `'${s}`;
+  if (typeof val !== 'number' && /^[\t\r ]*[=+\-@]/.test(s)) s = `'${s}`; // numbers (even negative) stay numbers
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

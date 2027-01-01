@@ -4,12 +4,14 @@
 // tests/money.test.js). Data: /jarvis/money. Customer jobs stay in Jobs;
 // here customer money only appears as revenue and as bank deposits.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Wallet, Upload, Receipt, Landmark, PiggyBank, AlertTriangle, BarChart3, Settings, Search } from 'lucide-react';
+import { Wallet, Upload, Download, Receipt, Landmark, PiggyBank, AlertTriangle, BarChart3, Settings, Search } from 'lucide-react';
 import type { CommandCenterSummary } from '../types';
 import { C, money, shortDay, timeAgo } from '../ui/theme';
 import { CommandCard, SectionHeader, StatusBadge, ActionButton, Skeleton, ErrorState, EmptyState, Segmented } from '../ui/primitives';
 import { RevenueTrend } from '../dashboard/BusinessSections';
 import { phoenixYmd, addDaysYmd } from '../../../shared/business-metrics.js';
+import { taxExportRows } from '../../../shared/money.js';
+import { adminPost } from '../api';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = Record<string, any>;
@@ -158,6 +160,23 @@ export function MoneyMode({ summary, onOpenView }: { summary: CommandCenterSumma
     void load();
   };
 
+  // Tax export: this period's money sorted into deductible / not, with Schedule C lines and the mileage log.
+  const [exporting, setExporting] = useState(false);
+  const exportTaxes = async () => {
+    if (!data?.summary) return;
+    setExporting(true);
+    try {
+      const start = from === '2000-01-01' ? (src?.bluevine?.from || src?.zoho?.from || `${today.slice(0, 4)}-01-01`) : from;
+      const years: number[] = [];
+      for (let y = Number(start.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) years.push(y);
+      const mileage = (await Promise.all(years.map(y => adminPost('list-mileage', { year: y }).catch(() => [])))).flat();
+      const { csvCell, shareOrDownloadFile } = await import('../../JobOps');
+      const csv = taxExportRows({ entries: data.entries, summary: data.summary, mileage, from: start, to }).map(r => r.map(csvCell).join(',')).join('\r\n');
+      await shareOrDownloadFile(`gid-garage-taxes-${start}-to-${to}.csv`, 'text/csv;charset=utf-8', '\uFEFF' + csv);
+    } catch { setUpMsg('Tax export did not save. Try again.'); }
+    setExporting(false);
+  };
+
   const rows = useMemo(() => {
     const list: Any[] = data?.entries || [];
     const f = list.filter(e => filter === 'all' ? true : filter === 'review' ? !!e.review : filter === 'equity' ? e.kind === 'owner_out' || e.kind === 'owner_in' || e.kind === 'owner_pay' || e.funding === 'personal' : filter === 'deposit' ? e.kind === 'deposit' || e.kind === 'income' : e.kind === filter);
@@ -174,7 +193,11 @@ export function MoneyMode({ summary, onOpenView }: { summary: CommandCenterSumma
     <div className="flex flex-col gap-4 sm:gap-5">
       <CommandCard variant="primary" className="p-5 sm:p-6">
         <SectionHeader icon={Wallet} title="Money" subtitle="Revenue from your jobs, expenses from Bluevine + Zoho Books (each counted once), sales tax and owner's equity."
-          right={<ActionButton icon={Upload} variant="primary" onClick={() => file.current?.click()}>Upload CSVs</ActionButton>} />
+ />
+        <div className="flex flex-wrap gap-2 mb-3">
+          <ActionButton icon={Upload} variant="primary" onClick={() => file.current?.click()}>Upload CSVs</ActionButton>
+          <ActionButton icon={Download} variant="secondary" onClick={exportTaxes} disabled={!data?.summary || exporting}>{exporting ? 'Exporting…' : 'Export for taxes'}</ActionButton>
+        </div>
         <input ref={file} type="file" accept=".csv,text/csv" multiple className="hidden" onChange={e => upload(e.target.files)} aria-label="Upload Bluevine or Zoho Books CSV" />
         <div className="flex flex-wrap items-center gap-3">
           <Segmented label="Period" value={period} onChange={setPeriod} options={[{ value: 'month', label: 'This month' }, { value: 'last', label: 'Last month' }, { value: '90', label: '90 days' }, { value: 'ytd', label: 'This year' }, { value: 'all', label: 'All time' }]} />
