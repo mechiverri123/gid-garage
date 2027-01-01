@@ -18,8 +18,9 @@
 // Tests: tests/money.test.js
 
 export const EXPENSE_CATEGORIES = [
-  'Parts', 'Tools and Equipment', 'Shop Supplies', 'Advertising and Marketing', 'Software and Subscriptions',
-  'Insurance', 'Repair Info', 'Fuel', 'Bank and Payment Fees', 'Card Processing Fees', 'Customer Refunds', 'Other Business Expense',
+  'Parts', 'Tools and Equipment', 'Shop Supplies', 'Advertising and Marketing', 'Technology', 'Software and Subscriptions',
+  'Phone and Internet', 'Insurance', 'Repair Info', 'Licenses and Permits', 'Office Supplies', 'Training and Education',
+  'Uniforms and Safety Gear', 'Fuel', 'Bank and Payment Fees', 'Card Processing Fees', 'Customer Refunds', 'Other Business Expense',
 ];
 
 // Stripe's actual fees (read from Stripe's balance transactions), one expense per
@@ -138,9 +139,13 @@ const BANK_RULES = [
   [/dept of revenue/i, 'tax_paid', 'AZ sales tax (TPT)'],
   [/svc chain|service fee|monthly fee|wire fee/i, 'expense', 'Bank and Payment Fees'],
   [/o'?reilly|autozone|napa|findlay|sp motive|arnold machinery|rockauto|advance auto|carquest|dealer parts/i, 'expense', 'Parts'],
-  [/harbor freight|home depot|lowe'?s|mucarus|snap.?on|matco|mac tools/i, 'expense', 'Tools and Equipment'],
-  [/facebk|facebook|meta ads|google ads|yelp|thumbtack|nextdoor|wave .*print|flg print|vistaprint/i, 'expense', 'Advertising and Marketing'],
-  [/anthropic|openai|supabase|zoho|cloudflare|github|google \*?workspace|livekit|deepgram|cartesia|brevo/i, 'expense', 'Software and Subscriptions'],
+  [/harbor freight|home depot|lowe'?s|mucarus|snap.?on|matco|mac tools|homco|ace hardware|lumber and hardw|tractor supply|northern tool|icon tools/i, 'expense', 'Tools and Equipment'],
+  [/facebk|facebook|meta ads|google\s*\*?\s*ads|yelp|thumbtack|nextdoor|wave .*print|flg print|vistaprint|promotions?\b|signs?\b.*print/i, 'expense', 'Advertising and Marketing'],
+  // Technology (owner, 2026-12-31): what runs the business itself: Josh's phone line and AI, the website, hosting, data.
+  [/anthropic|openai|grok|\bx\.?ai\b|google\s*\*?\s*cloud|gemini|twilio|livekit|deepgram|cartesia|digitalocean|supabase|cloudflare|github|amazon web services|\baws\b|namecheap|godaddy|porkbun/i, 'expense', 'Technology'],
+  [/zoho|google\s*\*?\s*workspace|gsuite|brevo|canva|adobe|microsoft|quickbooks|intuit|dropbox/i, 'expense', 'Software and Subscriptions'],
+  [/google\s*\*?\s*(voice|fi)\b|verizon|t-?mobile|at&t|\bspectrum\b|cox comm|starlink|suddenlink|sparklight/i, 'expense', 'Phone and Internet'],
+  [/corporation commission|city of flagstaff|coconino county|secretary of state|\blicen[cs]e|permit|\base\b cert|ase test/i, 'expense', 'Licenses and Permits'],
   [/liberty mutual|progressive|state farm|geico|insuran/i, 'expense', 'Insurance'],
   [/toyota tis|alldata|mitchell|identifix|techinfo/i, 'expense', 'Repair Info'],
   // After Repair Info so Toyota TIS stays there: car dealerships are parts counters (owner, 2026-11-19).
@@ -376,7 +381,13 @@ export const SCHEDULE_C = {
   'Tools and Equipment': 'Line 22 Supplies (big tools may be Line 13 depreciation)',
   'Shop Supplies': 'Line 22 Supplies',
   'Advertising and Marketing': 'Line 8 Advertising',
+  'Technology': 'Line 27a Other expenses (business technology)',
   'Software and Subscriptions': 'Line 27a Other expenses',
+  'Phone and Internet': 'Line 25 Utilities (business share)',
+  'Licenses and Permits': 'Line 23 Taxes and licenses',
+  'Office Supplies': 'Line 18 Office expense',
+  'Training and Education': 'Line 27a Other expenses',
+  'Uniforms and Safety Gear': 'Line 27a Other expenses',
   'Insurance': 'Line 15 Insurance',
   'Repair Info': 'Line 27a Other expenses',
   'Bank and Payment Fees': 'Line 27a Other expenses',

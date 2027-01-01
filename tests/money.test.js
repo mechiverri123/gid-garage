@@ -221,3 +221,20 @@ test('tax export: categories to Schedule C lines, fuel and equity kept out of th
   assert.ok(rows.some(r => r[3] === 'No' && r[1] === 'VENMO'));
   assert.ok(!rows.some(r => r[1] === 'outside period'));
 });
+
+test('bank labels: Josh/website tech, Google Ads and Cloud label themselves; mixed stores still ask', () => {
+  const cat = desc => { const c = classifyBank({ desc, amount: -20 }); return c.review ? 'REVIEW' : c.category; };
+  assert.equal(cat('GOOGLE *ADS5792317688, MOUNTAIN VIEW, CA'), 'Advertising and Marketing');
+  assert.equal(cat('GOOGLE *CLOUD 5xW79S, MOUNTAIN VIEW, CA'), 'Technology');
+  assert.equal(cat('GOOGLE*CLOUD W92PMX, MOUNTAIN VIEW, CA'), 'Technology');
+  assert.equal(cat('TWILIO INC, SAN FRANCISCO, CA'), 'Technology');
+  assert.equal(cat('GROK XAI, PALO ALTO, CA'), 'Technology');
+  assert.equal(cat('DIGITALOCEAN.COM, NEW YORK, NY'), 'Technology');
+  assert.equal(cat('ANTHROPIC* CLAUDE SUB, SAN FRANCISCO, CA'), 'Technology');
+  assert.equal(cat('ZOHO* ZOHO-ZOHO CORP, PLEASANTON, CA'), 'Software and Subscriptions');
+  assert.equal(cat('Homco Lumber and Hardw, Flagstaff, AZUS'), 'Tools and Equipment');
+  assert.equal(cat('Allstar Promotions B, Gilbert, AZ'), 'Advertising and Marketing');
+  assert.equal(cat('AMAZON MKTPLACE PMTS, SEATTLE, WA'), 'REVIEW');
+  assert.equal(cat('WAL-MART #1175, FLAGSTAFF, AZ'), 'REVIEW');
+  assert.equal(cat("O'REILLY 2654, FLAGSTAFF, AZUS"), 'Parts');
+});
