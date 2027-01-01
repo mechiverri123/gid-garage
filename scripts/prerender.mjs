@@ -138,7 +138,13 @@ for (const c of CASE_STUDIES) {
 // The app shell for app routes (/jarvis, /admin, /estimate …; see public/_redirects):
 // the plain build output — no homepage text flashing before those screens load.
 // Not a page of its own, so never indexed.
-const shell = template.replace(/<head[^>]*>/, m => `${m}<meta name="robots" content="noindex" />`);
+// No link-preview tags either (owner, 2026-12-31): an invoice or estimate link texted
+// from Google Voice made the iPhone show the big site banner, split into its own bubble.
+const shell = template
+  .replace(/<head[^>]*>/, m => `${m}<meta name="robots" content="noindex" />`)
+  .replace(/\s*<meta (property="og:|name="twitter:)[^>]*>/g, '')
+  .replace(/<title>[^<]*<\/title>/, '<title>GID Garage</title>');
+if (/og:|twitter:/.test(shell)) throw new Error('app shell: preview tags left');
 if (!shell.includes('content="noindex"')) throw new Error('app shell: <head> not found');
 pages.push(['app-shell.html', shell]);
 

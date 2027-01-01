@@ -167,8 +167,8 @@ html[data-at] body { background: var(--at-bg); }
 .at-crumb .at-ico { width: 22px; height: 22px; }
 .at-top-r { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .at-page { flex: 1; min-width: 0; }
-.at-body { padding: 18px 20px 48px; max-width: 1480px; width: 100%; margin: 0 auto; }
-.at-body-narrow { max-width: 860px; }
+.at-body { padding: 18px 24px 48px; width: 100%; }
+.at-body-narrow { max-width: 860px; margin: 0 auto; }
 
 /* Buttons */
 .at-btn {
@@ -377,3 +377,11 @@ html[data-at="light"] .at .fixed.inset-0:has(> .at-drawer) { background: rgba(18
   .at-kpi:last-child:nth-child(odd) { grid-column: 1 / -1; border-right: 0; }
 }
 .at .flex:has(> input[placeholder="Round trip mi"]) { flex-wrap: wrap; }
+
+/* Phones: the search is full width, the three tools split the row under it evenly, and New job spans the width below (owner, 2026-12-31). */
+@media (max-width: 899px) {
+  .at-bar > .at-field { flex: 1 1 100%; max-width: none; }
+  .at-actions { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; margin-left: 0 !important; }
+  .at-actions > .at-btn { justify-content: center; min-width: 0; }
+  .at-actions > .at-btn-primary { grid-column: 1 / -1; }
+}

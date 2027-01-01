@@ -7077,7 +7077,7 @@ export function JobsTab() {
             <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={dot('amber')} /> Updating…
           </span>
         )}
-        <div className="flex items-center gap-2 ml-auto flex-wrap">
+        <div className="at-actions flex items-center gap-2 ml-auto flex-wrap">
           <button onClick={() => setShowDuplicates(true)} className="at-btn"><Copy /> Duplicates</button>
           <button onClick={() => setShowTbd(true)} className="at-btn"><CalendarClock /> TBD{tbdCount ? <span className="at-badge at-badge-soft">{tbdCount}</span> : null}</button>
           <button onClick={() => setShowPrePI(true)} className="at-btn"><ScanSearch /> PrePI</button>
