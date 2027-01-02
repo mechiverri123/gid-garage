@@ -305,7 +305,15 @@ function JobScreen({ id, onBack, onChanged }: { id: string; onBack: () => void; 
               <Info label="Service">{resolveServiceName(job.service, job.notes)}</Info>
               {job.serviceAddress && <Info label="Address"><a href={mapsUrl} className="underline">{job.serviceAddress}</a></Info>}
               <VehicleId key={job.id} job={job} onSaved={update} />
-              {job.lineItems?.length > 0 && <Info label="Work on this job">{job.lineItems.map(li => <div key={li.id} className="flex justify-between gap-3"><span>{li.label}</span><span className="text-gray-400 tabular-nums">{money(li.amount)}</span></div>)}</Info>}
+              {job.lineItems?.length > 0 && <Info label="Work on this job">{job.lineItems.map(li => <div key={li.id} className="flex justify-between gap-3"><span>{li.label}</span><span className="text-gray-400 tabular-nums">{money(li.amount)}</span></div>)}
+                {(() => {
+                  const sub = job.lineItems.reduce((s, li) => s + (Number(li.amount) || 0), 0);
+                  const tax = Number(job.taxAmount) || 0;
+                  return <div className="mt-1.5 pt-1.5 border-t border-gray-700 space-y-0.5">
+                    {tax > 0 && <div className="flex justify-between gap-3 text-gray-400"><span>Tax</span><span className="tabular-nums">{money(tax)}</span></div>}
+                    <div className="flex justify-between gap-3 font-bold text-white"><span>Total</span><span className="tabular-nums">{money(sub + tax)}</span></div>
+                  </div>;
+                })()}</Info>}
               {job.notes && job.notes !== notes && <Info label="Customer's request"><span className="whitespace-pre-wrap">{job.notes}</span></Info>}
               <div>
                 <div className="text-gray-500 text-xs font-bold uppercase tracking-widest mb-1">Scope notes <span className="normal-case tracking-normal font-normal text-gray-600">(same as admin · on estimates and invoices · {notesDirty ? 'saving…' : 'saved'})</span></div>

@@ -151,15 +151,27 @@ function useLineReorder(setItems: (f: (prev: LineItem[]) => LineItem[]) => void)
   const handle = (id: string) => ({
     'aria-label': 'Drag to reorder (or use the arrow keys)',
     title: 'Drag to reorder',
-    onPointerDown: (e: RPointerEvent<HTMLButtonElement>) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setDragId(id); },
-    onPointerMove: (e: RPointerEvent<HTMLButtonElement>) => {
-      if (dragId !== id) return;
-      const rows = Array.from(e.currentTarget.closest('[data-line-list]')?.querySelectorAll<HTMLElement>('[data-line-row]') ?? []);
-      const over = rows.findIndex(r => { const b = r.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom; });
-      if (over >= 0) move(id, () => over);
+    // Listen on window: React moves the row's DOM node while reordering, which drops
+    // pointer capture, so the handle's own pointerup never came and the highlight stuck.
+    onPointerDown: (e: RPointerEvent<HTMLButtonElement>) => {
+      e.preventDefault();
+      const list = e.currentTarget.closest('[data-line-list]');
+      setDragId(id);
+      const onMove = (ev: PointerEvent) => {
+        const rows = Array.from(list?.querySelectorAll<HTMLElement>('[data-line-row]') ?? []);
+        const over = rows.findIndex(r => { const b = r.getBoundingClientRect(); return ev.clientY >= b.top && ev.clientY < b.bottom; });
+        if (over >= 0) move(id, () => over);
+      };
+      const end = () => {
+        setDragId(null);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', end);
+        window.removeEventListener('pointercancel', end);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', end);
+      window.addEventListener('pointercancel', end);
     },
-    onPointerUp: () => setDragId(null),
-    onPointerCancel: () => setDragId(null),
     onKeyDown: (e: RKeyboardEvent<HTMLButtonElement>) => {
       if (e.key === 'ArrowUp') { e.preventDefault(); move(id, f => f - 1); }
       if (e.key === 'ArrowDown') { e.preventDefault(); move(id, f => f + 1); }
@@ -3562,7 +3574,7 @@ function SignedDocSection({ job }: { job: Job }) {
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-[200] bg-black/90 overflow-y-auto flex items-start justify-center p-4 print-modal-reset" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 !mt-0 z-[200] bg-black/90 overflow-y-auto flex items-start justify-center p-4 print-modal-reset" onClick={() => setOpen(false)}>
           <style>{`@media print { ${PRINT_DOC_STYLES} }`}</style>
           <div className="bg-[#0f0f0f] border border-gray-700 w-full max-w-lg my-4 relative print-modal-inner print-doc" onClick={e => e.stopPropagation()}>
             <div className="sticky top-0 bg-[#0f0f0f] border-b border-gray-800 px-6 py-4 flex items-center justify-between z-10 no-print">
@@ -4277,7 +4289,7 @@ export function JobDetailPanel({ job: initialJob, onClose, onJobUpdate, backLabe
           {tabGlide.pill}
           {(['overview', 'estimate', 'payment', ppiJob ? 'ppi' : 'inspection'] as const).map(t => (
             <button key={t} data-glide={t} onClick={() => setTab(t)}
-              className={`text-xs font-bold uppercase tracking-widest px-5 py-3 transition-colors border-b-2 -mb-px ${
+              className={`flex-1 min-w-0 text-center whitespace-nowrap text-xs font-bold uppercase tracking-widest px-2 sm:px-5 py-3 transition-colors border-b-2 -mb-px ${
                 tab === t ? 'border-red-600 text-white' : 'border-transparent text-gray-600 hover:text-gray-300'
               }`}>
               <span className="at-emo">{t === 'overview' ? '📋' : t === 'estimate' ? '📝' : t === 'payment' ? '💳' : '🔍'} </span>{t === 'overview' ? 'Overview' : t === 'estimate' ? 'Estimate' : t === 'payment' ? 'Payment' : t === 'ppi' ? 'PPI' : 'Inspection'}
